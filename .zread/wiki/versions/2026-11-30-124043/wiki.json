@@ -1,0 +1,204 @@
+{
+  "id": "2026-11-30-124043",
+  "generated_at": "2026-11-30T09:40:43.043906Z",
+  "language": "en",
+  "pages": [
+    {
+      "slug": "1-overview",
+      "title": "Overview",
+      "file": "1-overview.md",
+      "section": "Get Started",
+      "level": "Beginner"
+    },
+    {
+      "slug": "2-quick-start",
+      "title": "Quick Start",
+      "file": "2-quick-start.md",
+      "section": "Get Started",
+      "level": "Beginner"
+    },
+    {
+      "slug": "3-opening-a-pi-runtime-and-running-conversations",
+      "title": "Opening a pi Runtime and Running Conversations",
+      "file": "3-opening-a-pi-runtime-and-running-conversations.md",
+      "section": "Get Started",
+      "group": "Core Usage \u0026 Integration",
+      "level": "Beginner"
+    },
+    {
+      "slug": "4-injecting-host-adapters-and-configuring-runtime-options",
+      "title": "Injecting Host Adapters and Configuring Runtime Options",
+      "file": "4-injecting-host-adapters-and-configuring-runtime-options.md",
+      "section": "Get Started",
+      "group": "Core Usage \u0026 Integration",
+      "level": "Intermediate"
+    },
+    {
+      "slug": "5-composing-extensions-and-governance-policies",
+      "title": "Composing Extensions and Governance Policies",
+      "file": "5-composing-extensions-and-governance-policies.md",
+      "section": "Get Started",
+      "group": "Core Usage \u0026 Integration",
+      "level": "Intermediate"
+    },
+    {
+      "slug": "6-integrating-federated-platform-packages",
+      "title": "Integrating Federated Platform Packages",
+      "file": "6-integrating-federated-platform-packages.md",
+      "section": "Get Started",
+      "group": "Core Usage \u0026 Integration",
+      "level": "Intermediate"
+    },
+    {
+      "slug": "7-local-development-and-ci-verification",
+      "title": "Local Development and CI Verification",
+      "file": "7-local-development-and-ci-verification.md",
+      "section": "Get Started",
+      "group": "Development \u0026 Release Lifecycle",
+      "level": "Intermediate"
+    },
+    {
+      "slug": "8-spec-driven-delivery-and-agent-workflow",
+      "title": "Spec-Driven Delivery and Agent Workflow",
+      "file": "8-spec-driven-delivery-and-agent-workflow.md",
+      "section": "Get Started",
+      "group": "Development \u0026 Release Lifecycle",
+      "level": "Intermediate"
+    },
+    {
+      "slug": "9-publishing-and-dependency-integrity",
+      "title": "Publishing and Dependency Integrity",
+      "file": "9-publishing-and-dependency-integrity.md",
+      "section": "Get Started",
+      "group": "Development \u0026 Release Lifecycle",
+      "level": "Advanced"
+    },
+    {
+      "slug": "10-architecture-and-runtime-design",
+      "title": "Architecture \u0026 Runtime Design",
+      "file": "10-architecture-and-runtime-design.md",
+      "section": "Deep Dive",
+      "level": "Advanced"
+    },
+    {
+      "slug": "11-runtime-factory-and-lifecycle-orchestration",
+      "title": "Runtime Factory and Lifecycle Orchestration",
+      "file": "11-runtime-factory-and-lifecycle-orchestration.md",
+      "section": "Deep Dive",
+      "group": "Runtime Composition \u0026 Dependency Injection",
+      "level": "Intermediate"
+    },
+    {
+      "slug": "12-the-seven-host-injection-ports-and-contract-model",
+      "title": "The Seven Host-Injection Ports and Contract Model",
+      "file": "12-the-seven-host-injection-ports-and-contract-model.md",
+      "section": "Deep Dive",
+      "group": "Runtime Composition \u0026 Dependency Injection",
+      "level": "Intermediate"
+    },
+    {
+      "slug": "13-pi-construction-boundary-and-type-re-exports",
+      "title": "pi Construction Boundary and Type Re-Exports",
+      "file": "13-pi-construction-boundary-and-type-re-exports.md",
+      "section": "Deep Dive",
+      "group": "Runtime Composition \u0026 Dependency Injection",
+      "level": "Intermediate"
+    },
+    {
+      "slug": "14-zuraffa-packagemodule-and-di-registrar-seam",
+      "title": "Zuraffa PackageModule and DI Registrar Seam",
+      "file": "14-zuraffa-packagemodule-and-di-registrar-seam.md",
+      "section": "Deep Dive",
+      "group": "Runtime Composition \u0026 Dependency Injection",
+      "level": "Intermediate"
+    },
+    {
+      "slug": "15-extension-hook-composition-and-short-circuit-semantics",
+      "title": "Extension Hook Composition and Short-Circuit Semantics",
+      "file": "15-extension-hook-composition-and-short-circuit-semantics.md",
+      "section": "Deep Dive",
+      "group": "Extension Seam \u0026 Governance Subsystem",
+      "level": "Advanced"
+    },
+    {
+      "slug": "16-default-deny-policy-resolution-and-risk-tier-classification",
+      "title": "Default-Deny Policy Resolution and Risk Tier Classification",
+      "file": "16-default-deny-policy-resolution-and-risk-tier-classification.md",
+      "section": "Deep Dive",
+      "group": "Extension Seam \u0026 Governance Subsystem",
+      "level": "Advanced"
+    },
+    {
+      "slug": "17-tool-execution-governance-and-fail-closed-redaction",
+      "title": "Tool Execution Governance and Fail-Closed Redaction",
+      "file": "17-tool-execution-governance-and-fail-closed-redaction.md",
+      "section": "Deep Dive",
+      "group": "Extension Seam \u0026 Governance Subsystem",
+      "level": "Advanced"
+    },
+    {
+      "slug": "18-high-risk-tool-approvals-and-deadline-handling",
+      "title": "High-Risk Tool Approvals and Deadline Handling",
+      "file": "18-high-risk-tool-approvals-and-deadline-handling.md",
+      "section": "Deep Dive",
+      "group": "Extension Seam \u0026 Governance Subsystem",
+      "level": "Advanced"
+    },
+    {
+      "slug": "19-oversized-result-routing-and-artifact-references",
+      "title": "Oversized Result Routing and Artifact References",
+      "file": "19-oversized-result-routing-and-artifact-references.md",
+      "section": "Deep Dive",
+      "group": "Extension Seam \u0026 Governance Subsystem",
+      "level": "Intermediate"
+    },
+    {
+      "slug": "20-audit-telemetry-and-secret-scrubbing",
+      "title": "Audit Telemetry and Secret Scrubbing",
+      "file": "20-audit-telemetry-and-secret-scrubbing.md",
+      "section": "Deep Dive",
+      "group": "Extension Seam \u0026 Governance Subsystem",
+      "level": "Intermediate"
+    },
+    {
+      "slug": "21-mcp-tool-delegation-and-governance-taps",
+      "title": "MCP Tool Delegation and Governance Taps",
+      "file": "21-mcp-tool-delegation-and-governance-taps.md",
+      "section": "Deep Dive",
+      "group": "Delegated Capabilities \u0026 Platform Integration",
+      "level": "Intermediate"
+    },
+    {
+      "slug": "22-evaluation-and-cassette-replay-delegation",
+      "title": "Evaluation and Cassette Replay Delegation",
+      "file": "22-evaluation-and-cassette-replay-delegation.md",
+      "section": "Deep Dive",
+      "group": "Delegated Capabilities \u0026 Platform Integration",
+      "level": "Intermediate"
+    },
+    {
+      "slug": "23-federated-method-channel-platform-bridge",
+      "title": "Federated Method-Channel Platform Bridge",
+      "file": "23-federated-method-channel-platform-bridge.md",
+      "section": "Deep Dive",
+      "group": "Delegated Capabilities \u0026 Platform Integration",
+      "level": "Intermediate"
+    },
+    {
+      "slug": "24-threat-model-and-data-residency-controls",
+      "title": "Threat Model and Data Residency Controls",
+      "file": "24-threat-model-and-data-residency-controls.md",
+      "section": "Deep Dive",
+      "group": "Security, Privacy \u0026 Historical Evolution",
+      "level": "Advanced"
+    },
+    {
+      "slug": "25-evolution-from-standalone-engine-to-pi-wrapper",
+      "title": "Evolution from Standalone Engine to pi Wrapper",
+      "file": "25-evolution-from-standalone-engine-to-pi-wrapper.md",
+      "section": "Deep Dive",
+      "group": "Security, Privacy \u0026 Historical Evolution",
+      "level": "Advanced"
+    }
+  ]
+}
