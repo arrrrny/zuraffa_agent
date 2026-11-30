@@ -70,7 +70,7 @@ zuraffa_agent/
 │       ├── di/                     # DI registrar
 │       └── module/                 # PackageModule seam
 ├── packages/                       # 4 federated platform packages (spec 115)
-├── specs/                          # 104 numbered spec folders
+├── specs/                          # 101 numbered spec folders
 ├── test/                           # contract + architecture-guard tests
 ├── .agents/skills/                 # 42 speckit-* workflow skills
 ├── .workflow/WORKFLOW.md           # the spec → PR delivery chain
