@@ -171,7 +171,6 @@ final class _RedactionRuleCopyWith implements RedactionRuleCopyWith {
   }
 }
 
-
 class RedactionRuleMockData {
   RedactionRuleMockData._();
 
@@ -187,7 +186,6 @@ class RedactionRuleMockData {
     return List<RedactionRule>.generate(count, (index) => single(seed: index));
   }
 }
-
 
 String _boundaryDescribe(Object? value) {
   if (value == null) return 'null';
@@ -207,7 +205,6 @@ T? _boundaryAs<T>(Object? value, String path, List<FieldViolation> violations) {
   );
   return null;
 }
-
 
 /// Typed lenses over [RedactionRule] — one per writable field.
 ///
@@ -252,7 +249,6 @@ final class RedactionRuleLenses {
   static RedactionRule _setReplacement(RedactionRule root, String value) =>
       root.copyWith(replacement: value);
 }
-
 
 /// Typed field descriptors over [RedactionRule] — one
 /// `ZorphyField` per payload field, inherited fields

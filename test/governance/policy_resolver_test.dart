@@ -65,14 +65,26 @@ void main() {
         _policy(
           id: 'a',
           rules: [
-            RedactionRule.fromTrusted(name: 'email', pattern: r'x@y.z', replacement: 'E'),
+            RedactionRule.fromTrusted(
+              name: 'email',
+              pattern: r'x@y.z',
+              replacement: 'E',
+            ),
           ],
         ),
         _policy(
           id: 'b',
           rules: [
-            RedactionRule.fromTrusted(name: 'email', pattern: r'a@b.c', replacement: 'E2'),
-            RedactionRule.fromTrusted(name: 'phone', pattern: r'\d+', replacement: 'P'),
+            RedactionRule.fromTrusted(
+              name: 'email',
+              pattern: r'a@b.c',
+              replacement: 'E2',
+            ),
+            RedactionRule.fromTrusted(
+              name: 'phone',
+              pattern: r'\d+',
+              replacement: 'P',
+            ),
           ],
         ),
       ]);

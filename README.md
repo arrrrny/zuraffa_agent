@@ -49,7 +49,7 @@ until both have happened the URL returns 404. Pull requests gate on
 
 ```yaml
 dependencies:
-  zuraffa_agent: ^7.3.8
+  zuraffa_agent: ^8.0.0-dev.1
 ```
 
 ```dart

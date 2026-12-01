@@ -106,7 +106,11 @@ void main() {
       expect(
         () => SecretScrubber(
           rules: [
-            RedactionRule.fromTrusted(name: 'broken', pattern: r'(', replacement: 'x'),
+            RedactionRule.fromTrusted(
+              name: 'broken',
+              pattern: r'(',
+              replacement: 'x',
+            ),
           ],
         ),
         throwsA(isA<SecretScrubberError>()),

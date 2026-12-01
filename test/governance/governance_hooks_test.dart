@@ -284,7 +284,13 @@ void main() {
 class _ThrowingScrubber extends SecretScrubber {
   _ThrowingScrubber()
     : super(
-        rules: [RedactionRule.fromTrusted(name: 'x', pattern: r'.*', replacement: 'y')],
+        rules: [
+          RedactionRule.fromTrusted(
+            name: 'x',
+            pattern: r'.*',
+            replacement: 'y',
+          ),
+        ],
       );
 
   @override

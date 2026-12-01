@@ -266,7 +266,6 @@ final class _AgentEvaluationReportCopyWith
   }
 }
 
-
 final class AgentEvaluationReportPatch
     implements ZorphyPatch<AgentEvaluationReport> {
   AgentEvaluationReportPatch({
@@ -673,7 +672,6 @@ class AgentEvaluationReportWireFixtures {
   }
 }
 
-
 String _boundaryDescribe(Object? value) {
   if (value == null) return 'null';
   final text = value.toString();
@@ -712,7 +710,6 @@ DateTime? _boundaryDateTime(
   );
   return null;
 }
-
 
 /// Typed lenses over [AgentEvaluationReport] — one per writable field.
 ///
@@ -806,7 +803,6 @@ final class AgentEvaluationReportLenses {
     String? value,
   ) => root.copyWith(redactedTranscript: value);
 }
-
 
 /// Typed field descriptors over [AgentEvaluationReport] — one
 /// `ZorphyField` per payload field, inherited fields
@@ -923,7 +919,6 @@ abstract final class AgentEvaluationReportFields {
     String? value,
   ) => root.copyWith(redactedTranscript: value);
 }
-
 
 /// The reflection-free descriptor for [AgentEvaluationReport] (issue #251).
 final class _AgentEvaluationReportDescriptor

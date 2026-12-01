@@ -175,7 +175,6 @@ final class _AgentArtifactDescriptorCopyWith
   }
 }
 
-
 final class AgentArtifactDescriptorPatch
     implements ZorphyPatch<AgentArtifactDescriptor> {
   AgentArtifactDescriptorPatch({
@@ -423,7 +422,6 @@ class AgentArtifactDescriptorWireFixtures {
   }
 }
 
-
 String _boundaryDescribe(Object? value) {
   if (value == null) return 'null';
   final text = value.toString();
@@ -442,7 +440,6 @@ T? _boundaryAs<T>(Object? value, String path, List<FieldViolation> violations) {
   );
   return null;
 }
-
 
 /// Typed lenses over [AgentArtifactDescriptor] — one per writable field.
 ///
@@ -493,7 +490,6 @@ final class AgentArtifactDescriptorLenses {
     int value,
   ) => root.copyWith(byteCount: value);
 }
-
 
 /// Typed field descriptors over [AgentArtifactDescriptor] — one
 /// `ZorphyField` per payload field, inherited fields
@@ -554,7 +550,6 @@ abstract final class AgentArtifactDescriptorFields {
     int value,
   ) => root.copyWith(byteCount: value);
 }
-
 
 /// The reflection-free descriptor for [AgentArtifactDescriptor] (issue #251).
 final class _AgentArtifactDescriptorDescriptor

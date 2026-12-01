@@ -285,7 +285,6 @@ final class _AgentAuditRecordCopyWith implements AgentAuditRecordCopyWith {
   }
 }
 
-
 final class AgentAuditRecordPatch implements ZorphyPatch<AgentAuditRecord> {
   AgentAuditRecordPatch({
     PatchValue<String> id = const PatchValue.unchanged(),
@@ -744,7 +743,6 @@ class AgentAuditRecordWireFixtures {
   }
 }
 
-
 String _boundaryDescribe(Object? value) {
   if (value == null) return 'null';
   final text = value.toString();
@@ -783,7 +781,6 @@ DateTime? _boundaryDateTime(
   );
   return null;
 }
-
 
 /// Typed lenses over [AgentAuditRecord] — one per writable field.
 ///
@@ -879,7 +876,6 @@ final class AgentAuditRecordLenses {
   static AgentAuditRecord _setError(AgentAuditRecord root, String? value) =>
       root.copyWith(error: value);
 }
-
 
 /// Typed field descriptors over [AgentAuditRecord] — one
 /// `ZorphyField` per payload field, inherited fields
@@ -1001,7 +997,6 @@ abstract final class AgentAuditRecordFields {
   static AgentAuditRecord _setError(AgentAuditRecord root, String? value) =>
       root.copyWith(error: value);
 }
-
 
 /// The reflection-free descriptor for [AgentAuditRecord] (issue #251).
 final class _AgentAuditRecordDescriptor

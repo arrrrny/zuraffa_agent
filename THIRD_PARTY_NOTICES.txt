@@ -3515,7 +3515,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 --------------------------------------------------------------------------------
-Package:  zorphy 2.5.1
+Package:  zorphy 3.0.0
 Source:   https://pub.dev/packages/zorphy
 License:  MIT — verbatim text from the package archive:
 --------------------------------------------------------------------------------
@@ -3542,7 +3542,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 --------------------------------------------------------------------------------
-Package:  zorphy_annotation 2.5.1
+Package:  zorphy_annotation 3.0.0
 Source:   https://pub.dev/packages/zorphy_annotation
 License:  MIT — verbatim text from the package archive:
 --------------------------------------------------------------------------------
@@ -3569,7 +3569,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 --------------------------------------------------------------------------------
-Package:  zuraffa 7.6.1
+Package:  zuraffa 8.0.0-dev.1
 Source:   https://pub.dev/packages/zuraffa
 License:  MIT — verbatim text from the package archive:
 --------------------------------------------------------------------------------

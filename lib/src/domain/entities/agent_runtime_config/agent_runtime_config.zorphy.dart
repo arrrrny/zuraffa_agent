@@ -278,7 +278,6 @@ final class _AgentRuntimeConfigCopyWith implements AgentRuntimeConfigCopyWith {
   }
 }
 
-
 class AgentRuntimeConfigMockData {
   AgentRuntimeConfigMockData._();
 
@@ -299,7 +298,6 @@ class AgentRuntimeConfigMockData {
     );
   }
 }
-
 
 String _boundaryDescribe(Object? value) {
   if (value == null) return 'null';
@@ -336,7 +334,6 @@ List<Object?>? _boundaryList(
   );
   return null;
 }
-
 
 /// Typed lenses over [AgentRuntimeConfig] — one per writable field.
 ///
@@ -417,7 +414,6 @@ final class AgentRuntimeConfigLenses {
     List<String> value,
   ) => root.copyWith(toolNames: value);
 }
-
 
 /// Typed field descriptors over [AgentRuntimeConfig] — one
 /// `ZorphyField` per payload field, inherited fields

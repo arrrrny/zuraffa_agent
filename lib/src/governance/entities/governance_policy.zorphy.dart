@@ -419,7 +419,6 @@ final class _GovernancePolicyCopyWith implements GovernancePolicyCopyWith {
   }
 }
 
-
 final class GovernancePolicyPatch implements ZorphyPatch<GovernancePolicy> {
   GovernancePolicyPatch({
     PatchValue<String> id = const PatchValue.unchanged(),
@@ -953,7 +952,6 @@ class GovernancePolicyWireFixtures {
   }
 }
 
-
 String _boundaryDescribe(Object? value) {
   if (value == null) return 'null';
   final text = value.toString();
@@ -1021,7 +1019,6 @@ List<Object?>? _boundaryList(
   );
   return null;
 }
-
 
 /// Typed lenses over [GovernancePolicy] — one per writable field.
 ///
@@ -1132,7 +1129,6 @@ final class GovernancePolicyLenses {
     int? value,
   ) => root.copyWith(oversizedResultThreshold: value);
 }
-
 
 /// Typed field descriptors over [GovernancePolicy] — one
 /// `ZorphyField` per payload field, inherited fields
@@ -1269,7 +1265,6 @@ abstract final class GovernancePolicyFields {
     int? value,
   ) => root.copyWith(oversizedResultThreshold: value);
 }
-
 
 /// The reflection-free descriptor for [GovernancePolicy] (issue #251).
 final class _GovernancePolicyDescriptor
