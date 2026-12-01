@@ -1,32 +1,16 @@
 targets:
   $default:
     builders:
+      # Zorphy v3 owns colocated `.g.dart` outputs for every archetype
+      # library (zorphy 3.0.0 build.yaml declares both `.zorphy.dart` and
+      # `.g.dart`), so json_serializable and source_gen's combining builder
+      # must stay OFF those libraries or the build plan refuses the
+      # collision. Plain-DTO libraries that still want json_serializable
+      # declare it explicitly.
       zorphy:zorphy:
         enabled: true
         generate_for:
           - lib/src/**
           - test/**
-      json_serializable:
-        enabled: true
-        # engine_event.g.dart is a hand-authored placeholder (PR #43):
-        # the sealed EngineEvent subtypes carry no annotations yet, and a
-        # build that claims the .g.dart part as an empty output DELETES
-        # the tracked placeholder file — keep the builder off that library.
-        generate_for:
-          include:
-            - lib/src/**
-            - test/**
-          exclude:
-            - lib/src/engine/events/engine_event.dart
-        options:
-          explicit_to_json: false
-          include_if_null: false
-          generic_argument_factories: true
       source_gen:combining_builder:
-        enabled: true
-        generate_for:
-          include:
-            - lib/src/**
-            - test/**
-          exclude:
-            - lib/src/engine/events/engine_event.dart
+        enabled: false

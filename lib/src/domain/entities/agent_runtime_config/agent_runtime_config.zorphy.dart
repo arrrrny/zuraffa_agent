@@ -1,25 +1,24 @@
-// dart format width=80
-// ignore_for_file: UNNECESSARY_CAST
-// ignore_for_file: type=lint
-
 part of 'agent_runtime_config.dart';
 
-// **************************************************************************
-// ZorphyGenerator
-// **************************************************************************
+// ignore_for_file: UNNECESSARY_CAST
+// ignore_for_file: type=lint
+final class _ZorphyCopyWithSentinel {
+  const _ZorphyCopyWithSentinel();
+}
 
-@JsonSerializable(explicitToJson: true, checked: true)
-class AgentRuntimeConfig {
-  AgentRuntimeConfig({
-    required String this.modelProvider,
-    required String this.modelId,
-    String? this.systemPrompt,
-    String? this.thinkingLevel,
-    required List<String> this.toolNames,
-  });
+const Object _sentinel = _ZorphyCopyWithSentinel();
+bool _zorphyCopyWithIdentical(Object? a, Object? b) {
+  return identical(a, b);
+}
 
-  factory AgentRuntimeConfig.fromJson(Map<String, dynamic> json) =>
-      _$AgentRuntimeConfigFromJson(json);
+final class AgentRuntimeConfig implements ZorphyValueBase {
+  AgentRuntimeConfig.fromTrusted({
+    required this.modelProvider,
+    required this.modelId,
+    this.systemPrompt,
+    this.thinkingLevel,
+    required List<String> toolNames,
+  }) : toolNames = List<String>.of(toolNames);
 
   final String modelProvider;
 
@@ -31,355 +30,487 @@ class AgentRuntimeConfig {
 
   final List<String> toolNames;
 
-  AgentRuntimeConfig copyWith({
-    String? modelProvider,
-    String? modelId,
-    String? systemPrompt,
-    String? thinkingLevel,
-    List<String>? toolNames,
-  }) {
-    return AgentRuntimeConfig(
-      modelProvider: modelProvider ?? this.modelProvider,
-      modelId: modelId ?? this.modelId,
-      systemPrompt: systemPrompt ?? this.systemPrompt,
-      thinkingLevel: thinkingLevel ?? this.thinkingLevel,
-      toolNames: toolNames ?? this.toolNames,
-    );
-  }
+  static const AgentRuntimeConfigLenses lenses = AgentRuntimeConfigLenses();
 
-  /// Returns a copy of this entity with [field] set to [value].
-  ///
-  /// Delegates to [copyWith]: the receiver is never mutated and a
-  /// null [value] keeps the current field value.
-  AgentRuntimeConfig copyWithField<T>(
-    Field<AgentRuntimeConfig, T> field,
-    T value,
-  ) {
-    switch (field.name) {
-      case 'modelProvider':
-        return copyWith(modelProvider: value as String);
-      case 'modelId':
-        return copyWith(modelId: value as String);
-      case 'systemPrompt':
-        return copyWith(systemPrompt: value as String?);
-      case 'thinkingLevel':
-        return copyWith(thinkingLevel: value as String?);
-      case 'toolNames':
-        return copyWith(toolNames: value as List<String>);
-      default:
-        throw ArgumentError.value(
-          field.name,
-          'field',
-          'AgentRuntimeConfig has no settable field with this name',
-        );
-    }
-  }
-
-  AgentRuntimeConfig copyWithAgentRuntimeConfig({
-    String? modelProvider,
-    String? modelId,
-    String? systemPrompt,
-    String? thinkingLevel,
-    List<String>? toolNames,
-  }) {
-    return copyWith(
-      modelProvider: modelProvider,
-      modelId: modelId,
-      systemPrompt: systemPrompt,
-      thinkingLevel: thinkingLevel,
-      toolNames: toolNames,
-    );
-  }
-
-  AgentRuntimeConfig patchWithAgentRuntimeConfig([
-    AgentRuntimeConfigPatch? patchInput,
-  ]) {
-    final _patcher = patchInput ?? AgentRuntimeConfigPatch();
-    final _patchMap = _patcher.patchMap;
-    return AgentRuntimeConfig(
-      modelProvider: _patchMap.containsKey(AgentRuntimeConfig$.modelProvider)
-          ? ((_patchMap[AgentRuntimeConfig$.modelProvider] is Function)
-                    ? _patchMap[AgentRuntimeConfig$.modelProvider](
-                        this.modelProvider,
-                      )
-                    : (_patchMap[AgentRuntimeConfig$.modelProvider] is Patch)
-                    ? _patchMap[AgentRuntimeConfig$.modelProvider].applyTo(
-                        this.modelProvider,
-                      )
-                    : _patchMap[AgentRuntimeConfig$.modelProvider])
-                as String
-          : this.modelProvider,
-      modelId: _patchMap.containsKey(AgentRuntimeConfig$.modelId)
-          ? ((_patchMap[AgentRuntimeConfig$.modelId] is Function)
-                    ? _patchMap[AgentRuntimeConfig$.modelId](this.modelId)
-                    : (_patchMap[AgentRuntimeConfig$.modelId] is Patch)
-                    ? _patchMap[AgentRuntimeConfig$.modelId].applyTo(
-                        this.modelId,
-                      )
-                    : _patchMap[AgentRuntimeConfig$.modelId])
-                as String
-          : this.modelId,
-      systemPrompt: _patchMap.containsKey(AgentRuntimeConfig$.systemPrompt)
-          ? ((_patchMap[AgentRuntimeConfig$.systemPrompt] is Function)
-                    ? _patchMap[AgentRuntimeConfig$.systemPrompt](
-                        this.systemPrompt,
-                      )
-                    : (_patchMap[AgentRuntimeConfig$.systemPrompt] is Patch)
-                    ? _patchMap[AgentRuntimeConfig$.systemPrompt].applyTo(
-                        this.systemPrompt,
-                      )
-                    : _patchMap[AgentRuntimeConfig$.systemPrompt])
-                as String?
-          : this.systemPrompt,
-      thinkingLevel: _patchMap.containsKey(AgentRuntimeConfig$.thinkingLevel)
-          ? ((_patchMap[AgentRuntimeConfig$.thinkingLevel] is Function)
-                    ? _patchMap[AgentRuntimeConfig$.thinkingLevel](
-                        this.thinkingLevel,
-                      )
-                    : (_patchMap[AgentRuntimeConfig$.thinkingLevel] is Patch)
-                    ? _patchMap[AgentRuntimeConfig$.thinkingLevel].applyTo(
-                        this.thinkingLevel,
-                      )
-                    : _patchMap[AgentRuntimeConfig$.thinkingLevel])
-                as String?
-          : this.thinkingLevel,
-      toolNames: _patchMap.containsKey(AgentRuntimeConfig$.toolNames)
-          ? ((_patchMap[AgentRuntimeConfig$.toolNames] is Function)
-                    ? _patchMap[AgentRuntimeConfig$.toolNames](this.toolNames)
-                    : (_patchMap[AgentRuntimeConfig$.toolNames] is Patch)
-                    ? _patchMap[AgentRuntimeConfig$.toolNames].applyTo(
-                        this.toolNames,
-                      )
-                    : _patchMap[AgentRuntimeConfig$.toolNames])
-                as List<String>
-          : this.toolNames,
-    );
-  }
+  AgentRuntimeConfigCopyWith get copyWith => _AgentRuntimeConfigCopyWith(this);
 
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
     return other is AgentRuntimeConfig &&
-        modelProvider == other.modelProvider &&
-        modelId == other.modelId &&
-        systemPrompt == other.systemPrompt &&
-        thinkingLevel == other.thinkingLevel &&
-        toolNames == other.toolNames;
+        this.modelProvider == other.modelProvider &&
+        this.modelId == other.modelId &&
+        this.systemPrompt == other.systemPrompt &&
+        this.thinkingLevel == other.thinkingLevel &&
+        ZorphyCollections.equals(this.toolNames, other.toolNames);
   }
 
   @override
-  int get hashCode {
-    return Object.hash(
-      this.modelProvider,
-      this.modelId,
-      this.systemPrompt,
-      this.thinkingLevel,
-      this.toolNames,
+  int get hashCode => Object.hashAll([
+    modelProvider,
+    modelId,
+    systemPrompt,
+    thinkingLevel,
+    ZorphyCollections.hash(toolNames),
+  ]);
+
+  @override
+  String toString() =>
+      'AgentRuntimeConfig(modelProvider: $modelProvider, modelId: $modelId, systemPrompt: $systemPrompt, thinkingLevel: $thinkingLevel, toolNames: $toolNames)';
+
+  static ZorphyBoundaryResult<AgentRuntimeConfig> fromWire(
+    Map<String, Object?> raw, {
+    ZorphyWireMode mode = ZorphyWireMode.tolerant,
+    int depth = 0,
+    int maxDepth = 64,
+  }) {
+    final violations = <FieldViolation>[];
+    if (depth > maxDepth) {
+      return BoundaryErr<AgentRuntimeConfig>(
+        targetType: 'AgentRuntimeConfig',
+        violations: <FieldViolation>[
+          FieldViolation(
+            path: '',
+            expected: 'depth <= $maxDepth',
+            actual: 'depth $depth',
+            code: 'max_depth_exceeded',
+          ),
+        ],
+      );
+    }
+    if (mode == ZorphyWireMode.strict) {
+      for (final key in raw.keys) {
+        if (!<String>{
+          'modelProvider',
+          'modelId',
+          'systemPrompt',
+          'thinkingLevel',
+          'toolNames',
+        }.contains(key)) {
+          violations.add(
+            FieldViolation(
+              path: '/${ZorphyPatchWire.pointerToken(key)}',
+              expected: 'a declared field',
+              actual: 'unknown key',
+              code: 'unknown_field',
+            ),
+          );
+        }
+      }
+    }
+    final Object? raw_modelProvider = raw['modelProvider'];
+    final String? _modelProvider = _boundaryAs<String>(
+      raw_modelProvider,
+      '/modelProvider',
+      violations,
+    );
+    final Object? raw_modelId = raw['modelId'];
+    final String? _modelId = _boundaryAs<String>(
+      raw_modelId,
+      '/modelId',
+      violations,
+    );
+    final Object? raw_systemPrompt = raw['systemPrompt'];
+    String? _systemPrompt;
+    if (raw_systemPrompt != null) {
+      _systemPrompt = _boundaryAs<String>(
+        raw_systemPrompt,
+        '/systemPrompt',
+        violations,
+      );
+    }
+    final Object? raw_thinkingLevel = raw['thinkingLevel'];
+    String? _thinkingLevel;
+    if (raw_thinkingLevel != null) {
+      _thinkingLevel = _boundaryAs<String>(
+        raw_thinkingLevel,
+        '/thinkingLevel',
+        violations,
+      );
+    }
+    final Object? raw_toolNames = raw['toolNames'];
+    List<String>? _toolNames;
+    final list_toolNames = _boundaryList(
+      raw_toolNames,
+      '/toolNames',
+      violations,
+    );
+    if (list_toolNames != null) {
+      final decoded_toolNames = <String>[];
+      for (var i = 0; i < list_toolNames.length; i++) {
+        final path_toolNames = '/toolNames' + '[$i]';
+        final element_toolNames = _boundaryAs<String>(
+          list_toolNames[i],
+          path_toolNames,
+          violations,
+        );
+        if (element_toolNames != null) {
+          decoded_toolNames.add(element_toolNames);
+        }
+      }
+      _toolNames = decoded_toolNames;
+    }
+    if (violations.isNotEmpty) {
+      return BoundaryErr<AgentRuntimeConfig>(
+        targetType: 'AgentRuntimeConfig',
+        violations: violations,
+      );
+    }
+    return BoundaryOk<AgentRuntimeConfig>(
+      AgentRuntimeConfig.fromTrusted(
+        modelProvider: _modelProvider!,
+        modelId: _modelId!,
+        systemPrompt: _systemPrompt,
+        thinkingLevel: _thinkingLevel,
+        toolNames: _toolNames!,
+      ),
     );
   }
 
-  @override
-  String toString() {
-    return 'AgentRuntimeConfig(' +
-        'modelProvider: ${modelProvider}' +
-        ', ' +
-        'modelId: ${modelId}' +
-        ', ' +
-        'systemPrompt: ${systemPrompt}' +
-        ', ' +
-        'thinkingLevel: ${thinkingLevel}' +
-        ', ' +
-        'toolNames: ${toolNames})';
-  }
-
-  Map<String, dynamic> toJsonLean() {
-    final Map<String, dynamic> data = _$AgentRuntimeConfigToJson(this);
-    _sanitizeJson(data);
-    return data;
-  }
-
-  dynamic _sanitizeJson(dynamic json) {
-    if (json is Map<String, dynamic>) {
-      json.remove('__typename');
-      return json..forEach((key, value) {
-        json[key] = _sanitizeJson(value);
-      });
-    } else if (json is List) {
-      return json.map((e) => _sanitizeJson(e)).toList();
+  Map<String, Object?> toWire({int depth = 0, int maxDepth = 64}) {
+    if (depth > maxDepth) {
+      throw StateError(
+        'max_depth_exceeded: depth $depth > maxDepth 64 while encoding AgentRuntimeConfig',
+      );
     }
-    return json;
-  }
-}
-
-extension AgentRuntimeConfigPropertyHelpers on AgentRuntimeConfig {
-  bool get hasModelProvider {
-    return this.modelProvider.isNotEmpty;
-  }
-
-  bool get noModelProvider {
-    return this.modelProvider.isEmpty;
-  }
-
-  bool get hasModelId {
-    return this.modelId.isNotEmpty;
+    final map = <String, Object?>{};
+    map['modelProvider'] = this.modelProvider;
+    map['modelId'] = this.modelId;
+    final _systemPrompt = this.systemPrompt;
+    if (_systemPrompt != null) {
+      map['systemPrompt'] = _systemPrompt;
+    }
+    final _thinkingLevel = this.thinkingLevel;
+    if (_thinkingLevel != null) {
+      map['thinkingLevel'] = _thinkingLevel;
+    }
+    map['toolNames'] = this.toolNames;
+    return map;
   }
 
-  bool get noModelId {
-    return this.modelId.isEmpty;
+  static ZorphyBoundaryResult<AgentRuntimeConfig> fromJson(
+    Map<String, dynamic> json,
+  ) {
+    return AgentRuntimeConfig.fromWire(json);
   }
 
-  bool get hasSystemPrompt {
-    return this.systemPrompt?.isNotEmpty == true;
-  }
-
-  bool get noSystemPrompt {
-    return this.systemPrompt?.isEmpty ?? true;
-  }
-
-  String get systemPromptRequired {
-    return this.systemPrompt ??
-        (throw StateError('systemPrompt is required but was null'));
-  }
-
-  bool get hasThinkingLevel {
-    return this.thinkingLevel?.isNotEmpty == true;
-  }
-
-  bool get noThinkingLevel {
-    return this.thinkingLevel?.isEmpty ?? true;
-  }
-
-  String get thinkingLevelRequired {
-    return this.thinkingLevel ??
-        (throw StateError('thinkingLevel is required but was null'));
-  }
-
-  bool get hasToolNames {
-    return this.toolNames.isNotEmpty;
-  }
-
-  bool get noToolNames {
-    return this.toolNames.isEmpty;
-  }
-}
-
-extension AgentRuntimeConfigSerialization on AgentRuntimeConfig {
   Map<String, dynamic> toJson() {
-    return _$AgentRuntimeConfigToJson(this);
+    return toWire();
+  }
+
+  /// Resolves a JSON Pointer into a [ZorphyLens] over [AgentRuntimeConfig].
+  ///
+  /// One switch step per segment, so a pointer costs O(depth)
+  /// — no regex, no mirrors, no reflective lookup.
+  ///
+  /// A pointer this node does not carry answers `null`.
+  static ZorphyLens<AgentRuntimeConfig, Object?>? resolvePath(String pointer) {
+    return switch (pointer) {
+      '/modelProvider' => ZorphyLens<AgentRuntimeConfig, Object?>(
+        path: '/modelProvider',
+        get: (root) => root.modelProvider,
+        set: (root, value) => root.copyWith(modelProvider: value as String),
+      ),
+      '/modelId' => ZorphyLens<AgentRuntimeConfig, Object?>(
+        path: '/modelId',
+        get: (root) => root.modelId,
+        set: (root, value) => root.copyWith(modelId: value as String),
+      ),
+      '/systemPrompt' => ZorphyLens<AgentRuntimeConfig, Object?>(
+        path: '/systemPrompt',
+        get: (root) => root.systemPrompt,
+        set: (root, value) => root.copyWith(systemPrompt: value as String?),
+      ),
+      '/thinkingLevel' => ZorphyLens<AgentRuntimeConfig, Object?>(
+        path: '/thinkingLevel',
+        get: (root) => root.thinkingLevel,
+        set: (root, value) => root.copyWith(thinkingLevel: value as String?),
+      ),
+      '/toolNames' => ZorphyLens<AgentRuntimeConfig, Object?>(
+        path: '/toolNames',
+        get: (root) => root.toolNames,
+        set: (root, value) => root.copyWith(toolNames: value as List<String>),
+      ),
+      _ => null,
+    };
   }
 }
 
-enum AgentRuntimeConfig$ {
-  modelProvider,
-  modelId,
-  systemPrompt,
-  thinkingLevel,
-  toolNames,
+abstract interface class AgentRuntimeConfigCopyWith {
+  AgentRuntimeConfig call({
+    String? modelProvider,
+    String? modelId,
+    String? systemPrompt,
+    String? thinkingLevel,
+    List<String>? toolNames,
+  });
 }
 
-class AgentRuntimeConfigPatch
-    extends PatchBase<AgentRuntimeConfig, AgentRuntimeConfig$> {
-  AgentRuntimeConfig applyTo(AgentRuntimeConfig entity) {
-    return entity.patchWithAgentRuntimeConfig(this);
-  }
+final class _AgentRuntimeConfigCopyWith implements AgentRuntimeConfigCopyWith {
+  const _AgentRuntimeConfigCopyWith(this._value);
 
-  AgentRuntimeConfigPatch withModelProvider(String? value) {
-    patchMap[AgentRuntimeConfig$.modelProvider] = value;
-    return this;
-  }
+  final AgentRuntimeConfig _value;
 
-  AgentRuntimeConfigPatch withModelId(String? value) {
-    patchMap[AgentRuntimeConfig$.modelId] = value;
-    return this;
-  }
-
-  AgentRuntimeConfigPatch withSystemPrompt(String? value) {
-    patchMap[AgentRuntimeConfig$.systemPrompt] = value;
-    return this;
-  }
-
-  AgentRuntimeConfigPatch withThinkingLevel(String? value) {
-    patchMap[AgentRuntimeConfig$.thinkingLevel] = value;
-    return this;
-  }
-
-  AgentRuntimeConfigPatch withToolNames(List<String>? value) {
-    patchMap[AgentRuntimeConfig$.toolNames] = value;
-    return this;
+  @override
+  AgentRuntimeConfig call({
+    Object? modelProvider,
+    Object? modelId,
+    Object? systemPrompt = _sentinel,
+    Object? thinkingLevel = _sentinel,
+    Object? toolNames,
+  }) {
+    _value;
+    return AgentRuntimeConfig.fromTrusted(
+      modelProvider: modelProvider == null
+          ? _value.modelProvider
+          : modelProvider as String,
+      modelId: modelId == null ? _value.modelId : modelId as String,
+      systemPrompt: _zorphyCopyWithIdentical(systemPrompt, _sentinel)
+          ? _value.systemPrompt
+          : systemPrompt as String?,
+      thinkingLevel: _zorphyCopyWithIdentical(thinkingLevel, _sentinel)
+          ? _value.thinkingLevel
+          : thinkingLevel as String?,
+      toolNames: toolNames == null
+          ? _value.toolNames
+          : toolNames as List<String>,
+    );
   }
 }
 
-/// Field descriptors for [AgentRuntimeConfig] query construction
+class AgentRuntimeConfigMockData {
+  AgentRuntimeConfigMockData._();
+
+  static AgentRuntimeConfig single({int seed = 0}) {
+    return AgentRuntimeConfig.fromTrusted(
+      modelProvider: 'modelprovider-${seed}',
+      modelId: 'modelid-${seed}',
+      systemPrompt: 'systemprompt-${seed}',
+      thinkingLevel: 'thinkinglevel-${seed}',
+      toolNames: ['toolnames-${seed}'],
+    );
+  }
+
+  static List<AgentRuntimeConfig> list({int count = 10}) {
+    return List<AgentRuntimeConfig>.generate(
+      count,
+      (index) => single(seed: index),
+    );
+  }
+}
+
+String _boundaryDescribe(Object? value) {
+  if (value == null) return 'null';
+  final text = value.toString();
+  final clipped = text.length > 60 ? '${text.substring(0, 60)}…' : text;
+  return '${value.runtimeType} ("$clipped")';
+}
+
+T? _boundaryAs<T>(Object? value, String path, List<FieldViolation> violations) {
+  if (value is T) return value;
+  violations.add(
+    FieldViolation(
+      path: path,
+      expected: '$T',
+      actual: _boundaryDescribe(value),
+    ),
+  );
+  return null;
+}
+
+List<Object?>? _boundaryList(
+  Object? value,
+  String path,
+  List<FieldViolation> violations,
+) {
+  if (value is List<Object?>) return value;
+  if (value is List) return List<Object?>.of(value);
+  violations.add(
+    FieldViolation(
+      path: path,
+      expected: 'List<Object?>',
+      actual: _boundaryDescribe(value),
+    ),
+  );
+  return null;
+}
+
+/// Typed lenses over [AgentRuntimeConfig] — one per writable field.
+///
+/// Compose with `then` to reach a nested value:
+/// `AgentRuntimeConfig.lenses.<field>.then(<Nested>.lenses.<leaf>)`.
+final class AgentRuntimeConfigLenses {
+  const AgentRuntimeConfigLenses();
+
+  ZorphyLens<AgentRuntimeConfig, String> get modelProvider =>
+      const ZorphyLens<AgentRuntimeConfig, String>(
+        path: '/modelProvider',
+        get: _getModelProvider,
+        set: _setModelProvider,
+      );
+
+  static String _getModelProvider(AgentRuntimeConfig root) =>
+      root.modelProvider;
+
+  static AgentRuntimeConfig _setModelProvider(
+    AgentRuntimeConfig root,
+    String value,
+  ) => root.copyWith(modelProvider: value);
+
+  ZorphyLens<AgentRuntimeConfig, String> get modelId =>
+      const ZorphyLens<AgentRuntimeConfig, String>(
+        path: '/modelId',
+        get: _getModelId,
+        set: _setModelId,
+      );
+
+  static String _getModelId(AgentRuntimeConfig root) => root.modelId;
+
+  static AgentRuntimeConfig _setModelId(
+    AgentRuntimeConfig root,
+    String value,
+  ) => root.copyWith(modelId: value);
+
+  ZorphyLens<AgentRuntimeConfig, String?> get systemPrompt =>
+      const ZorphyLens<AgentRuntimeConfig, String?>(
+        path: '/systemPrompt',
+        get: _getSystemPrompt,
+        set: _setSystemPrompt,
+      );
+
+  static String? _getSystemPrompt(AgentRuntimeConfig root) => root.systemPrompt;
+
+  static AgentRuntimeConfig _setSystemPrompt(
+    AgentRuntimeConfig root,
+    String? value,
+  ) => root.copyWith(systemPrompt: value);
+
+  ZorphyLens<AgentRuntimeConfig, String?> get thinkingLevel =>
+      const ZorphyLens<AgentRuntimeConfig, String?>(
+        path: '/thinkingLevel',
+        get: _getThinkingLevel,
+        set: _setThinkingLevel,
+      );
+
+  static String? _getThinkingLevel(AgentRuntimeConfig root) =>
+      root.thinkingLevel;
+
+  static AgentRuntimeConfig _setThinkingLevel(
+    AgentRuntimeConfig root,
+    String? value,
+  ) => root.copyWith(thinkingLevel: value);
+
+  ZorphyLens<AgentRuntimeConfig, List<String>> get toolNames =>
+      const ZorphyLens<AgentRuntimeConfig, List<String>>(
+        path: '/toolNames',
+        get: _getToolNames,
+        set: _setToolNames,
+      );
+
+  static List<String> _getToolNames(AgentRuntimeConfig root) => root.toolNames;
+
+  static AgentRuntimeConfig _setToolNames(
+    AgentRuntimeConfig root,
+    List<String> value,
+  ) => root.copyWith(toolNames: value);
+}
+
+/// Typed field descriptors over [AgentRuntimeConfig] — one
+/// `ZorphyField` per payload field, inherited fields
+/// included (issue #247).
+///
+/// Query with the predicate methods, sort with `asc` /
+/// `desc`, resolve wire pointers through
+/// `AgentRuntimeConfigFields.all`.
 abstract final class AgentRuntimeConfigFields {
-  static const modelProvider = Field<AgentRuntimeConfig, String>(
-    'modelProvider',
-    _$modelProvider,
-  );
+  static const ZorphyField<AgentRuntimeConfig, String> modelProvider =
+      ZorphyField<AgentRuntimeConfig, String>(
+        name: 'modelProvider',
+        jsonKey: 'modelProvider',
+        pointer: '/modelProvider',
+        get: _getModelProvider,
+        set: _setModelProvider,
+      );
 
-  static const modelId = Field<AgentRuntimeConfig, String>(
-    'modelId',
-    _$modelId,
-  );
+  static const ZorphyField<AgentRuntimeConfig, String> modelId =
+      ZorphyField<AgentRuntimeConfig, String>(
+        name: 'modelId',
+        jsonKey: 'modelId',
+        pointer: '/modelId',
+        get: _getModelId,
+        set: _setModelId,
+      );
 
-  static const systemPrompt = Field<AgentRuntimeConfig, String?>(
-    'systemPrompt',
-    _$systemPrompt,
-  );
+  static const ZorphyField<AgentRuntimeConfig, String?> systemPrompt =
+      ZorphyField<AgentRuntimeConfig, String?>(
+        name: 'systemPrompt',
+        jsonKey: 'systemPrompt',
+        pointer: '/systemPrompt',
+        get: _getSystemPrompt,
+        set: _setSystemPrompt,
+      );
 
-  static const thinkingLevel = Field<AgentRuntimeConfig, String?>(
-    'thinkingLevel',
-    _$thinkingLevel,
-  );
+  static const ZorphyField<AgentRuntimeConfig, String?> thinkingLevel =
+      ZorphyField<AgentRuntimeConfig, String?>(
+        name: 'thinkingLevel',
+        jsonKey: 'thinkingLevel',
+        pointer: '/thinkingLevel',
+        get: _getThinkingLevel,
+        set: _setThinkingLevel,
+      );
 
-  static const toolNames = Field<AgentRuntimeConfig, List<String>>(
-    'toolNames',
-    _$toolNames,
-  );
+  static const ZorphyField<AgentRuntimeConfig, List<String>> toolNames =
+      ZorphyField<AgentRuntimeConfig, List<String>>(
+        name: 'toolNames',
+        jsonKey: 'toolNames',
+        pointer: '/toolNames',
+        get: _getToolNames,
+        set: _setToolNames,
+      );
 
-  static String _$modelProvider(AgentRuntimeConfig e) {
-    return e.modelProvider;
-  }
+  static final List<ZorphyField<AgentRuntimeConfig, Object?>> all =
+      List.unmodifiable([
+        modelProvider.asObject,
+        modelId.asObject,
+        systemPrompt.asObject,
+        thinkingLevel.asObject,
+        toolNames.asObject,
+      ]);
 
-  static String _$modelId(AgentRuntimeConfig e) {
-    return e.modelId;
-  }
+  static String _getModelProvider(AgentRuntimeConfig root) =>
+      root.modelProvider;
 
-  static String? _$systemPrompt(AgentRuntimeConfig e) {
-    return e.systemPrompt;
-  }
+  static AgentRuntimeConfig _setModelProvider(
+    AgentRuntimeConfig root,
+    String value,
+  ) => root.copyWith(modelProvider: value);
 
-  static String? _$thinkingLevel(AgentRuntimeConfig e) {
-    return e.thinkingLevel;
-  }
+  static String _getModelId(AgentRuntimeConfig root) => root.modelId;
 
-  static List<String> _$toolNames(AgentRuntimeConfig e) {
-    return e.toolNames;
-  }
-}
+  static AgentRuntimeConfig _setModelId(
+    AgentRuntimeConfig root,
+    String value,
+  ) => root.copyWith(modelId: value);
 
-extension AgentRuntimeConfigCompareE on AgentRuntimeConfig {
-  Map<String, dynamic> compareToAgentRuntimeConfig(AgentRuntimeConfig other) {
-    final Map<String, dynamic> diff = {};
+  static String? _getSystemPrompt(AgentRuntimeConfig root) => root.systemPrompt;
 
-    if (modelProvider != other.modelProvider) {
-      diff['modelProvider'] = () => other.modelProvider;
-    }
+  static AgentRuntimeConfig _setSystemPrompt(
+    AgentRuntimeConfig root,
+    String? value,
+  ) => root.copyWith(systemPrompt: value);
 
-    if (modelId != other.modelId) {
-      diff['modelId'] = () => other.modelId;
-    }
+  static String? _getThinkingLevel(AgentRuntimeConfig root) =>
+      root.thinkingLevel;
 
-    if (systemPrompt != other.systemPrompt) {
-      diff['systemPrompt'] = () => other.systemPrompt;
-    }
+  static AgentRuntimeConfig _setThinkingLevel(
+    AgentRuntimeConfig root,
+    String? value,
+  ) => root.copyWith(thinkingLevel: value);
 
-    if (thinkingLevel != other.thinkingLevel) {
-      diff['thinkingLevel'] = () => other.thinkingLevel;
-    }
+  static List<String> _getToolNames(AgentRuntimeConfig root) => root.toolNames;
 
-    if (toolNames != other.toolNames) {
-      diff['toolNames'] = () => other.toolNames;
-    }
-    return diff;
-  }
+  static AgentRuntimeConfig _setToolNames(
+    AgentRuntimeConfig root,
+    List<String> value,
+  ) => root.copyWith(toolNames: value);
 }

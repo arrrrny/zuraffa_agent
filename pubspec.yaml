@@ -12,7 +12,7 @@ description: >-
   one seam, and returns pi's own conversations, submissions, watches, tasks,
   and outcomes. pi owns every agent loop, provider call, transcript, and
   durable scheduler; this package carries none of them.
-version: 8.0.0
+version: 8.0.0-dev.1
 homepage: https://zuraffa.com
 documentation: https://github.com/arrrrny/zuraffa_agent#readme
 repository: https://github.com/arrrrny/zuraffa_agent
@@ -30,9 +30,9 @@ environment:
 dependencies:
   # pi owns the agent runtime this package wraps (issue #204, FR-004/FR-005).
   pi: ^0.2.0
-  zuraffa: ^7.6.1
-  zorphy: ^2.5.1
-  zorphy_annotation: ^2.5.1
+  zuraffa: ^8.0.0-dev.1
+  zorphy: ^3.0.0
+  zorphy_annotation: ^3.0.0
   json_annotation: ^4.12.0
 
 dev_dependencies:

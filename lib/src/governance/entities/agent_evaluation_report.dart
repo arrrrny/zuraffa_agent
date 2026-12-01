@@ -4,14 +4,13 @@
 import 'package:zorphy_annotation/zorphy_annotation.dart';
 
 part 'agent_evaluation_report.zorphy.dart';
-part 'agent_evaluation_report.g.dart';
 
 /// AgentEvaluationReport entity (issue #205, data-model.md).
 ///
 /// One eval/cassette outcome row recorded on top of pi-evals replay (FR-007).
 /// It carries references only — [redactedTranscript] is a redacted replay
 /// reference, never a raw payload (FR-005, SC-007).
-@Zorphy(generateJson: true, generateCompareTo: true)
+@ZorphyEntity(principalKey: #id)
 abstract class $AgentEvaluationReport {
   String get id;
   DateTime get at;

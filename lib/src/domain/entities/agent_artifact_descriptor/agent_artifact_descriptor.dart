@@ -4,10 +4,9 @@
 import 'package:zorphy_annotation/zorphy_annotation.dart';
 
 part 'agent_artifact_descriptor.zorphy.dart';
-part 'agent_artifact_descriptor.g.dart';
 
 /// AgentArtifactDescriptor entity
-@Zorphy(generateJson: true, generateCompareTo: true)
+@ZorphyEntity(principalKey: #id)
 abstract class $AgentArtifactDescriptor {
   String get id;
   String get kind;

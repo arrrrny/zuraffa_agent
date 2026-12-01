@@ -1,23 +1,13 @@
-// dart format width=80
-// ignore_for_file: UNNECESSARY_CAST
-// ignore_for_file: type=lint
-
 part of 'redaction_rule.dart';
 
-// **************************************************************************
-// ZorphyGenerator
-// **************************************************************************
-
-@JsonSerializable(explicitToJson: true, checked: true)
-class RedactionRule {
-  RedactionRule({
-    required String this.name,
-    required String this.pattern,
-    required String this.replacement,
+// ignore_for_file: UNNECESSARY_CAST
+// ignore_for_file: type=lint
+final class RedactionRule implements ZorphyValueBase {
+  const RedactionRule.fromTrusted({
+    required this.name,
+    required this.pattern,
+    required this.replacement,
   });
-
-  factory RedactionRule.fromJson(Map<String, dynamic> json) =>
-      _$RedactionRuleFromJson(json);
 
   final String name;
 
@@ -25,213 +15,295 @@ class RedactionRule {
 
   final String replacement;
 
-  RedactionRule copyWith({String? name, String? pattern, String? replacement}) {
-    return RedactionRule(
-      name: name ?? this.name,
-      pattern: pattern ?? this.pattern,
-      replacement: replacement ?? this.replacement,
-    );
-  }
+  static const RedactionRuleLenses lenses = RedactionRuleLenses();
 
-  /// Returns a copy of this entity with [field] set to [value].
-  ///
-  /// Delegates to [copyWith]: the receiver is never mutated and a
-  /// null [value] keeps the current field value.
-  RedactionRule copyWithField<T>(Field<RedactionRule, T> field, T value) {
-    switch (field.name) {
-      case 'name':
-        return copyWith(name: value as String);
-      case 'pattern':
-        return copyWith(pattern: value as String);
-      case 'replacement':
-        return copyWith(replacement: value as String);
-      default:
-        throw ArgumentError.value(
-          field.name,
-          'field',
-          'RedactionRule has no settable field with this name',
-        );
-    }
-  }
-
-  RedactionRule copyWithRedactionRule({
-    String? name,
-    String? pattern,
-    String? replacement,
-  }) {
-    return copyWith(name: name, pattern: pattern, replacement: replacement);
-  }
-
-  RedactionRule patchWithRedactionRule([RedactionRulePatch? patchInput]) {
-    final _patcher = patchInput ?? RedactionRulePatch();
-    final _patchMap = _patcher.patchMap;
-    return RedactionRule(
-      name: _patchMap.containsKey(RedactionRule$.name_)
-          ? ((_patchMap[RedactionRule$.name_] is Function)
-                    ? _patchMap[RedactionRule$.name_](this.name)
-                    : (_patchMap[RedactionRule$.name_] is Patch)
-                    ? _patchMap[RedactionRule$.name_].applyTo(this.name)
-                    : _patchMap[RedactionRule$.name_])
-                as String
-          : this.name,
-      pattern: _patchMap.containsKey(RedactionRule$.pattern)
-          ? ((_patchMap[RedactionRule$.pattern] is Function)
-                    ? _patchMap[RedactionRule$.pattern](this.pattern)
-                    : (_patchMap[RedactionRule$.pattern] is Patch)
-                    ? _patchMap[RedactionRule$.pattern].applyTo(this.pattern)
-                    : _patchMap[RedactionRule$.pattern])
-                as String
-          : this.pattern,
-      replacement: _patchMap.containsKey(RedactionRule$.replacement)
-          ? ((_patchMap[RedactionRule$.replacement] is Function)
-                    ? _patchMap[RedactionRule$.replacement](this.replacement)
-                    : (_patchMap[RedactionRule$.replacement] is Patch)
-                    ? _patchMap[RedactionRule$.replacement].applyTo(
-                        this.replacement,
-                      )
-                    : _patchMap[RedactionRule$.replacement])
-                as String
-          : this.replacement,
-    );
-  }
+  RedactionRuleCopyWith get copyWith => _RedactionRuleCopyWith(this);
 
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
     return other is RedactionRule &&
-        name == other.name &&
-        pattern == other.pattern &&
-        replacement == other.replacement;
+        this.name == other.name &&
+        this.pattern == other.pattern &&
+        this.replacement == other.replacement;
   }
 
   @override
-  int get hashCode {
-    return Object.hash(this.name, this.pattern, this.replacement);
-  }
+  int get hashCode => Object.hashAll([name, pattern, replacement]);
 
   @override
-  String toString() {
-    return 'RedactionRule(' +
-        'name: ${name}' +
-        ', ' +
-        'pattern: ${pattern}' +
-        ', ' +
-        'replacement: ${replacement})';
-  }
+  String toString() =>
+      'RedactionRule(name: $name, pattern: $pattern, replacement: $replacement)';
 
-  Map<String, dynamic> toJsonLean() {
-    final Map<String, dynamic> data = _$RedactionRuleToJson(this);
-    _sanitizeJson(data);
-    return data;
-  }
-
-  dynamic _sanitizeJson(dynamic json) {
-    if (json is Map<String, dynamic>) {
-      json.remove('__typename');
-      return json..forEach((key, value) {
-        json[key] = _sanitizeJson(value);
-      });
-    } else if (json is List) {
-      return json.map((e) => _sanitizeJson(e)).toList();
+  static ZorphyBoundaryResult<RedactionRule> fromWire(
+    Map<String, Object?> raw, {
+    ZorphyWireMode mode = ZorphyWireMode.tolerant,
+    int depth = 0,
+    int maxDepth = 64,
+  }) {
+    final violations = <FieldViolation>[];
+    if (depth > maxDepth) {
+      return BoundaryErr<RedactionRule>(
+        targetType: 'RedactionRule',
+        violations: <FieldViolation>[
+          FieldViolation(
+            path: '',
+            expected: 'depth <= $maxDepth',
+            actual: 'depth $depth',
+            code: 'max_depth_exceeded',
+          ),
+        ],
+      );
     }
-    return json;
+    if (mode == ZorphyWireMode.strict) {
+      for (final key in raw.keys) {
+        if (!<String>{'name', 'pattern', 'replacement'}.contains(key)) {
+          violations.add(
+            FieldViolation(
+              path: '/${ZorphyPatchWire.pointerToken(key)}',
+              expected: 'a declared field',
+              actual: 'unknown key',
+              code: 'unknown_field',
+            ),
+          );
+        }
+      }
+    }
+    final Object? raw_name = raw['name'];
+    final String? _name = _boundaryAs<String>(raw_name, '/name', violations);
+    final Object? raw_pattern = raw['pattern'];
+    final String? _pattern = _boundaryAs<String>(
+      raw_pattern,
+      '/pattern',
+      violations,
+    );
+    final Object? raw_replacement = raw['replacement'];
+    final String? _replacement = _boundaryAs<String>(
+      raw_replacement,
+      '/replacement',
+      violations,
+    );
+    if (violations.isNotEmpty) {
+      return BoundaryErr<RedactionRule>(
+        targetType: 'RedactionRule',
+        violations: violations,
+      );
+    }
+    return BoundaryOk<RedactionRule>(
+      RedactionRule.fromTrusted(
+        name: _name!,
+        pattern: _pattern!,
+        replacement: _replacement!,
+      ),
+    );
   }
-}
 
-extension RedactionRulePropertyHelpers on RedactionRule {
-  bool get hasName {
-    return this.name.isNotEmpty;
+  Map<String, Object?> toWire({int depth = 0, int maxDepth = 64}) {
+    if (depth > maxDepth) {
+      throw StateError(
+        'max_depth_exceeded: depth $depth > maxDepth 64 while encoding RedactionRule',
+      );
+    }
+    final map = <String, Object?>{};
+    map['name'] = this.name;
+    map['pattern'] = this.pattern;
+    map['replacement'] = this.replacement;
+    return map;
   }
 
-  bool get noName {
-    return this.name.isEmpty;
+  static ZorphyBoundaryResult<RedactionRule> fromJson(
+    Map<String, dynamic> json,
+  ) {
+    return RedactionRule.fromWire(json);
   }
 
-  bool get hasPattern {
-    return this.pattern.isNotEmpty;
-  }
-
-  bool get noPattern {
-    return this.pattern.isEmpty;
-  }
-
-  bool get hasReplacement {
-    return this.replacement.isNotEmpty;
-  }
-
-  bool get noReplacement {
-    return this.replacement.isEmpty;
-  }
-}
-
-extension RedactionRuleSerialization on RedactionRule {
   Map<String, dynamic> toJson() {
-    return _$RedactionRuleToJson(this);
+    return toWire();
+  }
+
+  /// Resolves a JSON Pointer into a [ZorphyLens] over [RedactionRule].
+  ///
+  /// One switch step per segment, so a pointer costs O(depth)
+  /// — no regex, no mirrors, no reflective lookup.
+  ///
+  /// A pointer this node does not carry answers `null`.
+  static ZorphyLens<RedactionRule, Object?>? resolvePath(String pointer) {
+    return switch (pointer) {
+      '/name' => ZorphyLens<RedactionRule, Object?>(
+        path: '/name',
+        get: (root) => root.name,
+        set: (root, value) => root.copyWith(name: value as String),
+      ),
+      '/pattern' => ZorphyLens<RedactionRule, Object?>(
+        path: '/pattern',
+        get: (root) => root.pattern,
+        set: (root, value) => root.copyWith(pattern: value as String),
+      ),
+      '/replacement' => ZorphyLens<RedactionRule, Object?>(
+        path: '/replacement',
+        get: (root) => root.replacement,
+        set: (root, value) => root.copyWith(replacement: value as String),
+      ),
+      _ => null,
+    };
   }
 }
 
-enum RedactionRule$ { name_, pattern, replacement }
+abstract interface class RedactionRuleCopyWith {
+  RedactionRule call({String? name, String? pattern, String? replacement});
+}
 
-class RedactionRulePatch extends PatchBase<RedactionRule, RedactionRule$> {
-  RedactionRule applyTo(RedactionRule entity) {
-    return entity.patchWithRedactionRule(this);
-  }
+final class _RedactionRuleCopyWith implements RedactionRuleCopyWith {
+  const _RedactionRuleCopyWith(this._value);
 
-  RedactionRulePatch withName(String? value) {
-    patchMap[RedactionRule$.name_] = value;
-    return this;
-  }
+  final RedactionRule _value;
 
-  RedactionRulePatch withPattern(String? value) {
-    patchMap[RedactionRule$.pattern] = value;
-    return this;
-  }
-
-  RedactionRulePatch withReplacement(String? value) {
-    patchMap[RedactionRule$.replacement] = value;
-    return this;
+  @override
+  RedactionRule call({Object? name, Object? pattern, Object? replacement}) {
+    _value;
+    return RedactionRule.fromTrusted(
+      name: name == null ? _value.name : name as String,
+      pattern: pattern == null ? _value.pattern : pattern as String,
+      replacement: replacement == null
+          ? _value.replacement
+          : replacement as String,
+    );
   }
 }
 
-/// Field descriptors for [RedactionRule] query construction
-abstract final class RedactionRuleFields {
-  static const name = Field<RedactionRule, String>('name', _$name);
+class RedactionRuleMockData {
+  RedactionRuleMockData._();
 
-  static const pattern = Field<RedactionRule, String>('pattern', _$pattern);
+  static RedactionRule single({int seed = 0}) {
+    return RedactionRule.fromTrusted(
+      name: 'name-${seed}',
+      pattern: 'pattern-${seed}',
+      replacement: 'replacement-${seed}',
+    );
+  }
 
-  static const replacement = Field<RedactionRule, String>(
-    'replacement',
-    _$replacement,
+  static List<RedactionRule> list({int count = 10}) {
+    return List<RedactionRule>.generate(count, (index) => single(seed: index));
+  }
+}
+
+String _boundaryDescribe(Object? value) {
+  if (value == null) return 'null';
+  final text = value.toString();
+  final clipped = text.length > 60 ? '${text.substring(0, 60)}…' : text;
+  return '${value.runtimeType} ("$clipped")';
+}
+
+T? _boundaryAs<T>(Object? value, String path, List<FieldViolation> violations) {
+  if (value is T) return value;
+  violations.add(
+    FieldViolation(
+      path: path,
+      expected: '$T',
+      actual: _boundaryDescribe(value),
+    ),
   );
-
-  static String _$name(RedactionRule e) {
-    return e.name;
-  }
-
-  static String _$pattern(RedactionRule e) {
-    return e.pattern;
-  }
-
-  static String _$replacement(RedactionRule e) {
-    return e.replacement;
-  }
+  return null;
 }
 
-extension RedactionRuleCompareE on RedactionRule {
-  Map<String, dynamic> compareToRedactionRule(RedactionRule other) {
-    final Map<String, dynamic> diff = {};
+/// Typed lenses over [RedactionRule] — one per writable field.
+///
+/// Compose with `then` to reach a nested value:
+/// `RedactionRule.lenses.<field>.then(<Nested>.lenses.<leaf>)`.
+final class RedactionRuleLenses {
+  const RedactionRuleLenses();
 
-    if (name != other.name) {
-      diff['name'] = () => other.name;
-    }
+  ZorphyLens<RedactionRule, String> get name =>
+      const ZorphyLens<RedactionRule, String>(
+        path: '/name',
+        get: _getName,
+        set: _setName,
+      );
 
-    if (pattern != other.pattern) {
-      diff['pattern'] = () => other.pattern;
-    }
+  static String _getName(RedactionRule root) => root.name;
 
-    if (replacement != other.replacement) {
-      diff['replacement'] = () => other.replacement;
-    }
-    return diff;
-  }
+  static RedactionRule _setName(RedactionRule root, String value) =>
+      root.copyWith(name: value);
+
+  ZorphyLens<RedactionRule, String> get pattern =>
+      const ZorphyLens<RedactionRule, String>(
+        path: '/pattern',
+        get: _getPattern,
+        set: _setPattern,
+      );
+
+  static String _getPattern(RedactionRule root) => root.pattern;
+
+  static RedactionRule _setPattern(RedactionRule root, String value) =>
+      root.copyWith(pattern: value);
+
+  ZorphyLens<RedactionRule, String> get replacement =>
+      const ZorphyLens<RedactionRule, String>(
+        path: '/replacement',
+        get: _getReplacement,
+        set: _setReplacement,
+      );
+
+  static String _getReplacement(RedactionRule root) => root.replacement;
+
+  static RedactionRule _setReplacement(RedactionRule root, String value) =>
+      root.copyWith(replacement: value);
+}
+
+/// Typed field descriptors over [RedactionRule] — one
+/// `ZorphyField` per payload field, inherited fields
+/// included (issue #247).
+///
+/// Query with the predicate methods, sort with `asc` /
+/// `desc`, resolve wire pointers through
+/// `RedactionRuleFields.all`.
+abstract final class RedactionRuleFields {
+  static const ZorphyField<RedactionRule, String> name =
+      ZorphyField<RedactionRule, String>(
+        name: 'name',
+        jsonKey: 'name',
+        pointer: '/name',
+        get: _getName,
+        set: _setName,
+      );
+
+  static const ZorphyField<RedactionRule, String> pattern =
+      ZorphyField<RedactionRule, String>(
+        name: 'pattern',
+        jsonKey: 'pattern',
+        pointer: '/pattern',
+        get: _getPattern,
+        set: _setPattern,
+      );
+
+  static const ZorphyField<RedactionRule, String> replacement =
+      ZorphyField<RedactionRule, String>(
+        name: 'replacement',
+        jsonKey: 'replacement',
+        pointer: '/replacement',
+        get: _getReplacement,
+        set: _setReplacement,
+      );
+
+  static final List<ZorphyField<RedactionRule, Object?>> all =
+      List.unmodifiable([
+        name.asObject,
+        pattern.asObject,
+        replacement.asObject,
+      ]);
+
+  static String _getName(RedactionRule root) => root.name;
+
+  static RedactionRule _setName(RedactionRule root, String value) =>
+      root.copyWith(name: value);
+
+  static String _getPattern(RedactionRule root) => root.pattern;
+
+  static RedactionRule _setPattern(RedactionRule root, String value) =>
+      root.copyWith(pattern: value);
+
+  static String _getReplacement(RedactionRule root) => root.replacement;
+
+  static RedactionRule _setReplacement(RedactionRule root, String value) =>
+      root.copyWith(replacement: value);
 }

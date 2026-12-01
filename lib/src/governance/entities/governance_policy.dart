@@ -7,7 +7,6 @@ import 'redaction_rule.dart';
 import 'risk_tier.dart';
 
 part 'governance_policy.zorphy.dart';
-part 'governance_policy.g.dart';
 
 /// GovernancePolicy entity (issue #205, data-model.md).
 ///
@@ -15,13 +14,13 @@ part 'governance_policy.g.dart';
 /// lists, per-tool risk tiers, redaction rules, approval-required tiers, and
 /// the oversized-result threshold. Default-deny: a tool in neither the allow
 /// nor the deny list is denied (FR-002).
-@Zorphy(generateJson: true, generateCompareTo: true)
+@ZorphyEntity(principalKey: #id)
 abstract class $GovernancePolicy {
   String get id;
   List<String> get toolAllowList;
   List<String> get toolDenyList;
   Map<String, RiskTier> get riskTiers;
-  List<RedactionRule> get redactionRules;
+  List<$RedactionRule> get redactionRules;
   List<RiskTier> get requireApprovalForTiers;
   int? get oversizedResultThreshold;
 }

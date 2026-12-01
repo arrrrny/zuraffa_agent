@@ -130,7 +130,7 @@ BeforeToolCallContext _beforeCtx() => BeforeToolCallContext(
   overrideArgs: (_) {},
 );
 
-AgentRuntimeConfig _config() => AgentRuntimeConfig(
+AgentRuntimeConfig _config() => AgentRuntimeConfig.fromTrusted(
   modelProvider: 'scripted',
   modelId: 'scripted-model',
   systemPrompt: 'You are a test.',
