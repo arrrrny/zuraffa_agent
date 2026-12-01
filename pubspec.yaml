@@ -30,9 +30,9 @@ environment:
 dependencies:
   # pi owns the agent runtime this package wraps (issue #204, FR-004/FR-005).
   pi: ^0.2.0
-  zuraffa: ^7.6.1
-  zorphy: ^2.5.1
-  zorphy_annotation: ^2.5.1
+  zuraffa: ^8.0.0-dev.1
+  zorphy: ^3.0.0
+  zorphy_annotation: ^3.0.0
   json_annotation: ^4.12.0
 
 dev_dependencies:

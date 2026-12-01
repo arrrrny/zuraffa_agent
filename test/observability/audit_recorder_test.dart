@@ -11,7 +11,7 @@ void main() {
       final telemetry = InMemoryAgentTelemetryPort();
       final recorder = AuditRecorder(telemetry: telemetry);
       recorder.record(
-        AgentAuditRecord(
+        AgentAuditRecord.fromTrusted(
           id: 'a1',
           at: DateTime.utc(2026, 11, 25),
           phase: 'tool-call',

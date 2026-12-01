@@ -89,7 +89,7 @@ void main() {
     test('a custom rule set is applied', () {
       final scrubber = SecretScrubber(
         rules: [
-          RedactionRule(
+          RedactionRule.fromTrusted(
             name: 'ticket',
             pattern: r'TICKET-\d+',
             replacement: '[REDACTED:ticket]',
@@ -106,7 +106,7 @@ void main() {
       expect(
         () => SecretScrubber(
           rules: [
-            RedactionRule(name: 'broken', pattern: r'(', replacement: 'x'),
+            RedactionRule.fromTrusted(name: 'broken', pattern: r'(', replacement: 'x'),
           ],
         ),
         throwsA(isA<SecretScrubberError>()),

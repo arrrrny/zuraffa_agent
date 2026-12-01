@@ -17,7 +17,7 @@ class ZuraffaAgentPackageModule extends PackageModule {
   /// version const would make a generated package unloadable on a clean
   /// machine (issue #1615).
   @override
-  String get zuraffaSdkConstraint => '^7.6.1';
+  String get zuraffaSdkConstraint => '^8.0.0-dev.1';
 
   @override
   String get pluginId => 'zuraffa_agent';

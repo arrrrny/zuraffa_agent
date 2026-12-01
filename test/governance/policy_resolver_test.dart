@@ -15,7 +15,7 @@ GovernancePolicy _policy({
   List<RedactionRule> rules = const [],
   List<RiskTier> approval = const [],
   int? threshold,
-}) => GovernancePolicy(
+}) => GovernancePolicy.fromTrusted(
   id: id,
   toolAllowList: allow,
   toolDenyList: deny,
@@ -65,14 +65,14 @@ void main() {
         _policy(
           id: 'a',
           rules: [
-            RedactionRule(name: 'email', pattern: r'x@y.z', replacement: 'E'),
+            RedactionRule.fromTrusted(name: 'email', pattern: r'x@y.z', replacement: 'E'),
           ],
         ),
         _policy(
           id: 'b',
           rules: [
-            RedactionRule(name: 'email', pattern: r'a@b.c', replacement: 'E2'),
-            RedactionRule(name: 'phone', pattern: r'\d+', replacement: 'P'),
+            RedactionRule.fromTrusted(name: 'email', pattern: r'a@b.c', replacement: 'E2'),
+            RedactionRule.fromTrusted(name: 'phone', pattern: r'\d+', replacement: 'P'),
           ],
         ),
       ]);

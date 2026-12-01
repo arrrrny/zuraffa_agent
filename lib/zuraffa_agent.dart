@@ -38,6 +38,16 @@ export 'src/extensions/zuraffa_extension.dart';
 // pi construction boundary (FR-005).
 export 'src/pi/pi_runtime_adapter.dart';
 
+// ZfaStore domain hub — product / reviews / alternatives facts and the
+// live session projection (issue #231, upstream zuraffa#2256).
+export 'src/store/zfa_agent_store_hub.dart';
+
+// The store-hub surface upstream `zuraffa` ships (issue #2256) stays reachable
+// through this package's own facade: the whole `package:zuraffa/agent.dart`
+// barrel is NOT re-exported because its `RiskTier` / `AgentState` collide with
+// this package's governance type and pi's own runtime type. Hosts that need
+// the raw upstream symbols import `package:zuraffa/agent.dart` directly.
+
 // Zorphy-generated data entities (constitution IX).
 export 'src/domain/entities/agent_artifact_descriptor/agent_artifact_descriptor.dart';
 export 'src/domain/entities/agent_runtime_config/agent_runtime_config.dart';

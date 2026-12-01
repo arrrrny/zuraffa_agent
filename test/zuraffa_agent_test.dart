@@ -57,7 +57,7 @@ void main() {
 }
 
 AgentRuntimeConfig _config({String? provider, String? modelId}) =>
-    AgentRuntimeConfig(
+    AgentRuntimeConfig.fromTrusted(
       modelProvider: provider ?? 'scripted',
       modelId: modelId ?? 'scripted-model',
       systemPrompt: 'You are a test.',
