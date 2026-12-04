@@ -1,3 +1,7 @@
+## 8.0.0-dev.3 - 2026-12-04
+
+8.0.0-dev.3: republish of the v8 pre-release carrying the Zuraffa governance extensions over pi (issue #205, merged via #230) so downstream consumers locked on `arrrrny/zuraffa_agent#205` can resolve a fresh pre-release that includes the governance hooks (`governance_hooks_test.dart`, `policy_resolver`, approval gate, audit recorder, secret scrubber). No source change beyond the version bump — the #205 code already landed on master; this is the outstanding publish the locked consumers were waiting on.
+
 ## 8.0.0-dev.2 - 2026-12-04
 
 8.0.0-dev.2: first published v8 pre-release carrying the Zuraffa governance extensions over pi (issue #205, merged via #230). The `8.0.0-dev.1` line was never published; this release publishes the v8 pre-release so downstream consumers locked on `arrrrny/zuraffa_agent#205` can resolve a version that includes the governance hooks (`governance_hooks_test.dart`, `policy_resolver`, approval gate, audit recorder, secret scrubber). No source change beyond the version bump — the #205 code already landed on the `8.0.0-dev.1` master; this is the publish that was outstanding.
