@@ -15,8 +15,7 @@ import '../ports/agent_telemetry_port.dart';
 class AuditRecorder {
   final AgentTelemetryPort _telemetry;
 
-  AuditRecorder({required AgentTelemetryPort telemetry})
-    : _telemetry = telemetry;
+  AuditRecorder({required this._telemetry});
 
   /// The telemetry event name every audit row is written under.
   static const String eventName = 'agent.audit';

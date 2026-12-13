@@ -1,3 +1,7 @@
+## 8.0.0-dev.4
+
+8.0.0-dev.4: base-repair pre-release. Restores the master gate to green (stale formatted zorphy part regenerated, 7 analyzer infos cleared, THIRD_PARTY_NOTICES.txt regenerated) and continues the v8 pre-release line so the root package's dependency on pre-release zuraffa is publishable. No behavioral change.
+
 ## 8.0.0 - 2026-11-25
 
 8.0.0: clean-break rebuild of zuraffa_agent as a thin Zuraffa wrapper around pi (issue #204, spec `specs/176-zuraffa-runtime-wrapper/`). The package no longer ships its own agent runtime — pi alone owns every agent loop, provider/model call, transcript/session format, compaction and durable scheduler, and zuraffa_agent contributes only the generic Zuraffa integration: 7 host-injection ports with pure-Dart in-memory adapters, the `AgentPortRegistry` (all ports required/non-nullable), one `ZuraffaExtension` seam composed into pi's `AgentOptions` hooks, the `AgentRuntimeFactory` / `ZuraffaAgent` facade returning pi's own `Conversation`, and the `PiRuntimeAdapter` as the only file that constructs pi. The old engine (`lib/src/engine`, `llm`, `mcp`, `eval`, `benchmark`, `example`, and the one-off `tool/` scripts) and its tests are removed.
