@@ -141,7 +141,12 @@ jobs:
           # working directory upward with Directory/File reads; the use case
           # owns that filesystem access directly because no storage port
           # exposes tree discovery. Missed the allowlist when it landed.
-          lib/src/domain/usecases/session_maintenance_usecases.dart"
+          lib/src/domain/usecases/session_maintenance_usecases.dart
+          # AgentDaemonServer: the daemon's socket I/O boundary owns the
+          # ServerSocket bind, per-connection Socket handling and the
+          # session-lock file; every protocol/decoding helper around it stays
+          # pure. Same adapter shape as the other allowlisted I/O adapters.
+          lib/src/runtime/agent_daemon_server.dart"
           BAD=0
           while IFS= read -r f; do
             if ! printf '%s\n' "$ALLOWED" | grep -qxF "$f"; then
