@@ -18,6 +18,7 @@ export 'src/module/zuraffa_agent_package_module.dart';
 
 // Runtime facade + factory (FR-003).
 export 'src/runtime/agent_runtime_factory.dart';
+export 'src/runtime/agent_reactions.dart';
 export 'src/runtime/zuraffa_agent.dart';
 
 // Configuration + host-injection ports (FR-006).
@@ -66,6 +67,7 @@ export 'src/domain/policies/compaction_policy.dart';
 export 'src/domain/usecases/session_maintenance_usecases.dart';
 
 // Agent command intents (issue #209).
+export 'src/domain/intents/agent_reaction_intent.dart';
 export 'src/domain/intents/agent_session_intent.dart';
 export 'src/domain/intents/agent_turn_intent.dart';
 export 'src/domain/intents/context_maintenance_intent.dart';
