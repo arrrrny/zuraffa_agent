@@ -136,7 +136,12 @@ jobs:
           # jsonl_session_storage.dart JSONL adapters. Missed the
           # allowlist when the PR landed (the gate runs on pull_request
           # only). (issue #132 / PR #158)
-          lib/src/security/jsonl_audit_sink.dart"
+          lib/src/security/jsonl_audit_sink.dart
+          # SessionMaintenance: AGENTS.md/instruction discovery walks the
+          # working directory upward with Directory/File reads; the use case
+          # owns that filesystem access directly because no storage port
+          # exposes tree discovery. Missed the allowlist when it landed.
+          lib/src/domain/usecases/session_maintenance_usecases.dart"
           BAD=0
           while IFS= read -r f; do
             if ! printf '%s\n' "$ALLOWED" | grep -qxF "$f"; then
