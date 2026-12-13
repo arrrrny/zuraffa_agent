@@ -12,7 +12,7 @@
 /// [AgentRuntimeFactory]), or register it additively via [ZuraffaAgentPackageModule].
 library;
 
-// Runtime module + DI registrar (the scaffolded PackageModule seam, FR-007).
+// Runtime module + DI registrar (the ZfaModule seam, FR-007).
 export 'src/di/zuraffa_agent_package_registrar.dart';
 export 'src/module/zuraffa_agent_package_module.dart';
 

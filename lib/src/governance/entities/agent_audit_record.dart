@@ -4,7 +4,6 @@
 import 'package:zorphy_annotation/zorphy_annotation.dart';
 
 part 'agent_audit_record.zorphy.dart';
-part 'agent_audit_record.g.dart';
 
 /// AgentAuditRecord entity (issue #205, data-model.md).
 ///
@@ -12,7 +11,7 @@ part 'agent_audit_record.g.dart';
 /// outcome and written through `AgentTelemetryPort` (FR-005, SC-006). It never
 /// carries a raw payload by default: [redacted] marks whether content was
 /// scrubbed and [unredactedOptIn] marks an explicit host opt-in.
-@Zorphy(generateJson: true, generateCompareTo: true)
+@ZorphyEntity(principalKey: #id)
 abstract class $AgentAuditRecord {
   String get id;
   DateTime get at;

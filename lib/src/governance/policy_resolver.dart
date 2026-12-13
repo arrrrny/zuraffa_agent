@@ -53,7 +53,7 @@ class PolicyResolver {
     // two are disjoint (data-model validation: allow ∩ deny = ∅).
     allow.removeAll(deny);
 
-    return GovernancePolicy(
+    return GovernancePolicy.fromTrusted(
       id: 'merged',
       toolAllowList: allow.toList()..sort(),
       toolDenyList: deny.toList()..sort(),

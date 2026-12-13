@@ -22,7 +22,11 @@ class InMemoryAgentArtifactPort implements AgentArtifactPort {
   Future<AgentArtifactDescriptor> store(String kind, List<int> bytes) async {
     final id = 'artifact-${_seq++}';
     _bytes[id] = List.unmodifiable(bytes);
-    return AgentArtifactDescriptor(id: id, kind: kind, byteCount: bytes.length);
+    return AgentArtifactDescriptor.fromTrusted(
+      id: id,
+      kind: kind,
+      byteCount: bytes.length,
+    );
   }
 
   @override

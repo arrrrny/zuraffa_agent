@@ -36,37 +36,37 @@ class SecretScrubber {
   /// The default rule set: spec 109's six secret patterns plus email/phone.
   factory SecretScrubber.defaults() => SecretScrubber(
     rules: [
-      RedactionRule(
+      RedactionRule.fromTrusted(
         name: 'aws-access-key-id',
         pattern: r'AKIA[0-9A-Z]{16}',
         replacement: '[REDACTED:aws-access-key-id]',
       ),
-      RedactionRule(
+      RedactionRule.fromTrusted(
         name: 'github-pat',
         pattern: r'gh[pousr]_[A-Za-z0-9]{36,}',
         replacement: '[REDACTED:github-pat]',
       ),
-      RedactionRule(
+      RedactionRule.fromTrusted(
         name: 'jwt',
         pattern: r'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+',
         replacement: '[REDACTED:jwt]',
       ),
-      RedactionRule(
+      RedactionRule.fromTrusted(
         name: 'private-key-header',
         pattern: r'-----BEGIN [A-Z ]*PRIVATE KEY-----',
         replacement: '[REDACTED:private-key-header]',
       ),
-      RedactionRule(
+      RedactionRule.fromTrusted(
         name: 'slack-token',
         pattern: r'xox[abprs]-[A-Za-z0-9-]{10,}',
         replacement: '[REDACTED:slack-token]',
       ),
-      RedactionRule(
+      RedactionRule.fromTrusted(
         name: 'stripe-live-key',
         pattern: r'[sr]k_live_[A-Za-z0-9]{20,}',
         replacement: '[REDACTED:stripe-live-key]',
       ),
-      RedactionRule(
+      RedactionRule.fromTrusted(
         name: 'email',
         pattern: r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}',
         replacement: '[REDACTED:email]',
@@ -74,7 +74,7 @@ class SecretScrubber {
       // Deliberately broad: a conservative default that also matches benign
       // long digit runs (order IDs, epoch timestamps). Hosts that need tighter
       // PII matching should construct SecretScrubber with their own rules.
-      RedactionRule(
+      RedactionRule.fromTrusted(
         name: 'phone',
         pattern: r'\+?\d[\d\s().-]{7,}\d',
         replacement: '[REDACTED:phone]',

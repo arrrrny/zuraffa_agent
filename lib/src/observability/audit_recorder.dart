@@ -48,7 +48,7 @@ class AuditRecorder {
     String? error,
     DateTime? at,
   }) {
-    final record = AgentAuditRecord(
+    final record = AgentAuditRecord.fromTrusted(
       id: _nextId(),
       at: at ?? DateTime.now().toUtc(),
       phase: phase,

@@ -4,10 +4,9 @@
 import 'package:zorphy_annotation/zorphy_annotation.dart';
 
 part 'agent_runtime_config.zorphy.dart';
-part 'agent_runtime_config.g.dart';
 
 /// AgentRuntimeConfig entity
-@Zorphy(generateJson: true, generateCompareTo: true)
+@ZorphyValue()
 abstract class $AgentRuntimeConfig {
   String get modelProvider;
   String get modelId;
