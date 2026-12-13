@@ -108,7 +108,11 @@ Future<_Daemon> _startDaemon(
     '--token',
     _token,
   ], environment: environment);
-  unawaited(process.stderr.drain<void>());
+  final stderrTail = StringBuffer();
+  final stderrSubscription = process.stderr
+      .transform(utf8.decoder)
+      .transform(const LineSplitter())
+      .listen(stderrTail.writeln);
   final listening = Completer<String>();
   final subscription = process.stdout
       .transform(utf8.decoder)
@@ -118,7 +122,18 @@ Future<_Daemon> _startDaemon(
           listening.complete(line);
         }
       });
-  final line = await listening.future.timeout(const Duration(seconds: 60));
+  final String line;
+  try {
+    line = await listening.future.timeout(const Duration(seconds: 60));
+  } on TimeoutException {
+    await subscription.cancel();
+    await stderrSubscription.cancel();
+    await _killTree(process);
+    throw StateError(
+      'zrf serve did not print "listening on" within 60s.\n'
+      'stderr:\n$stderrTail',
+    );
+  }
   final port = RegExp(r'127\.0\.0\.1:(\d+)').firstMatch(line)!.group(1)!;
   return _Daemon(process, port, subscription);
 }

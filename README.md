@@ -80,13 +80,17 @@ installed through Dart's global package activation:
 # install (or upgrade to the latest published version)
 dart pub global activate zuraffa_agent
 
-# upgrade a pinned activation
-dart pub global activate zuraffa_agent:^8.0.0
+# upgrade a pinned activation to the first line that ships `zrf`
+dart pub global activate zuraffa_agent:^8.0.0-dev.4
 
 # list / uninstall
 dart pub global list
 dart pub global deactivate zuraffa_agent
 ```
+
+`zrf` ships from 8.0.0 onward (release #226): the current stable 7.6.1
+exposes no `zrf`, so until 8.0.0 is published, activate from a source
+checkout (below) instead.
 
 Put the global executable directory on your `PATH` so the shell finds `zrf`:
 

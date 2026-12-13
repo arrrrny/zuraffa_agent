@@ -1,13 +1,13 @@
-/// `zfa_agent` — the zuraffa_agent CLI and background daemon (ZAG-015).
+/// `zrf` — the zuraffa_agent CLI and background daemon (ZAG-015).
 ///
 /// One-shot/interactive runs:
 ///
-///     zfa_agent run --prompt "summarize the repo"
+///     zrf run --prompt "summarize the repo"
 ///
 /// Headless daemon serving a live session to attached clients:
 ///
-///     zfa_agent serve --session s1 --port 0 --token "$ZFA_AGENT_DAEMON_TOKEN"
-///     zfa_agent attach --port 43121 --token "$ZFA_AGENT_DAEMON_TOKEN"
+///     zrf serve --session s1 --port 0 --token "$ZFA_AGENT_DAEMON_TOKEN"
+///     zrf attach --port 43121 --token "$ZFA_AGENT_DAEMON_TOKEN"
 ///
 /// Exit codes follow the Zuraffa protocol: 0 success, 1 task/audit failure,
 /// 2 usage, 3 drift (protocol mismatch), 4 session lock conflict.
@@ -19,7 +19,7 @@ import 'dart:io';
 
 import 'package:zuraffa_agent/zuraffa_agent.dart';
 
-/// The package version reported by `zfa_agent version`.
+/// The package version reported by `zrf version`.
 const String zfaAgentVersion = '8.0.0-dev.4';
 
 /// A usage error: the command could not run as invoked (exit code 2).
@@ -107,6 +107,9 @@ Future<int> runZfaAgentCli(
         return ZfaAgentExitCodes.success;
       case 'version':
         out('zrf $zfaAgentVersion\n');
+        return ZfaAgentExitCodes.success;
+      case 'help':
+        out(_usage);
         return ZfaAgentExitCodes.success;
       case 'run':
         return await _runCommand(parsed, host, out, err);
