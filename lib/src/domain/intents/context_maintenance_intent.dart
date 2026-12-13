@@ -16,3 +16,13 @@ abstract class $CompactSessionIntent implements $ContextMaintenanceIntent {
   String get strategy;
   int? get targetTokens;
 }
+
+/// Discovers the agent's on-disk instruction and skill resources.
+///
+/// Read-only, so it is replay safe: loading the same tree twice yields the
+/// same catalog and changes nothing.
+@ZorphyIntent(replaySafe: true, name: 'load_agent_skills')
+abstract class $LoadAgentSkillsIntent implements $ContextMaintenanceIntent {
+  String get workingDirectory;
+  List<String> get skillDirectories;
+}

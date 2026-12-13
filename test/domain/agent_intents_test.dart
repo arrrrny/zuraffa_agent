@@ -24,6 +24,7 @@ const _replaySafeByName = <String, bool>{
   'reject_tool': true,
   'context_maintenance': true,
   'compact_session': true,
+  'load_agent_skills': true,
 };
 
 void _expectDescriptor(
@@ -287,6 +288,11 @@ void main() {
       strategy: 'summarize',
       targetTokens: 4096,
     );
+    final skills = LoadAgentSkillsIntent(
+      sessionId: 'session-1',
+      workingDirectory: '/workspace',
+      skillDirectories: const ['/workspace/.agents/skills'],
+    );
 
     test('descriptors carry the declared name and replay-safety decision', () {
       _expectDescriptor(
@@ -294,10 +300,12 @@ void main() {
         'context_maintenance',
       );
       _expectDescriptor(CompactSessionIntent.descriptor, 'compact_session');
+      _expectDescriptor(LoadAgentSkillsIntent.descriptor, 'load_agent_skills');
     });
 
     test('the variant round-trips through the root wire decoder', () {
       _expectWireRoundTrip(ContextMaintenanceIntent.fromWire, compact);
+      _expectWireRoundTrip(ContextMaintenanceIntent.fromWire, skills);
     });
 
     test('boundary rejects malformed wire input', () {

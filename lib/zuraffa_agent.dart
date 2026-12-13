@@ -54,6 +54,10 @@ export 'src/domain/entities/tool_execution_record/tool_execution_record.dart';
 export 'src/domain/policies/agent_policies.dart';
 export 'src/domain/policies/compaction_policy.dart';
 
+// Session maintenance use cases: compaction, branching, skills (ZAG-010,
+// issue #219).
+export 'src/domain/usecases/session_maintenance_usecases.dart';
+
 // Agent command intents (issue #209).
 export 'src/domain/intents/agent_session_intent.dart';
 export 'src/domain/intents/agent_turn_intent.dart';
