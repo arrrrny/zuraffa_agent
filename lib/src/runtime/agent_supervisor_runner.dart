@@ -6,7 +6,11 @@
 /// - every side effect is journaled as a pending record BEFORE it runs
 ///   ([ZfaSupervisor.dispatch] appends first, executes second);
 /// - a successful effect commits its receipt, and a committed receipt is
-///   never replayed (exactly-once);
+///   never replayed, so the WAL gives **at-least-once** replay, not
+///   exactly-once: an effect that ran before its receipt committed is
+///   replayed after a crash, and every supervised effect must therefore be
+///   idempotent on replay (`prompt_agent` is `replaySafe: false` for exactly
+///   that reason);
 /// - after a crash the kernel [ZfaSupervisor.recover] replays `replaySafe:
 ///   true` records and surfaces [InterruptedFailure] for the first
 ///   `replaySafe: false` one (the crash fence);
@@ -16,10 +20,16 @@
 /// - [restartLimit] consecutive crashes without a committed checkpoint halt
 ///   the run with `AppFailure.policyDenied(code: 'restartLimit')`.
 ///
+/// A runner is **not reentrant**: [run], [supervise] and [recover] are
+/// serialized, so overlapping calls queue behind each other instead of
+/// cross-wiring their bound effects.
+///
 /// The journal storage is injectable so a host persists the WAL as
 /// `.zfa/runs/{runId}/wal.jsonl` through [JsonlJournalStorage] over a
 /// [ZfaJournalSegment] backed by that file; the default is in-memory.
 library;
+
+import 'dart:async';
 
 import 'package:zuraffa/zuraffa.dart';
 
@@ -35,6 +45,10 @@ final class AgentSupervisorRunner {
   /// (the worker's projector seeds it); [journalStorage] is where the WAL
   /// lives; [runTurn] overrides the supervised turn body (default:
   /// [AgentIsolateWorker.prompt]) so a test can inject a crash.
+  ///
+  /// [compactionThreshold] bounds the WAL: once that many committed records
+  /// have accumulated, the journal is compacted through the highest sequence
+  /// that is still committed (never past a pending record).
   AgentSupervisorRunner({
     required AgentIsolateWorker worker,
     required ZfaStore store,
@@ -43,6 +57,7 @@ final class AgentSupervisorRunner {
     ZfaContext? context,
     this.restartLimit = 5,
     int recoveryBound = 64,
+    this.compactionThreshold = 64,
     Future<void> Function(Object input)? runTurn,
   }) : _worker = worker,
        _store = store,
@@ -70,10 +85,15 @@ final class AgentSupervisorRunner {
   /// How many consecutive crashes without a committed checkpoint are allowed.
   final int restartLimit;
 
+  /// How many committed WAL records may accumulate before the journal is
+  /// compacted.
+  final int compactionThreshold;
+
   late final ZfaSupervisor _supervisor;
   late final ZfaWalJournal _journal;
-  final Map<String, bool> _registered = <String, bool>{};
-  Future<void> Function(ZorphyIntentBase intent)? _activeSideEffect;
+  final Map<String, _Binding> _bindings = <String, _Binding>{};
+  Future<void> _tail = Future<void>.value();
+  int _committedSinceCompaction = 0;
   int _crashCount;
   int _turnIndex = 0;
 
@@ -113,38 +133,66 @@ final class AgentSupervisorRunner {
     );
   }
 
+  /// Registers [decodeIntent] and [sideEffect] for [intentName] without
+  /// dispatching anything, so a fresh runner can [recover] records an earlier
+  /// runner left pending.
+  ///
+  /// Returns `true` when this call made the binding and `false` when
+  /// [intentName] was already bound (the first registration wins, mirroring
+  /// the kernel registry, which refuses a duplicate decoder).
+  bool bind({
+    required String intentName,
+    required ZorphyIntentBase Function(Map<String, Object?>) decodeIntent,
+    required Future<void> Function(ZorphyIntentBase intent) sideEffect,
+  }) {
+    if (_bindings.containsKey(intentName)) return false;
+    _bindings[intentName] = _Binding(
+      decodeIntent: decodeIntent,
+      sideEffect: sideEffect,
+    );
+    _supervisor.registerUseCase<ZorphyIntentBase, void>(
+      intentName: intentName,
+      decodeIntent: decodeIntent,
+      useCase: _SideEffectUseCase(intentName, _bindings),
+    );
+    return true;
+  }
+
   /// Journals and runs one intent under the supervisor.
   ///
-  /// [decodeIntent] registers the recovery decoder for [intentName] (the
-  /// first registration wins: the kernel registry refuses a duplicate).
-  /// [sideEffect] is the effect being supervised; it stays bound while a
-  /// post-crash recovery replays the same intent.
+  /// [decodeIntent] is the recovery decoder for [intentName] (the first
+  /// registration wins: the kernel registry refuses a duplicate).
+  /// [sideEffect] is the effect being supervised; it is bound for this
+  /// dispatch and stays available while a post-crash recovery replays the
+  /// same intent.
   Future<void> supervise({
     required String intentName,
     required Map<String, Object?> wirePayload,
     required ZorphyIntentBase Function(Map<String, Object?>) decodeIntent,
     required Future<void> Function(ZorphyIntentBase intent) sideEffect,
-  }) async {
-    _register(intentName, decodeIntent);
-    _activeSideEffect = sideEffect;
-    try {
+  }) {
+    return _serialized(() async {
+      _bindForDispatch(intentName, decodeIntent, sideEffect);
       final failure = await _dispatch(intentName, wirePayload);
       if (failure == null) {
         await _resetCrashCountIfCommitted(intentName, wirePayload);
+        _committedSinceCompaction++;
+        await _compactIfNeeded();
         return;
       }
       await _onCrash(failure);
-    } finally {
-      _activeSideEffect = null;
-    }
+    });
   }
 
   /// Replays pending WAL records through the kernel recovery sweep.
   ///
   /// Returns the number replayed and throws the sweep's failure when it stops
-  /// (the first `replaySafe: false` record is the crash fence). The crash
+  /// (the first `replaySafe: false` record is the crash fence). Every pending
+  /// intent that must replay needs a [bind] on this runner first. The crash
   /// count resets only when the replayed receipts read back committed.
-  Future<int> recover() async {
+  Future<int> recover() => _serialized(_recoverLocked);
+
+  Future<int> _recoverLocked() async {
     final pending = (await _journal.readUncommitted()).toList()
       ..sort((a, b) => a.sequence.compareTo(b.sequence));
     final result = await _supervisor.recover(_context);
@@ -153,20 +201,34 @@ final class AgentSupervisorRunner {
     await _resetCrashCountIfCommittedRecords(
       pending.take(replayed).toList(growable: false),
     );
+    _committedSinceCompaction += replayed;
+    await _compactIfNeeded();
     return replayed;
   }
 
-  void _register(
+  /// Binds [sideEffect] for [intentName], keeping the first decoder.
+  ///
+  /// A repeated turn of the same intent replaces only its effect (a fresh
+  /// turn body), never its decoder: the kernel registry already holds the
+  /// first one, and a second decoder for the same name is refused outright.
+  void _bindForDispatch(
     String intentName,
     ZorphyIntentBase Function(Map<String, Object?>) decodeIntent,
+    Future<void> Function(ZorphyIntentBase intent) sideEffect,
   ) {
-    if (_registered[intentName] ?? false) return;
-    _supervisor.registerUseCase<ZorphyIntentBase, void>(
-      intentName: intentName,
-      decodeIntent: decodeIntent,
-      useCase: _SideEffectUseCase(this),
+    final existing = _bindings[intentName];
+    if (existing == null) {
+      bind(
+        intentName: intentName,
+        decodeIntent: decodeIntent,
+        sideEffect: sideEffect,
+      );
+      return;
+    }
+    _bindings[intentName] = _Binding(
+      decodeIntent: existing.decodeIntent,
+      sideEffect: sideEffect,
     );
-    _registered[intentName] = true;
   }
 
   /// Dispatches one intent; returns `null` on success, the failure otherwise.
@@ -192,9 +254,27 @@ final class AgentSupervisorRunner {
   }
 
   /// Records one crash, enforces the restart limit, then recovers safe work.
+  ///
+  /// A cancelled turn is not a crash: the caller aborted it, so it never
+  /// counts toward [restartLimit] (a few user aborts must not halt the run).
+  /// Recovery runs before the limit is enforced, so a replay-safe record that
+  /// can still commit is never stranded by the halt; when that recovery resets
+  /// the count the run continues instead of halting.
   Future<void> _onCrash(AppFailure failure) async {
+    if (failure is CancelledFailure) throw failure;
     final crashes = _recordCrash();
-    if (crashes >= restartLimit) {
+    final pending = (await _journal.readUncommitted()).toList()
+      ..sort((a, b) => a.sequence.compareTo(b.sequence));
+    final result = await _supervisor.recover(_context);
+    if (result.isOk) {
+      final replayed = result.valueOrNull ?? 0;
+      await _resetCrashCountIfCommittedRecords(
+        pending.take(replayed).toList(growable: false),
+      );
+      _committedSinceCompaction += replayed;
+      await _compactIfNeeded();
+    }
+    if (_crashCount >= restartLimit) {
       throw AppFailure.policyDenied(
         message:
             'Supervisor restart limit ($restartLimit) reached after '
@@ -203,14 +283,7 @@ final class AgentSupervisorRunner {
         code: 'restartLimit',
       );
     }
-    final pending = (await _journal.readUncommitted()).toList()
-      ..sort((a, b) => a.sequence.compareTo(b.sequence));
-    final result = await _supervisor.recover(_context);
     if (result.isErr) throw result.errorOrNull!;
-    final replayed = result.valueOrNull ?? 0;
-    await _resetCrashCountIfCommittedRecords(
-      pending.take(replayed).toList(growable: false),
-    );
   }
 
   int _recordCrash() {
@@ -243,6 +316,7 @@ final class AgentSupervisorRunner {
     String intentName,
     Map<String, Object?> wirePayload,
   ) async {
+    if (_crashCount == 0) return;
     final digest = ZfaWalJournal.computeIntentDigest(wirePayload);
     final matches =
         (await _journal.readAll())
@@ -272,23 +346,78 @@ final class AgentSupervisorRunner {
     if (!committed) return;
     _resetCrashCount();
   }
+
+  /// Compacts the journal through the highest sequence that is committed,
+  /// once [compactionThreshold] committed records have accumulated.
+  ///
+  /// The compaction never crosses a pending record: its bound is the lower of
+  /// the highest committed sequence and one below the lowest pending one.
+  Future<void> _compactIfNeeded() async {
+    if (_committedSinceCompaction < compactionThreshold) return;
+    _committedSinceCompaction = 0;
+    final records = await _journal.readAll();
+    var highestCommitted = 0;
+    var lowestPending = 0;
+    for (final record in records) {
+      if (record.status == ZfaWalStatus.committed) {
+        if (record.sequence > highestCommitted)
+          highestCommitted = record.sequence;
+      } else if (lowestPending == 0 || record.sequence < lowestPending) {
+        lowestPending = record.sequence;
+      }
+    }
+    if (highestCommitted == 0) return;
+    final through = lowestPending == 0
+        ? highestCommitted
+        : (highestCommitted < lowestPending - 1
+              ? highestCommitted
+              : lowestPending - 1);
+    if (through <= 0) return;
+    await _journal.compactThrough(through);
+  }
+
+  /// Runs [action] after every previously queued action settled.
+  ///
+  /// The queue tail never carries an error: a failed action completes its gate
+  /// in a `finally`, so one failure cannot poison the actions behind it.
+  Future<T> _serialized<T>(Future<T> Function() action) async {
+    final previous = _tail;
+    final gate = Completer<void>();
+    _tail = gate.future;
+    await previous;
+    try {
+      return await action();
+    } finally {
+      gate.complete();
+    }
+  }
 }
 
-/// The use case the supervisor runs: delegates to the runner's bound effect.
-final class _SideEffectUseCase extends ZfaUseCase<ZorphyIntentBase, void> {
-  _SideEffectUseCase(this._runner);
+/// One intent's recovery decoder and current effect.
+final class _Binding {
+  const _Binding({required this.decodeIntent, required this.sideEffect});
 
-  final AgentSupervisorRunner _runner;
+  final ZorphyIntentBase Function(Map<String, Object?>) decodeIntent;
+  final Future<void> Function(ZorphyIntentBase intent) sideEffect;
+}
+
+/// The use case the supervisor runs: delegates to the intent's bound effect.
+final class _SideEffectUseCase extends ZfaUseCase<ZorphyIntentBase, void> {
+  _SideEffectUseCase(this._intentName, this._bindings);
+
+  final String _intentName;
+  final Map<String, _Binding> _bindings;
 
   @override
   Future<void> execute(ZorphyIntentBase intent, ZfaContext context) {
-    final sideEffect = _runner._activeSideEffect;
-    if (sideEffect == null) {
+    final binding = _bindings[_intentName];
+    if (binding == null) {
       throw AppFailure.unexpected(
         message:
-            'No supervised side effect is bound for ${intent.runtimeType}.',
+            'No supervised side effect is bound for '
+            '$_intentName (${intent.runtimeType}).',
       );
     }
-    return sideEffect(intent);
+    return binding.sideEffect(intent);
   }
 }

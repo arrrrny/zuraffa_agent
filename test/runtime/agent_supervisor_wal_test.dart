@@ -7,6 +7,8 @@
 @TestOn('vm')
 library;
 
+import 'dart:io';
+
 import 'package:test/test.dart';
 import 'package:zuraffa/zuraffa.dart';
 import 'package:zuraffa_agent/zuraffa_agent.dart';
@@ -54,6 +56,8 @@ AgentSupervisorRunner _runner(
   ZfaStore store, {
   ZfaJournalStorage? journalStorage,
   int restartLimit = 5,
+  int compactionThreshold = 64,
+  ZfaContext? context,
   Future<void> Function(Object input)? runTurn,
 }) => AgentSupervisorRunner(
   worker: _worker(),
@@ -61,12 +65,26 @@ AgentSupervisorRunner _runner(
   sessionId: _sessionId,
   journalStorage: journalStorage ?? InMemoryJournalStorage(),
   restartLimit: restartLimit,
+  compactionThreshold: compactionThreshold,
+  context: context,
   runTurn: runTurn,
 );
 
 int _crashCount(ZfaStore store) => store
     .read(AgentSessionDocument.descriptor, _sessionId)!
     .supervisorCrashCount;
+
+Map<String, Object?> _steerPayload() => <String, Object?>{
+  'sessionId': _sessionId,
+  'turnIndex': 1,
+  'instruction': 'keep going',
+};
+
+ZorphyIntentBase _decodeSteer(Map<String, Object?> wire) =>
+    SteerAgentIntent.fromWire(wire).getOrThrow();
+
+ZorphyIntentBase _decodeAbort(Map<String, Object?> wire) =>
+    AbortTurnIntent.fromWire(wire).getOrThrow();
 
 /// A storage whose commit silently does nothing: the record stays pending, so
 /// the receipt read back is not committed.
@@ -94,6 +112,25 @@ final class _LyingCommitStorage implements ZfaJournalStorage {
 
   @override
   Future<int> maxSequence() => _inner.maxSequence();
+}
+
+/// A file-backed [ZfaJournalSegment], the shape a host persists
+/// `.zfa/runs/{runId}/wal.jsonl` with.
+final class _FileJournalSegment implements ZfaJournalSegment {
+  _FileJournalSegment(this.file);
+
+  final File file;
+
+  @override
+  Future<List<int>> readBytes() async =>
+      file.existsSync() ? file.readAsBytes() : const <int>[];
+
+  @override
+  Future<void> writeBytes(List<int> bytes) async {
+    final temporary = File('${file.path}.tmp');
+    await temporary.writeAsBytes(bytes, flush: true);
+    await temporary.rename(file.path);
+  }
 }
 
 void main() {
@@ -165,12 +202,8 @@ void main() {
 
     await runner.supervise(
       intentName: 'steer_agent',
-      wirePayload: <String, Object?>{
-        'sessionId': _sessionId,
-        'turnIndex': 1,
-        'instruction': 'keep going',
-      },
-      decodeIntent: (wire) => SteerAgentIntent.fromWire(wire).getOrThrow(),
+      wirePayload: _steerPayload(),
+      decodeIntent: _decodeSteer,
       sideEffect: (intent) async {
         calls++;
         if (calls == 1) {
@@ -181,6 +214,119 @@ void main() {
 
     expect(calls, 2, reason: 'the safe record replayed once');
     expect(_crashCount(store), 0, reason: 'reset after the committed receipt');
+  });
+
+  test(
+    'a fresh runner replays a pending safe record once it is bound',
+    () async {
+      final storage = InMemoryJournalStorage();
+      final store = _sessionStore();
+      var calls = 0;
+      final first = _runner(store, journalStorage: storage);
+      // The effect crashes on every attempt, so the record stays pending after
+      // the in-run recovery sweep fails too.
+      await expectLater(
+        first.supervise(
+          intentName: 'steer_agent',
+          wirePayload: _steerPayload(),
+          decodeIntent: _decodeSteer,
+          sideEffect: (intent) async {
+            calls++;
+            throw AppFailure.unexpected(message: 'always crashes');
+          },
+        ),
+        throwsA(isA<UnexpectedFailure>()),
+      );
+      expect(calls, 2, reason: 'initial run + one recovery replay');
+      expect(await storage.readUncommitted(), hasLength(1));
+
+      final reopened = _runner(store, journalStorage: storage);
+      expect(
+        reopened.bind(
+          intentName: 'steer_agent',
+          decodeIntent: _decodeSteer,
+          sideEffect: (intent) async {
+            calls++;
+          },
+        ),
+        isTrue,
+      );
+      expect(await reopened.recover(), 1);
+      expect(calls, 3);
+      expect(await storage.readUncommitted(), isEmpty);
+      expect(_crashCount(store), 0);
+    },
+  );
+
+  test('a second bind for the same intent is refused', () async {
+    final runner = _runner(_sessionStore());
+    expect(
+      runner.bind(
+        intentName: 'steer_agent',
+        decodeIntent: _decodeSteer,
+        sideEffect: (intent) async {},
+      ),
+      isTrue,
+    );
+    expect(
+      runner.bind(
+        intentName: 'steer_agent',
+        decodeIntent: _decodeSteer,
+        sideEffect: (intent) async {},
+      ),
+      isFalse,
+    );
+  });
+
+  test('overlapping supervised turns keep their own effects', () async {
+    final runner = _runner(_sessionStore());
+    final log = <String>[];
+    final steer = runner.supervise(
+      intentName: 'steer_agent',
+      wirePayload: _steerPayload(),
+      decodeIntent: _decodeSteer,
+      sideEffect: (intent) async {
+        log.add('steer');
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        log.add('steer:done');
+      },
+    );
+    final abort = runner.supervise(
+      intentName: 'abort_turn',
+      wirePayload: <String, Object?>{'sessionId': _sessionId, 'turnIndex': 1},
+      decodeIntent: _decodeAbort,
+      sideEffect: (intent) async {
+        log.add('abort');
+      },
+    );
+
+    await Future.wait([steer, abort]);
+
+    expect(log, ['steer', 'steer:done', 'abort']);
+  });
+
+  test('the default turn body runs the worker prompt', () async {
+    final runner = _runner(_sessionStore());
+
+    await runner.run('hello');
+
+    final records = await runner.journal.readAll();
+    expect(records.single.intentName, 'prompt_agent');
+    expect(records.single.status, ZfaWalStatus.committed);
+  });
+
+  test('a cancelled turn is not counted as a crash', () async {
+    final store = _sessionStore();
+    final token = CancellationToken()..cancel('user abort');
+    final runner = _runner(
+      store,
+      context: ZfaContext.root(cancellation: token),
+    );
+
+    await expectLater(runner.run('hello'), throwsA(isA<CancelledFailure>()));
+
+    expect(_crashCount(store), 0);
+    expect(runner.crashCount, 0);
   });
 
   test('crashCount resets only after a verified committed receipt', () async {
@@ -228,6 +374,27 @@ void main() {
     expect(_crashCount(store), 5);
   });
 
+  test(
+    'the journal is compacted once the committed threshold is reached',
+    () async {
+      final storage = InMemoryJournalStorage();
+      final runner = _runner(
+        _sessionStore(),
+        journalStorage: storage,
+        compactionThreshold: 2,
+      );
+
+      await runner.run('one');
+      await runner.run('two');
+      expect(await storage.readAll(), isEmpty);
+
+      await runner.run('three');
+      final records = await storage.readAll();
+      expect(records.single.sequence, 3);
+      expect(records.single.status, ZfaWalStatus.committed);
+    },
+  );
+
   test('a JSONL segment keeps the WAL across a runner restart', () async {
     final segment = InMemoryJournalSegment();
     final store = _sessionStore();
@@ -249,6 +416,37 @@ void main() {
     final reopened = _runner(
       store,
       journalStorage: JsonlJournalStorage(segment),
+      runTurn: (input) async {
+        calls++;
+      },
+    );
+    await expectLater(reopened.recover(), throwsA(isA<InterruptedFailure>()));
+    expect(calls, 1);
+  });
+
+  test('a file-backed JSONL segment keeps the WAL across a restart', () async {
+    final directory = Directory.systemTemp.createTempSync('zfa-wal-');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    final file = File('${directory.path}/wal.jsonl');
+    final store = _sessionStore();
+    var calls = 0;
+    final crashing = _runner(
+      store,
+      journalStorage: JsonlJournalStorage(_FileJournalSegment(file)),
+      runTurn: (input) async {
+        calls++;
+        throw AppFailure.unexpected(message: 'crash');
+      },
+    );
+    await expectLater(
+      crashing.run('hello'),
+      throwsA(isA<InterruptedFailure>()),
+    );
+    expect(file.existsSync(), isTrue);
+
+    final reopened = _runner(
+      store,
+      journalStorage: JsonlJournalStorage(_FileJournalSegment(file)),
       runTurn: (input) async {
         calls++;
       },
