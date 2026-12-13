@@ -1,0 +1,529 @@
+// CLI + daemon proofs (ZAG-015, issue #221).
+//
+// The daemon hosts one live agent session, authenticates and versions every
+// control connection, and fans projected AgentSessionDocument patches out to
+// attached clients through the kernel's SocketZfaLink wire format.
+@TestOn('vm')
+library;
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:test/test.dart';
+import 'package:zuraffa/zuraffa.dart';
+import 'package:zuraffa_agent/zuraffa_agent.dart';
+
+import '../../bin/zfa_agent.dart' as cli;
+
+const _sessionId = 's1';
+const _token = 'daemon-secret-token';
+
+ZfaStore _store() => ZfaStore(
+  registry: ZfaTypeRegistry([
+    AgentSessionDocument.descriptor,
+    ToolExecutionRecord.descriptor,
+  ]),
+);
+
+AgentSessionDocument _seedDocument() => AgentSessionDocument.fromTrusted(
+  sessionId: _sessionId,
+  workingDirectory: '/work',
+  modelId: 'test-model',
+  providerId: 'test-provider',
+  runPhase: const AgentRunPhaseIdle(),
+  turnCount: 0,
+  inputTokens: 0,
+  outputTokens: 0,
+  cacheReadTokens: 0,
+  totalCostUsd: 0,
+  supervisorCrashCount: 0,
+);
+
+/// A pi agent whose event stream the test drives by hand.
+final class _AgentRig {
+  final StreamController<AgentEvent> events = StreamController<AgentEvent>();
+  late final Agent agent = Agent(streamFn: (context, config) => events.stream);
+
+  void text(String value) {
+    events.add(
+      MessageUpdate(message: AssistantMessage(content: [TextBlock(value)])),
+    );
+  }
+
+  Future<void> dispose() async {
+    // A single-subscription controller with no listener never drains its done
+    // event, so awaiting close() here would hang tests that never prompted.
+    if (!events.isClosed) unawaited(events.close());
+  }
+}
+
+/// An agent whose turn fails, proving the CLI maps a run failure to exit 1.
+final class _ThrowingAgent extends Agent {
+  _ThrowingAgent()
+    : super(streamFn: (context, config) => const Stream<AgentEvent>.empty());
+
+  @override
+  Future<void> prompt(dynamic input) async {
+    throw StateError('provider exploded');
+  }
+}
+
+/// Applies a client's patch stream to a replica store.
+final class _Replica {
+  _Replica(this.store);
+
+  final ZfaStore store;
+  final List<AgentSessionDocumentPatch> patches = <AgentSessionDocumentPatch>[];
+
+  void apply(ZorphyPatch<AgentSessionDocument> patch) {
+    if (patch.isEmpty) return;
+    patches.add(patch as AgentSessionDocumentPatch);
+    store.patch(AgentSessionDocument.descriptor, _sessionId, patch);
+  }
+
+  AgentSessionDocument? get document =>
+      store.read(AgentSessionDocument.descriptor, _sessionId);
+}
+
+Future<void> _waitFor(bool Function() condition, {String? reason}) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 10));
+  while (!condition()) {
+    if (DateTime.now().isAfter(deadline)) {
+      fail(reason ?? 'condition not reached');
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
+}
+
+void main() {
+  late Directory tempDir;
+
+  setUp(() {
+    tempDir = Directory.systemTemp.createTempSync('issue-221-test-');
+  });
+
+  tearDown(() {
+    if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+  });
+
+  group('CLI', () {
+    test('usage errors exit 2 and --help exits 0', () async {
+      final out = StringBuffer();
+      final err = StringBuffer();
+      final host = cli.ZfaAgentCliHost(out: out.write, err: err.write);
+
+      expect(
+        await cli.runZfaAgentCli(<String>['run'], host: host),
+        ZfaAgentExitCodes.usage,
+      );
+      expect(
+        await cli.runZfaAgentCli(<String>['bogus'], host: host),
+        ZfaAgentExitCodes.usage,
+      );
+      expect(
+        await cli.runZfaAgentCli(<String>['--help'], host: host),
+        ZfaAgentExitCodes.success,
+      );
+      expect(out.toString(), contains('Usage: zfa_agent'));
+      expect(err.toString(), contains('run requires --prompt'));
+    });
+
+    test('run --prompt drives one turn and prints the reply', () async {
+      final rig = _AgentRig();
+      addTearDown(rig.dispose);
+      final out = StringBuffer();
+      final host = cli.ZfaAgentCliHost(
+        agentFactory: (_) => rig.agent,
+        out: out.write,
+        lockDirectory: tempDir.path,
+      );
+
+      final run = cli.runZfaAgentCli(<String>[
+        'run',
+        '--prompt',
+        'hello',
+        '--session',
+        'single-shot',
+      ], host: host);
+      await pumpEventQueue();
+      rig.text('Hel');
+      await pumpEventQueue();
+      rig.text('Hello');
+      await pumpEventQueue();
+      await rig.events.close();
+
+      expect(await run, ZfaAgentExitCodes.success);
+      expect(out.toString(), contains('Hello'));
+    });
+
+    test('a failing agent turn exits 1', () async {
+      final err = StringBuffer();
+      final host = cli.ZfaAgentCliHost(
+        agentFactory: (_) => _ThrowingAgent(),
+        err: err.write,
+        lockDirectory: tempDir.path,
+      );
+
+      expect(
+        await cli.runZfaAgentCli(<String>[
+          'run',
+          '--prompt',
+          'hello',
+          '--session',
+          'failing',
+        ], host: host),
+        ZfaAgentExitCodes.failure,
+      );
+      expect(err.toString(), contains('provider exploded'));
+    });
+
+    test('a locked session exits 4', () async {
+      final lock = await AgentSessionLock.acquire(
+        'locked-session',
+        directory: tempDir.path,
+      );
+      addTearDown(lock.release);
+      final host = cli.ZfaAgentCliHost(
+        agentFactory: (_) => throw StateError('must not build an agent'),
+        lockDirectory: tempDir.path,
+      );
+
+      expect(
+        await cli.runZfaAgentCli(<String>[
+          'run',
+          '--prompt',
+          'hello',
+          '--session',
+          'locked-session',
+        ], host: host),
+        ZfaAgentExitCodes.sessionLock,
+      );
+    });
+  });
+
+  group('daemon', () {
+    late _AgentRig rig;
+    late AgentDaemonServer daemon;
+    late List<String> logs;
+
+    setUp(() async {
+      rig = _AgentRig();
+      logs = <String>[];
+      daemon = AgentDaemonServer(
+        agent: rig.agent,
+        sessionId: _sessionId,
+        authToken: _token,
+        workingDirectory: '/work',
+        modelId: 'test-model',
+        providerId: 'test-provider',
+        lockDirectory: tempDir.path,
+        log: logs.add,
+        // Broadcast frames synchronously so the test observes each patch.
+        scheduler: (delay, onFrame) {
+          onFrame();
+          return () {};
+        },
+      );
+      await daemon.start();
+    });
+
+    tearDown(() async {
+      await daemon.stop();
+      await rig.dispose();
+    });
+
+    Future<_Replica> attach({String? clientId}) async {
+      final client = await AgentDaemonClient.attachSession(
+        host: '127.0.0.1',
+        port: daemon.boundPort,
+        token: _token,
+        clientId: clientId,
+      );
+      await client.ready;
+      final replica = _Replica(_store())
+        ..store.upsert(AgentSessionDocument.descriptor, _seedDocument());
+      client.patches.listen(replica.apply);
+      addTearDown(client.close);
+      return replica;
+    }
+
+    test('a secondary client observes live AgentSessionDocumentPatch '
+        'updates over SocketZfaLink', () async {
+      final first = await attach(clientId: 'first');
+      final second = await attach(clientId: 'second');
+
+      unawaited(daemon.prompt('go').then((_) {}, onError: (Object _) {}));
+      await _waitFor(() => rig.agent.isRunning, reason: 'the run should start');
+      rig.text('Hel');
+      await pumpEventQueue();
+      await _waitFor(
+        () =>
+            first.document?.runPhase is AgentRunPhaseStreaming &&
+            second.document?.runPhase is AgentRunPhaseStreaming,
+        reason: 'both replicas should project the streaming update',
+      );
+      rig.text('Hello');
+      await pumpEventQueue();
+
+      await _waitFor(
+        () =>
+            first.document?.runPhase is AgentRunPhaseStreaming &&
+            (first.document!.runPhase as AgentRunPhaseStreaming)
+                    .streamingText ==
+                'Hello' &&
+            (second.document!.runPhase as AgentRunPhaseStreaming)
+                    .streamingText ==
+                'Hello',
+        reason: 'both replicas should converge on the latest text',
+      );
+      expect(first.patches, isNotEmpty);
+      expect(second.patches, isNotEmpty);
+    });
+
+    test('a late client receives a snapshot of the current session', () async {
+      unawaited(daemon.prompt('go').then((_) {}, onError: (Object _) {}));
+      await _waitFor(() => rig.agent.isRunning, reason: 'the run should start');
+      rig.text('early text');
+      await pumpEventQueue();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      final lateClient = await attach(clientId: 'late');
+      await _waitFor(
+        () => lateClient.document?.runPhase is AgentRunPhaseStreaming,
+        reason: 'the snapshot patch should land on the late replica',
+      );
+      expect(
+        (lateClient.document!.runPhase as AgentRunPhaseStreaming).streamingText,
+        'early text',
+      );
+    });
+
+    test('a duplicate client id replaces the old connection', () async {
+      final original = await attach(clientId: 'dup');
+      final replacement = await attach(clientId: 'dup');
+
+      unawaited(daemon.prompt('go').then((_) {}, onError: (Object _) {}));
+      await _waitFor(() => rig.agent.isRunning, reason: 'the run should start');
+      rig.text('after reconnect');
+      await pumpEventQueue();
+
+      await _waitFor(
+        () =>
+            replacement.document?.runPhase is AgentRunPhaseStreaming &&
+            (replacement.document!.runPhase as AgentRunPhaseStreaming)
+                    .streamingText ==
+                'after reconnect',
+      );
+      // The old connection was closed by the daemon: nothing reaches it.
+      expect(original.patches, isEmpty);
+    });
+
+    test('a client reconnects with the same id and keeps receiving', () async {
+      final first = await attach(clientId: 'reconnect');
+      await _waitFor(() => daemon.clientCount == 1);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      final second = await attach(clientId: 'reconnect');
+      unawaited(daemon.prompt('go').then((_) {}, onError: (Object _) {}));
+      await _waitFor(() => rig.agent.isRunning, reason: 'the run should start');
+      rig.text('after reconnect');
+
+      await _waitFor(
+        () =>
+            second.document?.runPhase is AgentRunPhaseStreaming &&
+            (second.document!.runPhase as AgentRunPhaseStreaming)
+                    .streamingText ==
+                'after reconnect',
+      );
+      expect(first.patches, isEmpty);
+    });
+
+    test('a wrong token is refused', () async {
+      final client = await AgentDaemonClient.attachSession(
+        host: '127.0.0.1',
+        port: daemon.boundPort,
+        token: 'wrong-token',
+      );
+      await expectLater(
+        client.ready,
+        throwsA(
+          isA<AgentDaemonException>().having(
+            (error) => error.code,
+            'code',
+            'unauthorized',
+          ),
+        ),
+      );
+      await client.close();
+      expect(daemon.clientCount, 0);
+    });
+
+    test('a protocol mismatch is refused with protocol_mismatch', () async {
+      final client = await AgentDaemonClient.attachSession(
+        host: '127.0.0.1',
+        port: daemon.boundPort,
+        token: _token,
+        protocol: 999,
+      );
+      await expectLater(
+        client.ready,
+        throwsA(
+          isA<AgentDaemonException>()
+              .having((error) => error.code, 'code', 'protocol_mismatch')
+              .having(
+                (error) => error.message,
+                'detail',
+                contains('server=$agentDaemonProtocolVersion'),
+              ),
+        ),
+      );
+      await client.close();
+    });
+
+    test('logs never contain the daemon token', () async {
+      final client = await AgentDaemonClient.attachSession(
+        host: '127.0.0.1',
+        port: daemon.boundPort,
+        token: _token,
+      );
+      await client.ready;
+      // A rejected hello carrying the token must not leak it either.
+      final rejected = await AgentDaemonClient.attachSession(
+        host: '127.0.0.1',
+        port: daemon.boundPort,
+        token: '$_token-wrong',
+        protocol: 999,
+      );
+      await rejected.ready.then((_) {}, onError: (Object _) {});
+      await client.close();
+      await rejected.close();
+      expect(logs, isNotEmpty);
+      expect(logs.join('\n'), isNot(contains(_token)));
+    });
+
+    test('shutdown releases the port, the lock and the clients', () async {
+      final client = await AgentDaemonClient.attachSession(
+        host: '127.0.0.1',
+        port: daemon.boundPort,
+        token: _token,
+      );
+      await client.ready;
+      final port = daemon.boundPort;
+
+      await daemon.stop();
+      await daemon.done;
+
+      await expectLater(
+        Socket.connect('127.0.0.1', port),
+        throwsA(isA<SocketException>()),
+      );
+      // The session lock was released: the same session acquires again.
+      final lock = await AgentSessionLock.acquire(
+        _sessionId,
+        directory: tempDir.path,
+      );
+      await lock.release();
+      await client.close();
+    });
+
+    test('the session lock refuses a second daemon', () async {
+      final second = AgentDaemonServer(
+        agent: rig.agent,
+        sessionId: _sessionId,
+        authToken: _token,
+        lockDirectory: tempDir.path,
+      );
+      await expectLater(
+        second.start(),
+        throwsA(isA<AgentSessionLockException>()),
+      );
+    });
+
+    test(
+      'an unauthenticated control connection cannot shut the daemon down',
+      () async {
+        final socket = await Socket.connect('127.0.0.1', daemon.boundPort);
+        socket.add('${'{"type":"shutdown"}'}\n'.codeUnits);
+        await socket.flush();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+
+        // Still listening: the shutdown frame was refused before auth.
+        final probe = await Socket.connect('127.0.0.1', daemon.boundPort);
+        probe.destroy();
+        await socket.close();
+      },
+    );
+  });
+
+  group('CLI serve + attach', () {
+    test('serve exposes the session and attach reads it back', () async {
+      final rig = _AgentRig();
+      addTearDown(rig.dispose);
+      final shutdown = Completer<void>();
+      final serveOut = StringBuffer();
+      final serveHost = cli.ZfaAgentCliHost(
+        agentFactory: (_) => rig.agent,
+        out: serveOut.write,
+        shutdownSignal: () => shutdown.future,
+        lockDirectory: tempDir.path,
+      );
+      final serve = cli.runZfaAgentCli(<String>[
+        'serve',
+        '--session',
+        'cli-serve',
+        '--port',
+        '0',
+        '--token',
+        _token,
+      ], host: serveHost);
+
+      await _waitFor(() => serveOut.toString().contains('listening on'));
+      final line = serveOut.toString();
+      final port = int.parse(
+        RegExp(r'127\.0\.0\.1:(\d+)').firstMatch(line)!.group(1)!,
+      );
+
+      // A driver client starts the run the CLI attach client will observe.
+      final driver = await AgentDaemonClient.attachSession(
+        host: '127.0.0.1',
+        port: port,
+        token: _token,
+        clientId: 'driver',
+      );
+      await driver.ready;
+      addTearDown(driver.close);
+      driver.prompt('go');
+      await _waitFor(
+        () => rig.agent.isRunning,
+        reason: 'the serve run should start',
+      );
+
+      final attachOut = StringBuffer();
+      final attachHost = cli.ZfaAgentCliHost(
+        out: attachOut.write,
+        shutdownSignal: () => Completer<void>().future,
+      );
+      final attach = cli.runZfaAgentCli(<String>[
+        'attach',
+        '--port',
+        '$port',
+        '--token',
+        _token,
+        '--count',
+        '1',
+      ], host: attachHost);
+
+      await pumpEventQueue();
+      rig.text('attached text');
+
+      expect(await attach, ZfaAgentExitCodes.success);
+      expect(attachOut.toString(), contains('attached to'));
+      expect(attachOut.toString(), contains('streamingText'));
+
+      shutdown.complete();
+      await pumpEventQueue();
+      await rig.events.close();
+      expect(await serve, ZfaAgentExitCodes.success);
+    });
+  });
+}
