@@ -40,6 +40,9 @@ export 'src/pi_bridge/pi_runtime_adapter.dart';
 
 // pi event -> Zuraffa projection bridge (issue #213, ZAG-005).
 export 'src/pi_bridge/pi_event_patch_projector.dart';
+// ZfaContext <-> pi bridge: cancellation, deadline and cost accounting
+// (ZAG-004, issue #212).
+export 'src/pi_bridge/pi_context_adapter.dart';
 
 // Zorphy-generated data entities (constitution IX).
 export 'src/domain/entities/agent_artifact_descriptor/agent_artifact_descriptor.dart';
