@@ -67,6 +67,15 @@ abstract class $AgentSessionDocument {
   int get inputTokens;
   int get outputTokens;
   int get cacheReadTokens;
+
+  /// Instantaneous estimate of the context the model would see next,
+  /// written by the compactor after a successful compaction.
+  ///
+  /// Distinct from [inputTokens], which is the cumulative per-turn sum
+  /// `PiSessionSync` projects from the session tree: a branch sync owns that
+  /// field and would revert any instantaneous value written there.
+  int? get contextTokens;
+
   double get totalCostUsd;
   int get supervisorCrashCount;
 }

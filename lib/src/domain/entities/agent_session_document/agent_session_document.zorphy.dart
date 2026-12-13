@@ -2012,6 +2012,7 @@ final class AgentSessionDocument
     required this.inputTokens,
     required this.outputTokens,
     required this.cacheReadTokens,
+    this.contextTokens,
     required this.totalCostUsd,
     required this.supervisorCrashCount,
   });
@@ -2035,6 +2036,8 @@ final class AgentSessionDocument
   final int outputTokens;
 
   final int cacheReadTokens;
+
+  final int? contextTokens;
 
   final double totalCostUsd;
 
@@ -2065,6 +2068,8 @@ final class AgentSessionDocument
 
   static const String cacheReadTokensPointer = '/cacheReadTokens';
 
+  static const String contextTokensPointer = '/contextTokens';
+
   static const String totalCostUsdPointer = '/totalCostUsd';
 
   static const String supervisorCrashCountPointer = '/supervisorCrashCount';
@@ -2086,6 +2091,7 @@ final class AgentSessionDocument
         this.inputTokens == other.inputTokens &&
         this.outputTokens == other.outputTokens &&
         this.cacheReadTokens == other.cacheReadTokens &&
+        this.contextTokens == other.contextTokens &&
         this.totalCostUsd == other.totalCostUsd &&
         this.supervisorCrashCount == other.supervisorCrashCount;
   }
@@ -2102,13 +2108,14 @@ final class AgentSessionDocument
     inputTokens,
     outputTokens,
     cacheReadTokens,
+    contextTokens,
     totalCostUsd,
     supervisorCrashCount,
   ]);
 
   @override
   String toString() =>
-      'AgentSessionDocument(sessionId: ${sessionId}, workingDirectory: ${workingDirectory}, modelId: ${modelId}, providerId: ${providerId}, runPhase: ${runPhase}, activeLeafEntryId: ${activeLeafEntryId}, turnCount: ${turnCount}, inputTokens: ${inputTokens}, outputTokens: ${outputTokens}, cacheReadTokens: ${cacheReadTokens}, totalCostUsd: ${totalCostUsd}, supervisorCrashCount: ${supervisorCrashCount})';
+      'AgentSessionDocument(sessionId: ${sessionId}, workingDirectory: ${workingDirectory}, modelId: ${modelId}, providerId: ${providerId}, runPhase: ${runPhase}, activeLeafEntryId: ${activeLeafEntryId}, turnCount: ${turnCount}, inputTokens: ${inputTokens}, outputTokens: ${outputTokens}, cacheReadTokens: ${cacheReadTokens}, contextTokens: ${contextTokens}, totalCostUsd: ${totalCostUsd}, supervisorCrashCount: ${supervisorCrashCount})';
 
   String get principalKey => sessionId;
 
@@ -2169,6 +2176,7 @@ final class AgentSessionDocument
           'inputTokens',
           'outputTokens',
           'cacheReadTokens',
+          'contextTokens',
           'totalCostUsd',
           'supervisorCrashCount',
         }.contains(key)) {
@@ -2262,6 +2270,15 @@ final class AgentSessionDocument
       cacheReadTokensPointer,
       violations,
     );
+    final Object? raw_contextTokens = rawMap['contextTokens'];
+    int? _contextTokens;
+    if (raw_contextTokens != null) {
+      _contextTokens = _boundaryAs<int>(
+        raw_contextTokens,
+        contextTokensPointer,
+        violations,
+      );
+    }
     final Object? raw_totalCostUsd = rawMap['totalCostUsd'];
     final double? _totalCostUsd = _boundaryDouble(
       raw_totalCostUsd,
@@ -2292,6 +2309,7 @@ final class AgentSessionDocument
         inputTokens: _inputTokens!,
         outputTokens: _outputTokens!,
         cacheReadTokens: _cacheReadTokens!,
+        contextTokens: _contextTokens,
         totalCostUsd: _totalCostUsd!,
         supervisorCrashCount: _supervisorCrashCount!,
       ),
@@ -2321,6 +2339,10 @@ final class AgentSessionDocument
     map['inputTokens'] = this.inputTokens;
     map['outputTokens'] = this.outputTokens;
     map['cacheReadTokens'] = this.cacheReadTokens;
+    final _contextTokens = this.contextTokens;
+    if (_contextTokens != null) {
+      map['contextTokens'] = _contextTokens;
+    }
     map['totalCostUsd'] = this.totalCostUsd;
     map['supervisorCrashCount'] = this.supervisorCrashCount;
     return map;
@@ -2410,6 +2432,11 @@ final class AgentSessionDocument
         get: (root) => root.cacheReadTokens,
         set: (root, value) => root.copyWith(cacheReadTokens: value as int),
       ),
+      contextTokensPointer => ZorphyLens<AgentSessionDocument, Object?>(
+        path: contextTokensPointer,
+        get: (root) => root.contextTokens,
+        set: (root, value) => root.copyWith(contextTokens: value as int?),
+      ),
       totalCostUsdPointer => ZorphyLens<AgentSessionDocument, Object?>(
         path: totalCostUsdPointer,
         get: (root) => root.totalCostUsd,
@@ -2437,6 +2464,7 @@ abstract interface class AgentSessionDocumentCopyWith {
     int? inputTokens,
     int? outputTokens,
     int? cacheReadTokens,
+    int? contextTokens,
     double? totalCostUsd,
     int? supervisorCrashCount,
   });
@@ -2460,6 +2488,7 @@ final class _AgentSessionDocumentCopyWith
     Object? inputTokens,
     Object? outputTokens,
     Object? cacheReadTokens,
+    Object? contextTokens = _sentinel,
     Object? totalCostUsd,
     Object? supervisorCrashCount,
   }) {
@@ -2485,6 +2514,9 @@ final class _AgentSessionDocumentCopyWith
       cacheReadTokens: cacheReadTokens == null
           ? _value.cacheReadTokens
           : cacheReadTokens as int,
+      contextTokens: _zorphyCopyWithIdentical(contextTokens, _sentinel)
+          ? _value.contextTokens
+          : contextTokens as int?,
       totalCostUsd: totalCostUsd == null
           ? _value.totalCostUsd
           : totalCostUsd as double,
@@ -2508,6 +2540,7 @@ final class AgentSessionDocumentPatch
     PatchValue<int> inputTokens = const PatchValue.unchanged(),
     PatchValue<int> outputTokens = const PatchValue.unchanged(),
     PatchValue<int> cacheReadTokens = const PatchValue.unchanged(),
+    PatchValue<int?> contextTokens = const PatchValue.unchanged(),
     PatchValue<double> totalCostUsd = const PatchValue.unchanged(),
     PatchValue<int> supervisorCrashCount = const PatchValue.unchanged(),
   }) : sessionId = sessionId,
@@ -2520,6 +2553,7 @@ final class AgentSessionDocumentPatch
        inputTokens = inputTokens,
        outputTokens = outputTokens,
        cacheReadTokens = cacheReadTokens,
+       contextTokens = contextTokens,
        totalCostUsd = totalCostUsd,
        supervisorCrashCount = supervisorCrashCount;
 
@@ -2543,6 +2577,8 @@ final class AgentSessionDocumentPatch
 
   final PatchValue<int> cacheReadTokens;
 
+  final PatchValue<int?> contextTokens;
+
   final PatchValue<double> totalCostUsd;
 
   final PatchValue<int> supervisorCrashCount;
@@ -2559,6 +2595,7 @@ final class AgentSessionDocumentPatch
       inputTokens: this.inputTokens,
       outputTokens: this.outputTokens,
       cacheReadTokens: this.cacheReadTokens,
+      contextTokens: this.contextTokens,
       totalCostUsd: this.totalCostUsd,
       supervisorCrashCount: this.supervisorCrashCount,
     );
@@ -2576,6 +2613,7 @@ final class AgentSessionDocumentPatch
       inputTokens: this.inputTokens,
       outputTokens: this.outputTokens,
       cacheReadTokens: this.cacheReadTokens,
+      contextTokens: this.contextTokens,
       totalCostUsd: this.totalCostUsd,
       supervisorCrashCount: this.supervisorCrashCount,
     );
@@ -2593,6 +2631,7 @@ final class AgentSessionDocumentPatch
       inputTokens: this.inputTokens,
       outputTokens: this.outputTokens,
       cacheReadTokens: this.cacheReadTokens,
+      contextTokens: this.contextTokens,
       totalCostUsd: this.totalCostUsd,
       supervisorCrashCount: this.supervisorCrashCount,
     );
@@ -2610,6 +2649,7 @@ final class AgentSessionDocumentPatch
       inputTokens: this.inputTokens,
       outputTokens: this.outputTokens,
       cacheReadTokens: this.cacheReadTokens,
+      contextTokens: this.contextTokens,
       totalCostUsd: this.totalCostUsd,
       supervisorCrashCount: this.supervisorCrashCount,
     );
@@ -2627,6 +2667,7 @@ final class AgentSessionDocumentPatch
       inputTokens: this.inputTokens,
       outputTokens: this.outputTokens,
       cacheReadTokens: this.cacheReadTokens,
+      contextTokens: this.contextTokens,
       totalCostUsd: this.totalCostUsd,
       supervisorCrashCount: this.supervisorCrashCount,
     );
@@ -2644,6 +2685,7 @@ final class AgentSessionDocumentPatch
       inputTokens: this.inputTokens,
       outputTokens: this.outputTokens,
       cacheReadTokens: this.cacheReadTokens,
+      contextTokens: this.contextTokens,
       totalCostUsd: this.totalCostUsd,
       supervisorCrashCount: this.supervisorCrashCount,
     );
@@ -2661,6 +2703,7 @@ final class AgentSessionDocumentPatch
       inputTokens: this.inputTokens,
       outputTokens: this.outputTokens,
       cacheReadTokens: this.cacheReadTokens,
+      contextTokens: this.contextTokens,
       totalCostUsd: this.totalCostUsd,
       supervisorCrashCount: this.supervisorCrashCount,
     );
@@ -2678,6 +2721,7 @@ final class AgentSessionDocumentPatch
       inputTokens: PatchValue.set(value),
       outputTokens: this.outputTokens,
       cacheReadTokens: this.cacheReadTokens,
+      contextTokens: this.contextTokens,
       totalCostUsd: this.totalCostUsd,
       supervisorCrashCount: this.supervisorCrashCount,
     );
@@ -2695,6 +2739,7 @@ final class AgentSessionDocumentPatch
       inputTokens: this.inputTokens,
       outputTokens: PatchValue.set(value),
       cacheReadTokens: this.cacheReadTokens,
+      contextTokens: this.contextTokens,
       totalCostUsd: this.totalCostUsd,
       supervisorCrashCount: this.supervisorCrashCount,
     );
@@ -2712,6 +2757,25 @@ final class AgentSessionDocumentPatch
       inputTokens: this.inputTokens,
       outputTokens: this.outputTokens,
       cacheReadTokens: PatchValue.set(value),
+      contextTokens: this.contextTokens,
+      totalCostUsd: this.totalCostUsd,
+      supervisorCrashCount: this.supervisorCrashCount,
+    );
+  }
+
+  AgentSessionDocumentPatch withContextTokens(int? value) {
+    return AgentSessionDocumentPatch(
+      sessionId: this.sessionId,
+      workingDirectory: this.workingDirectory,
+      modelId: this.modelId,
+      providerId: this.providerId,
+      runPhase: this.runPhase,
+      activeLeafEntryId: this.activeLeafEntryId,
+      turnCount: this.turnCount,
+      inputTokens: this.inputTokens,
+      outputTokens: this.outputTokens,
+      cacheReadTokens: this.cacheReadTokens,
+      contextTokens: PatchValue.set(value),
       totalCostUsd: this.totalCostUsd,
       supervisorCrashCount: this.supervisorCrashCount,
     );
@@ -2729,6 +2793,7 @@ final class AgentSessionDocumentPatch
       inputTokens: this.inputTokens,
       outputTokens: this.outputTokens,
       cacheReadTokens: this.cacheReadTokens,
+      contextTokens: this.contextTokens,
       totalCostUsd: PatchValue.set(value),
       supervisorCrashCount: this.supervisorCrashCount,
     );
@@ -2746,6 +2811,7 @@ final class AgentSessionDocumentPatch
       inputTokens: this.inputTokens,
       outputTokens: this.outputTokens,
       cacheReadTokens: this.cacheReadTokens,
+      contextTokens: this.contextTokens,
       totalCostUsd: this.totalCostUsd,
       supervisorCrashCount: PatchValue.set(value),
     );
@@ -2763,6 +2829,7 @@ final class AgentSessionDocumentPatch
         inputTokens.isUnchanged &&
         outputTokens.isUnchanged &&
         cacheReadTokens.isUnchanged &&
+        contextTokens.isUnchanged &&
         totalCostUsd.isUnchanged &&
         supervisorCrashCount.isUnchanged;
   }
@@ -2845,6 +2912,13 @@ final class AgentSessionDocumentPatch
             : '${AgentSessionDocument.cacheReadTokensPointer}$pointer',
       );
     }
+    for (final pointer in this.contextTokens.changedPaths) {
+      paths.add(
+        pointer.isEmpty
+            ? AgentSessionDocument.contextTokensPointer
+            : '${AgentSessionDocument.contextTokensPointer}$pointer',
+      );
+    }
     for (final pointer in this.totalCostUsd.changedPaths) {
       paths.add(
         pointer.isEmpty
@@ -2896,6 +2970,9 @@ final class AgentSessionDocumentPatch
       cacheReadTokens: this.cacheReadTokens.isUnchanged
           ? target.cacheReadTokens
           : this.cacheReadTokens.valueOrNull,
+      contextTokens: this.contextTokens.isUnchanged
+          ? target.contextTokens
+          : this.contextTokens.valueOrNull,
       totalCostUsd: this.totalCostUsd.isUnchanged
           ? target.totalCostUsd
           : this.totalCostUsd.valueOrNull,
@@ -2939,6 +3016,9 @@ final class AgentSessionDocumentPatch
       cacheReadTokens: next.cacheReadTokens.isUnchanged
           ? this.cacheReadTokens
           : next.cacheReadTokens,
+      contextTokens: next.contextTokens.isUnchanged
+          ? this.contextTokens
+          : next.contextTokens,
       totalCostUsd: next.totalCostUsd.isUnchanged
           ? this.totalCostUsd
           : next.totalCostUsd,
@@ -2981,6 +3061,9 @@ final class AgentSessionDocumentPatch
       cacheReadTokens: this.cacheReadTokens.isUnchanged
           ? const PatchValue.unchanged()
           : PatchValue.set(before.cacheReadTokens),
+      contextTokens: this.contextTokens.isUnchanged
+          ? const PatchValue.unchanged()
+          : PatchValue.set(before.contextTokens),
       totalCostUsd: this.totalCostUsd.isUnchanged
           ? const PatchValue.unchanged()
           : PatchValue.set(before.totalCostUsd),
@@ -3009,6 +3092,8 @@ final class AgentSessionDocumentPatch
       wire['outputTokens'] = this.outputTokens.valueOrNull;
     if (this.cacheReadTokens.isSet)
       wire['cacheReadTokens'] = this.cacheReadTokens.valueOrNull;
+    if (this.contextTokens.isSet)
+      wire['contextTokens'] = this.contextTokens.valueOrNull;
     if (this.totalCostUsd.isSet)
       wire['totalCostUsd'] = this.totalCostUsd.valueOrNull;
     if (this.supervisorCrashCount.isSet)
@@ -3063,6 +3148,9 @@ final class AgentSessionDocumentPatch
         previous.cacheReadTokens != next.cacheReadTokens
         ? PatchValue<int>.set(next.cacheReadTokens)
         : const PatchValue<int>.unchanged();
+    final patch_contextTokens = previous.contextTokens != next.contextTokens
+        ? PatchValue<int?>.set(next.contextTokens)
+        : const PatchValue<int?>.unchanged();
     final patch_totalCostUsd = previous.totalCostUsd != next.totalCostUsd
         ? PatchValue<double>.set(next.totalCostUsd)
         : const PatchValue<double>.unchanged();
@@ -3081,6 +3169,7 @@ final class AgentSessionDocumentPatch
       inputTokens: patch_inputTokens,
       outputTokens: patch_outputTokens,
       cacheReadTokens: patch_cacheReadTokens,
+      contextTokens: patch_contextTokens,
       totalCostUsd: patch_totalCostUsd,
       supervisorCrashCount: patch_supervisorCrashCount,
     );
@@ -3287,6 +3376,25 @@ final class AgentSessionDocumentPatch
             : PatchValue<int>.set(cacheReadTokensDecoded);
       })();
     }
+    PatchValue<int?>? contextTokensValue;
+    if (ops != null && ops.containsKey('contextTokens')) {
+      final Object? rawValue = ZorphyPatchWire.fieldValue(
+        ops['contextTokens'],
+        '$prefix/contextTokens',
+        violations,
+      );
+      contextTokensValue = (() {
+        if (rawValue == null) return PatchValue<int?>.set(null);
+        final contextTokensDecoded = ZorphyPatchWire.as<int>(
+          rawValue,
+          '$prefix/contextTokens',
+          violations,
+        );
+        return contextTokensDecoded == null
+            ? null
+            : PatchValue<int?>.set(contextTokensDecoded);
+      })();
+    }
     PatchValue<double>? totalCostUsdValue;
     if (ops != null && ops.containsKey('totalCostUsd')) {
       final Object? rawValue = ZorphyPatchWire.fieldValue(
@@ -3344,6 +3452,7 @@ final class AgentSessionDocumentPatch
         outputTokens: outputTokensValue ?? const PatchValue<int>.unchanged(),
         cacheReadTokens:
             cacheReadTokensValue ?? const PatchValue<int>.unchanged(),
+        contextTokens: contextTokensValue ?? const PatchValue<int?>.unchanged(),
         totalCostUsd: totalCostUsdValue ?? const PatchValue<double>.unchanged(),
         supervisorCrashCount:
             supervisorCrashCountValue ?? const PatchValue<int>.unchanged(),
@@ -3372,6 +3481,7 @@ class AgentSessionDocumentMockData {
       inputTokens: seed % 97 + 28,
       outputTokens: seed % 97 + 907,
       cacheReadTokens: seed % 97 + 938,
+      contextTokens: seed % 97 + 121,
       totalCostUsd: (seed % 97 + 317).toDouble() + 0.5,
       supervisorCrashCount: seed % 97 + 80,
     );
@@ -3404,6 +3514,7 @@ class AgentSessionDocumentMockData {
     patch = patch.withInputTokens(0 % 97 + 28);
     patch = patch.withOutputTokens(0 % 97 + 907);
     patch = patch.withCacheReadTokens(0 % 97 + 938);
+    patch = patch.withContextTokens(0 % 97 + 121);
     patch = patch.withTotalCostUsd((0 % 97 + 317).toDouble() + 0.5);
     patch = patch.withSupervisorCrashCount(0 % 97 + 80);
     return patch;
@@ -3438,6 +3549,7 @@ class AgentSessionDocumentWireFixtures {
     maps.add(Map<String, Object?>.of(base)..['outputTokens'] = 'not-an-int');
     maps.add(Map<String, Object?>.of(base)..remove('cacheReadTokens'));
     maps.add(Map<String, Object?>.of(base)..['cacheReadTokens'] = 'not-an-int');
+    maps.add(Map<String, Object?>.of(base)..['contextTokens'] = 'not-an-int');
     maps.add(Map<String, Object?>.of(base)..remove('totalCostUsd'));
     maps.add(Map<String, Object?>.of(base)..['totalCostUsd'] = 'not-a-number');
     maps.add(Map<String, Object?>.of(base)..remove('supervisorCrashCount'));
@@ -3896,6 +4008,21 @@ final class AgentSessionDocumentLenses {
     int value,
   ) => root.copyWith(cacheReadTokens: value);
 
+  ZorphyLens<AgentSessionDocument, int?> get contextTokens =>
+      const ZorphyLens<AgentSessionDocument, int?>(
+        path: AgentSessionDocument.contextTokensPointer,
+        get: _getContextTokens,
+        set: _setContextTokens,
+      );
+
+  static int? _getContextTokens(AgentSessionDocument root) =>
+      root.contextTokens;
+
+  static AgentSessionDocument _setContextTokens(
+    AgentSessionDocument root,
+    int? value,
+  ) => root.copyWith(contextTokens: value);
+
   ZorphyLens<AgentSessionDocument, double> get totalCostUsd =>
       const ZorphyLens<AgentSessionDocument, double>(
         path: AgentSessionDocument.totalCostUsdPointer,
@@ -4313,6 +4440,15 @@ abstract final class AgentSessionDocumentFields {
         set: _setCacheReadTokens,
       );
 
+  static const ZorphyField<AgentSessionDocument, int?> contextTokens =
+      ZorphyField<AgentSessionDocument, int?>(
+        name: 'contextTokens',
+        jsonKey: 'contextTokens',
+        pointer: AgentSessionDocument.contextTokensPointer,
+        get: _getContextTokens,
+        set: _setContextTokens,
+      );
+
   static const ZorphyField<AgentSessionDocument, double> totalCostUsd =
       ZorphyField<AgentSessionDocument, double>(
         name: 'totalCostUsd',
@@ -4343,6 +4479,7 @@ abstract final class AgentSessionDocumentFields {
         inputTokens.asObject,
         outputTokens.asObject,
         cacheReadTokens.asObject,
+        contextTokens.asObject,
         totalCostUsd.asObject,
         supervisorCrashCount.asObject,
       ]);
@@ -4419,6 +4556,14 @@ abstract final class AgentSessionDocumentFields {
     AgentSessionDocument root,
     int value,
   ) => root.copyWith(cacheReadTokens: value);
+
+  static int? _getContextTokens(AgentSessionDocument root) =>
+      root.contextTokens;
+
+  static AgentSessionDocument _setContextTokens(
+    AgentSessionDocument root,
+    int? value,
+  ) => root.copyWith(contextTokens: value);
 
   static double _getTotalCostUsd(AgentSessionDocument root) =>
       root.totalCostUsd;
@@ -4573,6 +4718,11 @@ final class _AgentSessionDocumentDescriptor
         'cacheReadTokens',
         (entity) => entity.cacheReadTokens,
         (entity, value) => entity.copyWith(cacheReadTokens: value as int),
+      ),
+      Field<AgentSessionDocument, Object?>(
+        'contextTokens',
+        (entity) => entity.contextTokens,
+        (entity, value) => entity.copyWith(contextTokens: value as int?),
       ),
       Field<AgentSessionDocument, Object?>(
         'totalCostUsd',

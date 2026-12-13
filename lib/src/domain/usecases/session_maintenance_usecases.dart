@@ -22,7 +22,6 @@
 library;
 
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:pi/pi.dart';
 import 'package:zorphy_annotation/zorphy_annotation.dart';
@@ -56,14 +55,15 @@ typedef AgentSkillsCatalog = ({
 /// The phase transition is part of the contract, not a side note:
 /// [AgentRunPhaseCompacting] is visible in the store for the whole
 /// summarization (an observer can watch it), and the document is restored to
-/// [AgentRunPhaseIdle] with the post-compaction token estimate even when the
-/// run fails or is cancelled.
+/// [AgentRunPhaseIdle] even when the run fails or is cancelled. A completed
+/// compaction also records its post-compaction estimate in
+/// [AgentSessionDocument.contextTokens].
 ///
 /// pi's [Conversation.compact] does not surface a [Usage], so the cost meter is
-/// fed from pi's own token estimates: the summarized context as input tokens
-/// and the tokens compaction removed as output tokens. [PiUsageCost] prices
-/// them and [ZfaContext.costLedger] enforces the budget; a message id keyed to
-/// the session and pre-compaction leaf keeps a replay from double-charging.
+/// fed from pi's own token estimate of the summarized context as input tokens.
+/// [PiUsageCost] prices it and [ZfaContext.costLedger] enforces the budget. The
+/// summary's own length is not surfaced, and the tokens compaction removed were
+/// already charged as input, so nothing is billed again at the output rate.
 final class CompactSessionUseCase
     extends ZfaUseCase<CompactSessionIntent, AgentSessionDocument> {
   /// Creates the use case over one pi [conversation] and its projection.
@@ -108,6 +108,38 @@ final class CompactSessionUseCase
     ZfaContext ctx,
   ) async {
     final sessionId = intent.sessionId;
+    if (sessionId != sync.sessionId) {
+      throw AppFailure.boundaryViolation(
+        message:
+            'CompactSessionIntent.sessionId ($sessionId) does not name the '
+            'session this use case projects (${sync.sessionId})',
+        violations: [
+          FieldViolation(
+            path: '/sessionId',
+            expected: sync.sessionId,
+            actual: sessionId,
+          ),
+        ],
+      );
+    }
+    switch (intent.strategy) {
+      case 'summarize':
+        break;
+      default:
+        throw AppFailure.boundaryViolation(
+          message:
+              'unsupported compaction strategy "${intent.strategy}" '
+              '(supported: summarize)',
+          violations: [
+            FieldViolation(
+              path: '/strategy',
+              expected: 'summarize',
+              actual: intent.strategy,
+            ),
+          ],
+        );
+    }
+
     final before =
         store.read(AgentSessionDocument.descriptor, sessionId) ??
         await sync.resume();
@@ -118,39 +150,57 @@ final class CompactSessionUseCase
     var compacted = false;
     var tokensBefore = 0;
     int? tokensAfter;
+    Object? failure;
+    StackTrace? failureStack;
     try {
       final messagesBefore = (await conversation.buildContext()).messages;
       tokensBefore = estimateContextTokens(messagesBefore);
+      // [Conversation.compact] gates on the agent's live transcript; a durable
+      // session reopened without [Conversation.resume] carries an empty one, so
+      // refill it from the branch or the compaction would silently no-op.
+      if (conversation.messages.isEmpty) {
+        conversation.agent.state.messages = messagesBefore;
+      }
       compacted = await conversation.compact(
         settings: _effectiveSettings(intent),
         summarize: summarize,
       );
       final messagesAfter = (await conversation.buildContext()).messages;
       tokensAfter = estimateContextTokens(messagesAfter);
-    } finally {
+    } catch (error, stackTrace) {
+      failure = error;
+      failureStack = stackTrace;
+    }
+    // Restore the phase even when the run failed, but never let a projection
+    // error mask the compaction error that is the real cause.
+    try {
       await sync.sync();
       store.patch(
         AgentSessionDocument.descriptor,
         sessionId,
         AgentSessionDocumentPatch(
           runPhase: PatchValue.set(const AgentRunPhaseIdle()),
-          // A failed run keeps the projection's token counts: only a
-          // completed compaction has a post-compaction estimate to publish.
-          inputTokens: tokensAfter == null
+          // A failed run keeps the last estimate: only a completed compaction
+          // has a post-compaction count to publish. `inputTokens` is left to
+          // [PiSessionSync], which owns the cumulative projection.
+          contextTokens: tokensAfter == null
               ? const PatchValue.unchanged()
               : PatchValue.set(tokensAfter),
         ),
       );
+    } catch (error, stackTrace) {
+      failure ??= error;
+      failureStack ??= stackTrace;
+    }
+    if (failure != null) {
+      Error.throwWithStackTrace(failure, failureStack!);
     }
 
     if (compacted) {
       _meter(
         ctx,
         messageId: 'compact:$sessionId:${leafBefore ?? 'root'}',
-        usage: Usage(
-          inputTokens: tokensBefore,
-          outputTokens: math.max(0, tokensBefore - tokensAfter),
-        ),
+        usage: Usage(inputTokens: tokensBefore, outputTokens: 0),
       );
     }
 
@@ -237,7 +287,10 @@ final class LoadAgentSkillsUseCase
     ZfaContext ctx,
   ) async {
     ctx.throwIfCancelled();
-    final instructions = await _discoverInstructions(intent.workingDirectory);
+    final instructions = await _discoverInstructions(
+      intent.workingDirectory,
+      ctx,
+    );
     ctx.throwIfCancelled();
     final directories = intent.skillDirectories.isEmpty
         ? <String>[intent.workingDirectory]
@@ -256,6 +309,7 @@ final class LoadAgentSkillsUseCase
 
   Future<List<AgentInstructionsFile>> _discoverInstructions(
     String workingDirectory,
+    ZfaContext ctx,
   ) async {
     final start = Directory(workingDirectory).absolute.path;
     final chain = <String>[];
@@ -269,12 +323,22 @@ final class LoadAgentSkillsUseCase
 
     final seen = <String>{};
     final found = <AgentInstructionsFile>[];
+    var examined = 0;
     for (final directory in chain.reversed) {
+      // A checkpoint per few ancestors keeps a deep walk cancellable.
+      if (examined++ % 8 == 0) ctx.throwIfCancelled();
       final file = File('$directory/AGENTS.md');
-      if (!await file.exists()) continue;
+      final String content;
+      try {
+        content = await file.readAsString();
+      } on FileSystemException {
+        // Missing is the normal case; a file removed or made unreadable
+        // between the walk's lookups must not lose the rest of the catalog.
+        continue;
+      }
       final path = file.absolute.path;
       if (!seen.add(path)) continue;
-      found.add((path: path, content: await file.readAsString()));
+      found.add((path: path, content: content));
     }
     return found;
   }

@@ -59,11 +59,17 @@ void main() {
       expect(phases.single, isA<AgentRunPhaseCompacting>());
       final document = result.valueOrNull!;
       expect(document.runPhase, isA<AgentRunPhaseIdle>());
+      final estimate = document.contextTokens;
+      expect(estimate, isNotNull);
       expect(
-        document.inputTokens,
+        estimate,
         lessThan(400),
         reason: 'the compacted context, not the whole projected branch',
       );
+      // A branch sync owns the cumulative projection; it must not revert the
+      // compactor's estimate.
+      final resynced = await sync.sync();
+      expect(resynced.contextTokens, estimate);
       expect(
         store.read(AgentSessionDocument.descriptor, 's1')!.runPhase,
         isA<AgentRunPhaseIdle>(),
@@ -145,6 +151,166 @@ void main() {
         (await roomy.session.getBranch()).whereType<CompactionEntry>(),
         isEmpty,
       );
+    });
+
+    test(
+      'compacts a durable session whose agent state was never hydrated',
+      () async {
+        final storage = InMemorySessionStorage();
+        final writer = await Conversation.create(storage, model: _tinyModel);
+        await writer.session.appendMessage(UserMessage.text('q' * 200));
+        await writer.session.appendMessage(_assistant('a' * 200));
+        await writer.session.appendMessage(UserMessage.text('q' * 200));
+        await writer.session.appendMessage(_assistant('a' * 200));
+
+        // A restarted process reopens the same tree with a fresh agent: its
+        // live transcript is empty until something hydrates it.
+        final reopened = await Conversation.create(storage, model: _tinyModel);
+        expect(reopened.messages, isEmpty);
+        final reopenedStore = _store();
+        final useCase = CompactSessionUseCase(
+          conversation: reopened,
+          store: reopenedStore,
+          sync: _sync(reopened.session, reopenedStore),
+          settings: const CompactionSettings(keepRecentTokens: 1),
+          summarize: (messages, model) async => 'summary',
+        );
+
+        final result = await useCase.call(
+          CompactSessionIntent(sessionId: 's1', strategy: 'summarize'),
+          ZfaContext.root(),
+        );
+
+        expect(result.isOk, isTrue, reason: '${result.errorOrNull}');
+        expect(
+          (await reopened.session.getBranch()).whereType<CompactionEntry>(),
+          hasLength(1),
+        );
+      },
+    );
+
+    test(
+      'the targetTokens override replaces the configured keep window',
+      () async {
+        final useCase = CompactSessionUseCase(
+          conversation: conversation,
+          store: store,
+          sync: sync,
+          // Nothing is cut with a keep window this large...
+          settings: const CompactionSettings(keepRecentTokens: 1000000),
+          summarize: (messages, model) async => 'summary',
+        );
+        final first = await useCase.call(
+          CompactSessionIntent(sessionId: 's1', strategy: 'summarize'),
+          ZfaContext.root(),
+        );
+        expect(first.isOk, isTrue, reason: '${first.errorOrNull}');
+        expect(
+          (await conversation.session.getBranch()).whereType<CompactionEntry>(),
+          isEmpty,
+        );
+
+        // ...but the intent's target wins over it.
+        final second = await useCase.call(
+          CompactSessionIntent(
+            sessionId: 's1',
+            strategy: 'summarize',
+            targetTokens: 1,
+          ),
+          ZfaContext.root(),
+        );
+        expect(second.isOk, isTrue, reason: '${second.errorOrNull}');
+        expect(
+          (await conversation.session.getBranch()).whereType<CompactionEntry>(),
+          hasLength(1),
+        );
+      },
+    );
+
+    test(
+      'a throwing summarizer restores idle and surfaces the cause',
+      () async {
+        final useCase = CompactSessionUseCase(
+          conversation: conversation,
+          store: store,
+          sync: sync,
+          settings: const CompactionSettings(keepRecentTokens: 1),
+          summarize: (messages, model) async =>
+              throw StateError('summarizer down'),
+        );
+
+        await expectLater(
+          useCase.call(
+            CompactSessionIntent(sessionId: 's1', strategy: 'summarize'),
+            ZfaContext.root(),
+          ),
+          throwsA(isA<StateError>()),
+        );
+
+        expect(
+          store.read(AgentSessionDocument.descriptor, 's1')!.runPhase,
+          isA<AgentRunPhaseIdle>(),
+        );
+      },
+    );
+
+    test('charges the summarized context once, as input only', () async {
+      final ledger = ZfaCostLedger(
+        limits: const CostBudget(maxTokens: 100000, maxUsd: 1, maxRequests: 10),
+      );
+      final useCase = CompactSessionUseCase(
+        conversation: conversation,
+        store: store,
+        sync: sync,
+        settings: const CompactionSettings(keepRecentTokens: 1),
+        summarize: (messages, model) async => 'summary',
+      );
+      final expectedInput = estimateContextTokens(
+        (await conversation.buildContext()).messages,
+      );
+
+      final result = await useCase.call(
+        CompactSessionIntent(sessionId: 's1', strategy: 'summarize'),
+        ZfaContext.root(costLedger: ledger),
+      );
+
+      expect(result.isOk, isTrue, reason: '${result.errorOrNull}');
+      // The input estimate once: the removed tokens are not billed again at
+      // the output rate.
+      expect(ledger.costSnapshot.spentTokens, expectedInput);
+      expect(ledger.costSnapshot.spentRequests, 1);
+    });
+
+    test('rejects an intent that names another session', () async {
+      final useCase = CompactSessionUseCase(
+        conversation: conversation,
+        store: store,
+        sync: sync,
+      );
+
+      final result = await useCase.call(
+        CompactSessionIntent(sessionId: 's2', strategy: 'summarize'),
+        ZfaContext.root(),
+      );
+
+      expect(result.isOk, isFalse);
+      expect(result.errorOrNull!.message, contains('does not name'));
+    });
+
+    test('rejects an unsupported strategy', () async {
+      final useCase = CompactSessionUseCase(
+        conversation: conversation,
+        store: store,
+        sync: sync,
+      );
+
+      final result = await useCase.call(
+        CompactSessionIntent(sessionId: 's1', strategy: 'truncate'),
+        ZfaContext.root(),
+      );
+
+      expect(result.isOk, isFalse);
+      expect(result.errorOrNull!.message, contains('unsupported'));
     });
   });
 
@@ -257,6 +423,8 @@ ZfaStore _store() => ZfaStore(
     AgentTurnRecord.descriptor,
   ]),
 );
+
+const _tinyModel = Model(provider: 'test', modelId: 'tiny', contextWindow: 100);
 
 PiSessionSync _sync(Session session, ZfaStore store) => PiSessionSync(
   session: session,
