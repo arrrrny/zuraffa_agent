@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:zuraffa_agent/src/domain/entities/agent_session_document.dart';
+import 'package:zuraffa_agent/src/domain/entities/agent_session_document/agent_session_document.dart';
 
 void main() {
   group('AgentSessionDocument', () {

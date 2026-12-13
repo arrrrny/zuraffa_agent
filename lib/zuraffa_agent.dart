@@ -42,6 +42,13 @@ export 'src/pi/pi_runtime_adapter.dart';
 export 'src/domain/entities/agent_artifact_descriptor/agent_artifact_descriptor.dart';
 export 'src/domain/entities/agent_runtime_config/agent_runtime_config.dart';
 
+// Agent domain projections (issue #208).
+export 'src/domain/entities/agent_session_document/agent_session_document.dart';
+export 'src/domain/entities/agent_turn_record/agent_turn_record.dart';
+export 'src/domain/entities/tool_execution_record/tool_execution_record.dart';
+export 'src/domain/policies/agent_policies.dart';
+export 'src/domain/policies/compaction_policy.dart';
+
 // Governance entities + value objects (issue #205, constitution IX).
 export 'src/governance/entities/agent_audit_record.dart';
 export 'src/governance/entities/agent_evaluation_report.dart';

@@ -261,7 +261,7 @@ sealed class AgentRunPhase
         },
         set: (root, value) => switch (root) {
           AgentRunPhaseFailed _node => _node.copyWith(
-            failure: value as AppFailure,
+            failure: value as AgentRunFailure,
           ),
           _ => root,
         },
@@ -1357,7 +1357,7 @@ final class AgentRunPhaseFailed extends AgentRunPhase
     implements ZorphyValueBase, ZorphyBoundedWireEncodable {
   const AgentRunPhaseFailed.fromTrusted({required this.failure});
 
-  final AppFailure failure;
+  final AgentRunFailure failure;
 
   static const AgentRunPhaseFailedLenses lenses = AgentRunPhaseFailedLenses();
 
@@ -1437,14 +1437,14 @@ final class AgentRunPhaseFailed extends AgentRunPhase
       }
     }
     final Object? raw_failure = rawMap['failure'];
-    AppFailure? _failure;
+    AgentRunFailure? _failure;
     final map_failure = _boundaryObject(
       raw_failure,
       failurePointer,
       violations,
     );
     if (map_failure != null) {
-      AppFailure.fromWire(
+      AgentRunFailure.fromWire(
         map_failure,
         mode: mode,
         depth: depth + 1,
@@ -1497,11 +1497,25 @@ final class AgentRunPhaseFailed extends AgentRunPhase
   ///
   /// A pointer this node does not carry answers `null`.
   static ZorphyLens<AgentRunPhaseFailed, Object?>? resolvePath(String pointer) {
+    final separator = pointer.indexOf('/', 1);
+    if (separator > 0) {
+      final remainder = pointer.substring(separator);
+      if (pointer.startsWith('/failure/')) {
+        final nested = AgentRunFailure.resolvePath(remainder);
+        if (nested == null) return null;
+        return ZorphyLens<AgentRunPhaseFailed, AgentRunFailure>(
+          path: failurePointer,
+          get: (root) => root.failure,
+          set: (root, value) =>
+              root.copyWith(failure: value as AgentRunFailure),
+        ).then(nested);
+      }
+    }
     return switch (pointer) {
       failurePointer => ZorphyLens<AgentRunPhaseFailed, Object?>(
         path: failurePointer,
         get: (root) => root.failure,
-        set: (root, value) => root.copyWith(failure: value as AppFailure),
+        set: (root, value) => root.copyWith(failure: value as AgentRunFailure),
       ),
       _ => null,
     };
@@ -1509,7 +1523,7 @@ final class AgentRunPhaseFailed extends AgentRunPhase
 }
 
 abstract interface class AgentRunPhaseFailedCopyWith {
-  AgentRunPhaseFailed call({AppFailure? failure});
+  AgentRunPhaseFailed call({AgentRunFailure? failure});
 }
 
 final class _AgentRunPhaseFailedCopyWith
@@ -1522,7 +1536,7 @@ final class _AgentRunPhaseFailedCopyWith
   AgentRunPhaseFailed call({Object? failure}) {
     _value;
     return AgentRunPhaseFailed.fromTrusted(
-      failure: failure == null ? _value.failure : failure as AppFailure,
+      failure: failure == null ? _value.failure : failure as AgentRunFailure,
     );
   }
 }
@@ -1720,8 +1734,13 @@ class AgentRunPhaseFailedMockData {
   AgentRunPhaseFailedMockData._();
 
   static AgentRunPhaseFailed single({int seed = 0, int depth = 0}) {
-    throw UnsupportedError(
-      'AgentRunPhaseFailedMockData has no seedable value: failure is AppFailure, which this emitter cannot seed',
+    if (depth > 8) {
+      throw UnsupportedError(
+        'AgentRunPhaseFailedMockData cannot seed a cyclic contract graph: the nested chain is deeper than 8 levels',
+      );
+    }
+    return AgentRunPhaseFailed.fromTrusted(
+      failure: AgentRunFailureMockData.single(seed: seed, depth: depth + 1),
     );
   }
 
@@ -1735,6 +1754,245 @@ class AgentRunPhaseFailedMockData {
 
   static List<AgentRunPhaseFailed> list({int count = 10}) {
     return List<AgentRunPhaseFailed>.generate(
+      count,
+      (index) => single(seed: index),
+    );
+  }
+}
+
+final class AgentRunFailure
+    implements ZorphyValueBase, ZorphyBoundedWireEncodable {
+  const AgentRunFailure.fromTrusted({
+    required this.message,
+    this.code,
+    required this.isRetryable,
+  });
+
+  final String message;
+
+  final String? code;
+
+  final bool isRetryable;
+
+  static const AgentRunFailureLenses lenses = AgentRunFailureLenses();
+
+  static const String messagePointer = '/message';
+
+  static const String codePointer = '/code';
+
+  static const String isRetryablePointer = '/isRetryable';
+
+  AgentRunFailureCopyWith get copyWith => _AgentRunFailureCopyWith(this);
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is AgentRunFailure &&
+        this.message == other.message &&
+        this.code == other.code &&
+        this.isRetryable == other.isRetryable;
+  }
+
+  @override
+  int get hashCode => Object.hashAll([message, code, isRetryable]);
+
+  @override
+  String toString() =>
+      'AgentRunFailure(message: ${message}, code: ${code}, isRetryable: ${isRetryable})';
+
+  static ZorphyBoundaryResult<AgentRunFailure> fromWire(
+    Map<String, Object?> raw, {
+    ZorphyWireMode mode = ZorphyWireMode.tolerant,
+    int depth = 0,
+    int maxDepth = 64,
+  }) {
+    final violations = <FieldViolation>[];
+    var rawMap = raw;
+    final persistedVersion = rawMap['schemaVersion'] ?? 1;
+    if (persistedVersion is! int) {
+      violations.add(
+        FieldViolation(
+          path: '/schemaVersion',
+          expected: 'int',
+          actual: _boundaryDescribe(persistedVersion),
+        ),
+      );
+    } else if (persistedVersion > 1) {
+      violations.add(
+        FieldViolation(
+          path: '/schemaVersion',
+          expected: 'int <= 1',
+          actual: _boundaryDescribe(persistedVersion),
+        ),
+      );
+    } else if (persistedVersion < 1) {
+      rawMap = rawMap;
+    }
+    if (rawMap.containsKey('schemaVersion')) {
+      rawMap = Map<String, Object?>.of(rawMap)..remove('schemaVersion');
+    }
+    if (depth > maxDepth) {
+      return BoundaryErr<AgentRunFailure>(
+        targetType: 'AgentRunFailure',
+        violations: <FieldViolation>[
+          FieldViolation(
+            path: '',
+            expected: 'depth <= $maxDepth',
+            actual: 'depth $depth',
+            code: 'max_depth_exceeded',
+          ),
+        ],
+      );
+    }
+    if (mode == ZorphyWireMode.strict) {
+      for (final key in rawMap.keys) {
+        if (!<String>{'message', 'code', 'isRetryable'}.contains(key)) {
+          violations.add(
+            FieldViolation(
+              path: '/${ZorphyPatchWire.pointerToken(key)}',
+              expected: 'a declared field',
+              actual: 'unknown key',
+              code: 'unknown_field',
+            ),
+          );
+        }
+      }
+    }
+    final Object? raw_message = rawMap['message'];
+    final String? _message = _boundaryAs<String>(
+      raw_message,
+      messagePointer,
+      violations,
+    );
+    final Object? raw_code = rawMap['code'];
+    String? _code;
+    if (raw_code != null) {
+      _code = _boundaryAs<String>(raw_code, codePointer, violations);
+    }
+    final Object? raw_isRetryable = rawMap['isRetryable'];
+    final bool? _isRetryable = _boundaryAs<bool>(
+      raw_isRetryable,
+      isRetryablePointer,
+      violations,
+    );
+    if (violations.isNotEmpty) {
+      return BoundaryErr<AgentRunFailure>(
+        targetType: 'AgentRunFailure',
+        violations: violations,
+      );
+    }
+    return BoundaryOk<AgentRunFailure>(
+      AgentRunFailure.fromTrusted(
+        message: _message!,
+        code: _code,
+        isRetryable: _isRetryable!,
+      ),
+    );
+  }
+
+  Map<String, Object?> toWire({int depth = 0, int maxDepth = 64}) {
+    if (depth > maxDepth) {
+      throw StateError(
+        'max_depth_exceeded: depth $depth > maxDepth $maxDepth while encoding AgentRunFailure',
+      );
+    }
+    final map = <String, Object?>{};
+    map['message'] = this.message;
+    final _code = this.code;
+    if (_code != null) {
+      map['code'] = _code;
+    }
+    map['isRetryable'] = this.isRetryable;
+    return map;
+  }
+
+  static ZorphyBoundaryResult<AgentRunFailure> fromJson(
+    Map<String, dynamic> json,
+  ) {
+    return AgentRunFailure.fromWire(json);
+  }
+
+  Map<String, dynamic> toJson() {
+    return toWire();
+  }
+
+  /// Resolves a JSON Pointer into a [ZorphyLens] over [AgentRunFailure].
+  ///
+  /// One switch step per segment, so a pointer costs O(depth)
+  /// — no regex, no mirrors, no reflective lookup.
+  ///
+  /// A pointer this node does not carry answers `null`.
+  static ZorphyLens<AgentRunFailure, Object?>? resolvePath(String pointer) {
+    return switch (pointer) {
+      messagePointer => ZorphyLens<AgentRunFailure, Object?>(
+        path: messagePointer,
+        get: (root) => root.message,
+        set: (root, value) => root.copyWith(message: value as String),
+      ),
+      codePointer => ZorphyLens<AgentRunFailure, Object?>(
+        path: codePointer,
+        get: (root) => root.code,
+        set: (root, value) => root.copyWith(code: value as String?),
+      ),
+      isRetryablePointer => ZorphyLens<AgentRunFailure, Object?>(
+        path: isRetryablePointer,
+        get: (root) => root.isRetryable,
+        set: (root, value) => root.copyWith(isRetryable: value as bool),
+      ),
+      _ => null,
+    };
+  }
+}
+
+abstract interface class AgentRunFailureCopyWith {
+  AgentRunFailure call({String? message, String? code, bool? isRetryable});
+}
+
+final class _AgentRunFailureCopyWith implements AgentRunFailureCopyWith {
+  const _AgentRunFailureCopyWith(this._value);
+
+  final AgentRunFailure _value;
+
+  @override
+  AgentRunFailure call({
+    Object? message,
+    Object? code = _sentinel,
+    Object? isRetryable,
+  }) {
+    _value;
+    return AgentRunFailure.fromTrusted(
+      message: message == null ? _value.message : message as String,
+      code: _zorphyCopyWithIdentical(code, _sentinel)
+          ? _value.code
+          : code as String?,
+      isRetryable: isRetryable == null
+          ? _value.isRetryable
+          : isRetryable as bool,
+    );
+  }
+}
+
+class AgentRunFailureMockData {
+  AgentRunFailureMockData._();
+
+  static AgentRunFailure single({int seed = 0, int depth = 0}) {
+    return AgentRunFailure.fromTrusted(
+      message: 'message-${seed}',
+      code: 'code-${seed}',
+      isRetryable: seed.isEven,
+    );
+  }
+
+  static AgentRunFailure? maybeSingle({int seed = 0, int depth = 0}) {
+    try {
+      return single(seed: seed, depth: depth);
+    } on UnsupportedError {
+      return null;
+    }
+  }
+
+  static List<AgentRunFailure> list({int count = 10}) {
+    return List<AgentRunFailure>.generate(
       count,
       (index) => single(seed: index),
     );
@@ -3429,19 +3687,63 @@ final class AgentRunPhaseAwaitingApprovalLenses {
 final class AgentRunPhaseFailedLenses {
   const AgentRunPhaseFailedLenses();
 
-  ZorphyLens<AgentRunPhaseFailed, AppFailure> get failure =>
-      const ZorphyLens<AgentRunPhaseFailed, AppFailure>(
+  ZorphyLens<AgentRunPhaseFailed, AgentRunFailure> get failure =>
+      const ZorphyLens<AgentRunPhaseFailed, AgentRunFailure>(
         path: AgentRunPhaseFailed.failurePointer,
         get: _getFailure,
         set: _setFailure,
       );
 
-  static AppFailure _getFailure(AgentRunPhaseFailed root) => root.failure;
+  static AgentRunFailure _getFailure(AgentRunPhaseFailed root) => root.failure;
 
   static AgentRunPhaseFailed _setFailure(
     AgentRunPhaseFailed root,
-    AppFailure value,
+    AgentRunFailure value,
   ) => root.copyWith(failure: value);
+}
+
+/// Typed lenses over [AgentRunFailure] — one per writable field.
+///
+/// Compose with `then` to reach a nested value:
+/// `AgentRunFailure.lenses.<field>.then(<Nested>.lenses.<leaf>)`.
+final class AgentRunFailureLenses {
+  const AgentRunFailureLenses();
+
+  ZorphyLens<AgentRunFailure, String> get message =>
+      const ZorphyLens<AgentRunFailure, String>(
+        path: AgentRunFailure.messagePointer,
+        get: _getMessage,
+        set: _setMessage,
+      );
+
+  static String _getMessage(AgentRunFailure root) => root.message;
+
+  static AgentRunFailure _setMessage(AgentRunFailure root, String value) =>
+      root.copyWith(message: value);
+
+  ZorphyLens<AgentRunFailure, String?> get code =>
+      const ZorphyLens<AgentRunFailure, String?>(
+        path: AgentRunFailure.codePointer,
+        get: _getCode,
+        set: _setCode,
+      );
+
+  static String? _getCode(AgentRunFailure root) => root.code;
+
+  static AgentRunFailure _setCode(AgentRunFailure root, String? value) =>
+      root.copyWith(code: value);
+
+  ZorphyLens<AgentRunFailure, bool> get isRetryable =>
+      const ZorphyLens<AgentRunFailure, bool>(
+        path: AgentRunFailure.isRetryablePointer,
+        get: _getIsRetryable,
+        set: _setIsRetryable,
+      );
+
+  static bool _getIsRetryable(AgentRunFailure root) => root.isRetryable;
+
+  static AgentRunFailure _setIsRetryable(AgentRunFailure root, bool value) =>
+      root.copyWith(isRetryable: value);
 }
 
 /// Typed lenses over [AgentSessionDocument] — one per writable field.
@@ -3835,8 +4137,8 @@ abstract final class AgentRunPhaseAwaitingApprovalFields {
 /// `desc`, resolve wire pointers through
 /// `AgentRunPhaseFailedFields.all`.
 abstract final class AgentRunPhaseFailedFields {
-  static const ZorphyField<AgentRunPhaseFailed, AppFailure> failure =
-      ZorphyField<AgentRunPhaseFailed, AppFailure>(
+  static const ZorphyField<AgentRunPhaseFailed, AgentRunFailure> failure =
+      ZorphyField<AgentRunPhaseFailed, AgentRunFailure>(
         name: 'failure',
         jsonKey: 'failure',
         pointer: AgentRunPhaseFailed.failurePointer,
@@ -3847,12 +4149,70 @@ abstract final class AgentRunPhaseFailedFields {
   static final List<ZorphyField<AgentRunPhaseFailed, Object?>> all =
       List.unmodifiable([failure.asObject]);
 
-  static AppFailure _getFailure(AgentRunPhaseFailed root) => root.failure;
+  static AgentRunFailure _getFailure(AgentRunPhaseFailed root) => root.failure;
 
   static AgentRunPhaseFailed _setFailure(
     AgentRunPhaseFailed root,
-    AppFailure value,
+    AgentRunFailure value,
   ) => root.copyWith(failure: value);
+}
+
+/// Typed field descriptors over [AgentRunFailure] — one
+/// `ZorphyField` per payload field, inherited fields
+/// included (issue #247).
+///
+/// Query with the predicate methods, sort with `asc` /
+/// `desc`, resolve wire pointers through
+/// `AgentRunFailureFields.all`.
+abstract final class AgentRunFailureFields {
+  static const ZorphyField<AgentRunFailure, String> message =
+      ZorphyField<AgentRunFailure, String>(
+        name: 'message',
+        jsonKey: 'message',
+        pointer: AgentRunFailure.messagePointer,
+        get: _getMessage,
+        set: _setMessage,
+      );
+
+  static const ZorphyField<AgentRunFailure, String?> code =
+      ZorphyField<AgentRunFailure, String?>(
+        name: 'code',
+        jsonKey: 'code',
+        pointer: AgentRunFailure.codePointer,
+        get: _getCode,
+        set: _setCode,
+      );
+
+  static const ZorphyField<AgentRunFailure, bool> isRetryable =
+      ZorphyField<AgentRunFailure, bool>(
+        name: 'isRetryable',
+        jsonKey: 'isRetryable',
+        pointer: AgentRunFailure.isRetryablePointer,
+        get: _getIsRetryable,
+        set: _setIsRetryable,
+      );
+
+  static final List<ZorphyField<AgentRunFailure, Object?>> all =
+      List.unmodifiable([
+        message.asObject,
+        code.asObject,
+        isRetryable.asObject,
+      ]);
+
+  static String _getMessage(AgentRunFailure root) => root.message;
+
+  static AgentRunFailure _setMessage(AgentRunFailure root, String value) =>
+      root.copyWith(message: value);
+
+  static String? _getCode(AgentRunFailure root) => root.code;
+
+  static AgentRunFailure _setCode(AgentRunFailure root, String? value) =>
+      root.copyWith(code: value);
+
+  static bool _getIsRetryable(AgentRunFailure root) => root.isRetryable;
+
+  static AgentRunFailure _setIsRetryable(AgentRunFailure root, bool value) =>
+      root.copyWith(isRetryable: value);
 }
 
 /// Typed field descriptors over [AgentSessionDocument] — one
@@ -4402,7 +4762,7 @@ extension AgentRunPhaseIdleMorphing on AgentRunPhaseIdle {
   }
 
   AgentRunPhaseFailed changeToAgentRunPhaseFailed({
-    required AppFailure failure,
+    required AgentRunFailure failure,
   }) {
     return AgentRunPhaseFailed.fromTrusted(failure: failure);
   }
@@ -4449,7 +4809,7 @@ extension AgentRunPhaseThinkingMorphing on AgentRunPhaseThinking {
   }
 
   AgentRunPhaseFailed changeToAgentRunPhaseFailed({
-    required AppFailure failure,
+    required AgentRunFailure failure,
   }) {
     return AgentRunPhaseFailed.fromTrusted(failure: failure);
   }
@@ -4496,7 +4856,7 @@ extension AgentRunPhaseStreamingMorphing on AgentRunPhaseStreaming {
   }
 
   AgentRunPhaseFailed changeToAgentRunPhaseFailed({
-    required AppFailure failure,
+    required AgentRunFailure failure,
   }) {
     return AgentRunPhaseFailed.fromTrusted(failure: failure);
   }
@@ -4542,7 +4902,7 @@ extension AgentRunPhaseExecutingToolMorphing on AgentRunPhaseExecutingTool {
   }
 
   AgentRunPhaseFailed changeToAgentRunPhaseFailed({
-    required AppFailure failure,
+    required AgentRunFailure failure,
   }) {
     return AgentRunPhaseFailed.fromTrusted(failure: failure);
   }
@@ -4586,7 +4946,7 @@ extension AgentRunPhaseAwaitingApprovalMorphing
   }
 
   AgentRunPhaseFailed changeToAgentRunPhaseFailed({
-    required AppFailure failure,
+    required AgentRunFailure failure,
   }) {
     return AgentRunPhaseFailed.fromTrusted(failure: failure);
   }
@@ -4640,7 +5000,7 @@ extension AgentRunPhaseCompactingMorphing on AgentRunPhaseCompacting {
   }
 
   AgentRunPhaseFailed changeToAgentRunPhaseFailed({
-    required AppFailure failure,
+    required AgentRunFailure failure,
   }) {
     return AgentRunPhaseFailed.fromTrusted(failure: failure);
   }

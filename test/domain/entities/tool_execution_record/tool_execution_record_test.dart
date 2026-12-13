@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:zuraffa_agent/src/domain/entities/tool_execution_record.dart';
+import 'package:zuraffa_agent/src/domain/entities/tool_execution_record/tool_execution_record.dart';
 
 void main() {
   group('ToolExecutionRecord', () {

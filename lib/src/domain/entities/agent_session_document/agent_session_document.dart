@@ -1,5 +1,4 @@
 import 'package:zorphy_annotation/zorphy_annotation.dart';
-import 'package:zuraffa/zuraffa.dart';
 
 part 'agent_session_document.zorphy.dart';
 
@@ -37,9 +36,23 @@ abstract class $AgentRunPhaseAwaitingApproval implements $AgentRunPhase {
 @ZorphyValue()
 abstract class $AgentRunPhaseCompacting implements $AgentRunPhase {}
 
+/// Seedable projection of a runtime failure.
+///
+/// The runtime kernel's `AppFailure` is a union the mock emitter cannot seed,
+/// so `AgentRunPhaseFailedMockData` aborted `AgentSessionDocumentMockData.list`
+/// with `UnsupportedError`. This summary keeps the wire-safe fields and stays
+/// seedable. Upstream emitter gap: arrrrny/zorphy#1084 (fixed on master,
+/// unreleased as of zorphy 3.8.3).
+@ZorphyValue()
+abstract class $AgentRunFailure {
+  String get message;
+  String? get code;
+  bool get isRetryable;
+}
+
 @ZorphyValue()
 abstract class $AgentRunPhaseFailed implements $AgentRunPhase {
-  AppFailure get failure;
+  AgentRunFailure get failure;
 }
 
 @ZorphyEntity(principalKey: #sessionId)
