@@ -67,6 +67,9 @@ export 'src/domain/intents/agent_turn_intent.dart';
 export 'src/domain/intents/context_maintenance_intent.dart';
 export 'src/domain/intents/tool_approval_intent.dart';
 
+// Turn-driving use cases (issue #214, ZAG-008).
+export 'src/domain/usecases/prompt_and_steer_usecases.dart';
+
 // Governance entities + value objects (issue #205, constitution IX).
 export 'src/governance/entities/agent_audit_record.dart';
 export 'src/governance/entities/agent_evaluation_report.dart';
