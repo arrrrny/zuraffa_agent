@@ -245,6 +245,8 @@ final class AgentIsolateWorker {
   IsolateZfaLink<AgentSessionDocument>? _sessionLink;
   IsolateZfaLink<ToolExecutionRecord>? _toolLink;
   ReceivePort? _commands;
+  ReceivePort? _sessionIn;
+  ReceivePort? _toolIn;
   StreamSubscription<AgentIsolateCommand>? _commandsSub;
   SendPort? _control;
   void Function()? _unsubscribe;
@@ -281,6 +283,8 @@ final class AgentIsolateWorker {
     final toolIn = ReceivePort();
     final commands = ReceivePort();
     _commands = commands;
+    _sessionIn = sessionIn;
+    _toolIn = toolIn;
 
     _sessionLink = IsolateZfaLink<AgentSessionDocument>(
       outgoing: bootstrap.sessionPatches,
@@ -304,9 +308,13 @@ final class AgentIsolateWorker {
     _lastSession = _seedDocument();
     _unsubscribe = _agent.subscribe((event) {
       _projector.project(event);
-      // A terminal event flushes synchronously, so broadcast right after the
-      // projection as well as from the frame scheduler.
-      _broadcast();
+      // Only a terminal event flushes synchronously; every other event's write
+      // is coalesced into a frame, and the frame scheduler broadcasts after it.
+      // Broadcasting per event would defeat that coalescing and re-sort the
+      // whole tool table on every token.
+      if (event is AgentEnd || event is TurnEnd || event is ToolExecutionEnd) {
+        _broadcast();
+      }
     });
 
     bootstrap.control.send(
@@ -368,6 +376,12 @@ final class AgentIsolateWorker {
     _sessionLink = null;
     await _toolLink?.close();
     _toolLink = null;
+    // The links only cancel their incoming subscription; the ports keep this
+    // isolate alive until they are closed.
+    _sessionIn?.close();
+    _sessionIn = null;
+    _toolIn?.close();
+    _toolIn = null;
     _control?.send(const AgentWorkerStopped());
   }
 
@@ -376,6 +390,11 @@ final class AgentIsolateWorker {
     try {
       await _agent.prompt(input);
       _broadcast();
+      // The terminal event must not overtake the frames broadcast just above:
+      // each send is queued asynchronously and may wait for credit, so drain
+      // both tails before telling the host the run settled.
+      await _sessionTail;
+      await _toolTail;
       if (_abortRequested) {
         _control?.send(AgentRunAborted(reason: _abortReason));
       } else {
@@ -383,6 +402,9 @@ final class AgentIsolateWorker {
       }
     } on Object catch (error) {
       _broadcast();
+      // A tail that already failed (the error being reported) must not throw
+      // again here and swallow the terminal event.
+      await _drainTailsIgnoringErrors();
       _control?.send(AgentRunFailed(error.toString()));
     }
   }
@@ -497,27 +519,63 @@ final class AgentIsolateWorker {
 
   void _enqueueSession(AgentSessionDocumentPatch patch) {
     _sessionTail = _sessionTail.then((_) async {
-      await _acquireCredit();
-      await _sessionLink!.send(patch);
-      _inFlight++;
+      final reserved = await _acquireCredit();
+      try {
+        await _sessionLink!.send(patch);
+      } on Object {
+        if (reserved) _rollbackCredit();
+        rethrow;
+      }
     });
   }
 
   void _enqueueTool(ToolExecutionRecordPatch patch) {
     _toolTail = _toolTail.then((_) async {
-      await _acquireCredit();
-      await _toolLink!.send(patch);
-      _inFlight++;
+      final reserved = await _acquireCredit();
+      try {
+        await _toolLink!.send(patch);
+      } on Object {
+        if (reserved) _rollbackCredit();
+        rethrow;
+      }
     });
   }
 
-  /// Waits until fewer than [patchWindow] frames are unacknowledged.
-  Future<void> _acquireCredit() async {
+  Future<void> _drainTailsIgnoringErrors() async {
+    try {
+      await _sessionTail;
+    } on Object {
+      // The run's terminal event reports the failure.
+    }
+    try {
+      await _toolTail;
+    } on Object {
+      // The run's terminal event reports the failure.
+    }
+  }
+
+  /// Reserves one credit slot, waiting until fewer than [patchWindow] frames
+  /// are unacknowledged.
+  ///
+  /// The slot is reserved here (synchronously, before the caller's send) so
+  /// the two concurrent queues cannot both pass the check at
+  /// `patchWindow - 1` and put `patchWindow + 1` frames in flight. Answers
+  /// whether a slot was reserved; a closing worker reserves none.
+  Future<bool> _acquireCredit() async {
     while (!_closing && _inFlight >= patchWindow) {
       final waiter = Completer<void>();
       _creditWaiters.add(waiter);
       await waiter.future;
     }
+    if (_closing) return false;
+    _inFlight++;
+    return true;
+  }
+
+  /// Returns a reserved slot that was never used because its send failed.
+  void _rollbackCredit() {
+    if (_inFlight > 0) _inFlight--;
+    if (_creditWaiters.isNotEmpty) _creditWaiters.removeAt(0).complete();
   }
 
   void _acknowledge() {

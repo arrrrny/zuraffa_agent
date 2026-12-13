@@ -67,6 +67,8 @@ final class AgentIsolateHost {
   final String providerId;
 
   ReceivePort? _control;
+  ReceivePort? _sessionIn;
+  ReceivePort? _toolIn;
   SendPort? _commandsOut;
   IsolateZfaLink<AgentSessionDocument>? _sessionLink;
   IsolateZfaLink<ToolExecutionRecord>? _toolLink;
@@ -125,6 +127,11 @@ final class AgentIsolateHost {
   /// finish, because pi refuses to start a run while one is active.
   Future<void> prompt(Object input) {
     final next = _tail.then((_) async {
+      // A prompt queued behind the active run when close() ran would
+      // otherwise send on a dead port and await a run nothing can settle.
+      if (_closed) {
+        throw AppFailure.cancelled(message: 'host closed');
+      }
       if (_workerGone) {
         throw AppFailure.unexpected(message: 'worker isolate is gone');
       }
@@ -181,6 +188,12 @@ final class AgentIsolateHost {
     await _controlSub?.cancel();
     await _sessionLink?.close();
     await _toolLink?.close();
+    // The links only cancel their incoming subscription; the ports themselves
+    // belong to this isolate and keep it alive until they are closed.
+    _sessionIn?.close();
+    _sessionIn = null;
+    _toolIn?.close();
+    _toolIn = null;
     _control?.close();
     _exitPort?.close();
     _errorPort?.close();
@@ -191,29 +204,15 @@ final class AgentIsolateHost {
     AgentIsolateSpawner spawner,
   ) async {
     // The host seeds the same document the worker's projector starts from, so
-    // the first diff patch has an identical baseline on both replicas. This
-    // host instance owns one fresh run of the session.
-    store.upsert(
-      AgentSessionDocument.descriptor,
-      AgentSessionDocument.fromTrusted(
-        sessionId: sessionId,
-        workingDirectory: workingDirectory,
-        modelId: modelId,
-        providerId: providerId,
-        runPhase: const AgentRunPhaseIdle(),
-        turnCount: 0,
-        inputTokens: 0,
-        outputTokens: 0,
-        cacheReadTokens: 0,
-        totalCostUsd: 0,
-        supervisorCrashCount: 0,
-      ),
-    );
+    // the first diff patch has an identical baseline on both replicas.
+    _seedSession();
 
     final control = ReceivePort();
     final sessionIn = ReceivePort();
     final toolIn = ReceivePort();
     _control = control;
+    _sessionIn = sessionIn;
+    _toolIn = toolIn;
 
     _controlSub = control.cast<AgentIsolateEvent>().listen(
       _onControlEvent,
@@ -242,6 +241,11 @@ final class AgentIsolateHost {
 
     final ready = await _ready.future;
     _commandsOut = ready.commands;
+    // An abort requested before the handshake had no port to reach; replay it
+    // now so pi's own abort is not lost.
+    if (_abortRequested) {
+      _commandsOut!.send(AgentAbortCommand(_abortReason));
+    }
     _sessionLink = IsolateZfaLink<AgentSessionDocument>(
       outgoing: ready.sessionPatches,
       incoming: sessionIn,
@@ -252,14 +256,27 @@ final class AgentIsolateHost {
       incoming: toolIn,
       decoder: decodeToolExecutionPatch,
     );
-    _sessionSub = _sessionLink!.patches.listen((patch) {
-      _applySessionPatch(patch);
-      _acknowledgePatch();
-    });
-    _toolSub = _toolLink!.patches.listen((patch) {
-      _applyToolPatch(patch);
-      _acknowledgePatch();
-    });
+    _sessionSub = _sessionLink!.patches.listen(
+      (patch) {
+        _applySessionPatch(patch);
+        _acknowledgePatch();
+      },
+      // A malformed frame or decoder failure arrives as an error on the link;
+      // without a handler it becomes an unhandled async error and the active
+      // run never settles.
+      onError: (Object error, StackTrace stackTrace) {
+        _failRun(AppFailure.from(error, stackTrace));
+      },
+    );
+    _toolSub = _toolLink!.patches.listen(
+      (patch) {
+        _applyToolPatch(patch);
+        _acknowledgePatch();
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        _failRun(AppFailure.from(error, stackTrace));
+      },
+    );
 
     _watchContext();
   }
@@ -315,6 +332,12 @@ final class AgentIsolateHost {
 
   void _onWorkerGone(String message) {
     _workerGone = true;
+    // The control port belongs to the host, so its done event never fires for
+    // a dead isolate: a worker that dies before the handshake must fail spawn
+    // here instead of leaving it awaiting _ready forever.
+    if (!_ready.isCompleted) {
+      _ready.completeError(AppFailure.unexpected(message: message));
+    }
     if (!_stopped.isCompleted) _stopped.complete();
     _failRun(AppFailure.unexpected(message: message));
   }
@@ -349,7 +372,58 @@ final class AgentIsolateHost {
 
   void _applySessionPatch(ZorphyPatch<AgentSessionDocument> patch) {
     if (patch is! AgentSessionDocumentPatch || patch.isEmpty) return;
+    final existing = store.read(AgentSessionDocument.descriptor, sessionId);
+    if (existing == null) {
+      // The row was removed behind the host: reconstruct the seed baseline so
+      // the frame is applied instead of silently acknowledged and lost.
+      store.upsert(
+        AgentSessionDocument.descriptor,
+        patch.apply(_seedDocument()),
+      );
+      return;
+    }
     store.patch(AgentSessionDocument.descriptor, sessionId, patch);
+  }
+
+  AgentSessionDocument _seedDocument() => AgentSessionDocument.fromTrusted(
+    sessionId: sessionId,
+    workingDirectory: workingDirectory,
+    modelId: modelId,
+    providerId: providerId,
+    runPhase: const AgentRunPhaseIdle(),
+    turnCount: 0,
+    inputTokens: 0,
+    outputTokens: 0,
+    cacheReadTokens: 0,
+    totalCostUsd: 0,
+    supervisorCrashCount: 0,
+  );
+
+  /// Seeds the session row the worker projects against.
+  ///
+  /// A fresh session gets the zeroed document. A resumed one keeps its
+  /// accumulated counters (turn count, tokens, cost) and only its run metadata
+  /// is reconciled, mirroring `PiEventPatchProjector`'s seed: a full upsert
+  /// here would silently drop state no later patch restores.
+  void _seedSession() {
+    final existing = store.read(AgentSessionDocument.descriptor, sessionId);
+    if (existing == null) {
+      store.upsert(AgentSessionDocument.descriptor, _seedDocument());
+      return;
+    }
+    var patch = AgentSessionDocumentPatch();
+    if (existing.workingDirectory != workingDirectory) {
+      patch = patch.withWorkingDirectory(workingDirectory);
+    }
+    if (existing.modelId != modelId) {
+      patch = patch.withModelId(modelId);
+    }
+    if (existing.providerId != providerId) {
+      patch = patch.withProviderId(providerId);
+    }
+    if (patch.isNotEmpty) {
+      store.patch(AgentSessionDocument.descriptor, sessionId, patch);
+    }
   }
 
   void _applyToolPatch(ZorphyPatch<ToolExecutionRecord> raw) {

@@ -261,8 +261,10 @@ void main() {
     rig.runFrames();
     await controller.close();
     await run;
-    await pumpEventQueue();
 
+    // The terminal event drains the patch queues first, so convergence is the
+    // contract of `await run` itself: pumping the event queue here would mask
+    // a terminal event that overtakes the final frames.
     final ui = _session(rig.uiStore)!;
     final worker = _session(rig.workerStore)!;
     expect(ui.toWire(), equals(worker.toWire()));
@@ -310,6 +312,47 @@ void main() {
     expect(agent.isRunning, isFalse);
     expect(rig.context.cancellation.isCancelled, isTrue);
     await rig.host.close();
+  });
+
+  test('abort() settles the run as cancelled', () async {
+    final agent = Agent(
+      streamFn: (context, config) async* {
+        for (var i = 0; i < 400; i++) {
+          yield MessageUpdate(message: _assistant([TextBlock('t' * i)]));
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+      },
+    );
+    final rig = await _startWorker(agent);
+    final run = rig.host.prompt('go');
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    rig.host.abort(reason: 'stop button');
+
+    await expectLater(run, throwsA(isA<AppFailure>()));
+    expect(agent.isRunning, isFalse);
+    await rig.host.close();
+  });
+
+  test('close() settles a queued prompt instead of hanging', () async {
+    final agent = Agent(
+      streamFn: (context, config) async* {
+        for (var i = 0; i < 400; i++) {
+          yield MessageUpdate(message: _assistant([TextBlock('t' * i)]));
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+      },
+    );
+    final rig = await _startWorker(agent);
+    final first = rig.host.prompt('go');
+    final second = rig.host.prompt('again');
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+
+    final closing = rig.host.close();
+
+    await expectLater(second, throwsA(isA<AppFailure>()));
+    await expectLater(first, throwsA(isA<AppFailure>()));
+    await closing;
   });
 
   test('bounds unacknowledged patch frames (backpressure)', () async {
