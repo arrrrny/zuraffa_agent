@@ -31,7 +31,12 @@ void main() {
   ZfaContext context({
     CancellationToken? cancellation,
     ZfaCostLedger? ledger,
-  }) => ZfaContext.root(cancellation: cancellation, costLedger: ledger);
+    DateTime? deadline,
+  }) => ZfaContext.root(
+    cancellation: cancellation,
+    costLedger: ledger,
+    deadline: deadline,
+  );
 
   Agent agent(LoopStreamFn loop) => Agent(
     model: const Model(
@@ -253,7 +258,7 @@ void main() {
 
     final abort = AbortTurnUseCase(store: store, agent: subject.agent);
     final aborted = await abort.call(
-      AbortTurnIntent(reason: 'operator', sessionId: 's1', turnIndex: 0),
+      AbortTurnIntent(sessionId: 's1', turnIndex: 0),
       context(),
     );
     expect(aborted.isOk, isTrue);
@@ -292,6 +297,192 @@ void main() {
     expect(result.isErr, isTrue);
     expect(result.errorOrNull, isA<CancelledFailure>());
   });
+
+  test('a cost table alone prices the projected USD total', () async {
+    final subject = PromptAgentUseCase(
+      store: store,
+      agent: agent(({
+        required context,
+        required config,
+        required apiKey,
+        required abortSignal,
+      }) async* {
+        yield MessageEnd(
+          message: assistant(
+            'Hello',
+            id: 'm1',
+            usage: const Usage(inputTokens: 1000, outputTokens: 500),
+          ),
+        );
+      }),
+      cost: const PiUsageCost(
+        inputUsdPerToken: 0.001,
+        outputUsdPerToken: 0.002,
+      ),
+    );
+
+    final result = await subject.call(
+      PromptAgentIntent(prompt: 'hi', sessionId: 's1', turnIndex: 0),
+      context(),
+    );
+
+    expect(result.isOk, isTrue, reason: '${result.errorOrNull}');
+    expect(result.valueOrNull!.totalCostUsd, closeTo(2.0, 1e-9));
+  });
+
+  test('a turn command on an unprojected session mutates nothing', () async {
+    final recording = RecordingAgent();
+
+    final steer = await SteerAgentUseCase(store: store, agent: recording).call(
+      SteerAgentIntent(
+        instruction: 'redirect',
+        sessionId: 'missing',
+        turnIndex: 0,
+      ),
+      context(),
+    );
+    final followUp = await FollowUpAgentUseCase(store: store, agent: recording)
+        .call(
+          FollowUpAgentIntent(
+            prompt: 'after',
+            sessionId: 'missing',
+            turnIndex: 0,
+          ),
+          context(),
+        );
+    final abort = await AbortTurnUseCase(
+      store: store,
+      agent: recording,
+    ).call(AbortTurnIntent(sessionId: 'missing', turnIndex: 0), context());
+
+    for (final result in <Result<AgentSessionDocument, AppFailure>>[
+      steer,
+      followUp,
+      abort,
+    ]) {
+      expect(result.isErr, isTrue);
+      expect(result.errorOrNull, isA<NotFoundFailure>());
+    }
+    expect(recording.steered, isEmpty);
+    expect(recording.followedUp, isEmpty);
+    expect(recording.aborts, 0);
+  });
+
+  test('a per-turn token budget aborts the turn and answers Err', () async {
+    final subject = PromptAgentUseCase(
+      store: store,
+      agent: agent(({
+        required context,
+        required config,
+        required apiKey,
+        required abortSignal,
+      }) async* {
+        yield MessageEnd(
+          message: assistant(
+            'Hello',
+            id: 'm1',
+            usage: const Usage(inputTokens: 10, outputTokens: 5),
+          ),
+        );
+      }),
+      maxTokenBudget: 10,
+    );
+
+    final result = await subject.call(
+      PromptAgentIntent(prompt: 'hi', sessionId: 's1', turnIndex: 0),
+      context(),
+    );
+
+    expect(result.isErr, isTrue);
+    expect(result.errorOrNull, isA<PolicyDeniedFailure>());
+  });
+
+  test('a per-turn USD budget aborts the turn and answers Err', () async {
+    final subject = PromptAgentUseCase(
+      store: store,
+      agent: agent(({
+        required context,
+        required config,
+        required apiKey,
+        required abortSignal,
+      }) async* {
+        yield MessageEnd(
+          message: assistant(
+            'Hello',
+            id: 'm1',
+            usage: const Usage(inputTokens: 10, outputTokens: 0),
+          ),
+        );
+      }),
+      cost: const PiUsageCost(inputUsdPerToken: 0.01),
+      maxUsdBudget: 0.05,
+    );
+
+    final result = await subject.call(
+      PromptAgentIntent(prompt: 'hi', sessionId: 's1', turnIndex: 0),
+      context(),
+    );
+
+    expect(result.isErr, isTrue);
+    expect(result.errorOrNull, isA<PolicyDeniedFailure>());
+  });
+
+  test('an elapsed deadline aborts the turn and answers Err', () async {
+    final subject = PromptAgentUseCase(
+      store: store,
+      agent: agent(({
+        required context,
+        required config,
+        required apiKey,
+        required abortSignal,
+      }) async* {
+        yield MessageEnd(message: assistant('Hello', id: 'm1'));
+      }),
+    );
+
+    final result = await subject.call(
+      PromptAgentIntent(prompt: 'hi', sessionId: 's1', turnIndex: 0),
+      context(deadline: DateTime.now().subtract(const Duration(seconds: 1))),
+    );
+
+    expect(result.isErr, isTrue);
+    expect(result.errorOrNull, isA<TimeoutFailure>());
+  });
+
+  test('prompting an already-running agent answers a conflict', () async {
+    final started = Completer<void>();
+    final gate = Completer<void>();
+    final subject = PromptAgentUseCase(
+      store: store,
+      agent: agent(({
+        required context,
+        required config,
+        required apiKey,
+        required abortSignal,
+      }) async* {
+        started.complete();
+        await gate.future;
+        yield MessageEnd(message: assistant('done'));
+      }),
+    );
+
+    final first = subject.call(
+      PromptAgentIntent(prompt: 'one', sessionId: 's1', turnIndex: 0),
+      context(),
+    );
+    await started.future;
+    final second = await subject.call(
+      PromptAgentIntent(prompt: 'two', sessionId: 's1', turnIndex: 0),
+      context(),
+    );
+
+    expect(second.isErr, isTrue);
+    expect(second.errorOrNull, isA<ConflictFailure>());
+
+    gate.complete();
+    final result = await first;
+    expect(result.isOk, isTrue, reason: '${result.errorOrNull}');
+  });
 }
 
 /// Records the queue calls the use cases make, without running a turn.
@@ -307,10 +498,14 @@ final class RecordingAgent extends Agent {
 
   final List<AgentMessage> steered = <AgentMessage>[];
   final List<AgentMessage> followedUp = <AgentMessage>[];
+  int aborts = 0;
 
   @override
   void steer(AgentMessage message) => steered.add(message);
 
   @override
   void followUp(AgentMessage message) => followedUp.add(message);
+
+  @override
+  void abort() => aborts++;
 }

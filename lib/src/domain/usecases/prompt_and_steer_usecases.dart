@@ -102,7 +102,7 @@ final class PromptAgentUseCase extends TurnUseCase<PromptAgentIntent> {
   /// The projector's frame scheduler, or `null` for a [Timer].
   final PiProjectorScheduler? scheduler;
 
-  /// The projector's USD estimator, or `null` for zero.
+  /// The projector's USD estimator, or `null` to price with [cost].
   final PiCostEstimator? costEstimator;
 
   @override
@@ -125,7 +125,11 @@ final class PromptAgentUseCase extends TurnUseCase<PromptAgentIntent> {
       providerId: providerId ?? agent.state.model.provider,
       frameBudget: frameBudget,
       scheduler: scheduler,
-      costEstimator: costEstimator,
+      // The projector prices turns independently of the adapter's ledger, so
+      // an unset estimator falls back to the same table instead of zero:
+      // otherwise a host that supplies only [cost] projects `totalCostUsd`
+      // as 0 while the ledger is charged.
+      costEstimator: costEstimator ?? cost.of,
     );
     final detachProjection = projector.attach(agent);
     final detachUsage = agent.subscribe((event) {
@@ -170,8 +174,11 @@ final class SteerAgentUseCase extends TurnUseCase<SteerAgentIntent> {
     SteerAgentIntent intent,
     ZfaContext ctx,
   ) async {
+    // Validate the session before mutating the agent: a missing document must
+    // not leave a queued steering message behind for a retry to double.
+    final session = readSession(intent.sessionId);
     agent.steer(UserMessage.text(intent.instruction));
-    return readSession(intent.sessionId);
+    return session;
   }
 }
 
@@ -185,8 +192,11 @@ final class FollowUpAgentUseCase extends TurnUseCase<FollowUpAgentIntent> {
     FollowUpAgentIntent intent,
     ZfaContext ctx,
   ) async {
+    // Validate the session before mutating the agent: a missing document must
+    // not leave a queued follow-up behind for a retry to double.
+    final session = readSession(intent.sessionId);
     agent.followUp(UserMessage.text(intent.prompt));
-    return readSession(intent.sessionId);
+    return session;
   }
 }
 
@@ -200,7 +210,10 @@ final class AbortTurnUseCase extends TurnUseCase<AbortTurnIntent> {
     AbortTurnIntent intent,
     ZfaContext ctx,
   ) async {
+    // Validate the session before aborting: a missing document must not end
+    // the active run for a retry to then fail.
+    final session = readSession(intent.sessionId);
     agent.abort();
-    return readSession(intent.sessionId);
+    return session;
   }
 }
