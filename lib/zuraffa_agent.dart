@@ -38,6 +38,9 @@ export 'src/extensions/zuraffa_extension.dart';
 // pi construction boundary (FR-005).
 export 'src/pi_bridge/pi_runtime_adapter.dart';
 
+// pi event -> Zuraffa projection bridge (issue #213, ZAG-005).
+export 'src/pi_bridge/pi_event_patch_projector.dart';
+
 // Zorphy-generated data entities (constitution IX).
 export 'src/domain/entities/agent_artifact_descriptor/agent_artifact_descriptor.dart';
 export 'src/domain/entities/agent_runtime_config/agent_runtime_config.dart';
