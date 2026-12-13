@@ -25,6 +25,9 @@ export 'src/runtime/zuraffa_agent.dart';
 // IsolateZfaLink (ZAG-011, issue #215).
 export 'src/runtime/agent_isolate_host.dart';
 export 'src/runtime/agent_isolate_worker.dart';
+// Durability: the isolate's turns under the kernel WAL + supervisor
+// (ZAG-012, issue #216).
+export 'src/runtime/agent_supervisor_runner.dart';
 
 // Configuration + host-injection ports (FR-006).
 export 'src/config/agent_port_registry.dart';
