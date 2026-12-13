@@ -65,6 +65,9 @@ export 'src/domain/intents/agent_turn_intent.dart';
 export 'src/domain/intents/context_maintenance_intent.dart';
 export 'src/domain/intents/tool_approval_intent.dart';
 
+// Tool-approval use cases over the generated intents (issue #218, ZAG-009).
+export 'src/domain/usecases/tool_approval_usecases.dart';
+
 // Governance entities + value objects (issue #205, constitution IX).
 export 'src/governance/entities/agent_audit_record.dart';
 export 'src/governance/entities/agent_evaluation_report.dart';

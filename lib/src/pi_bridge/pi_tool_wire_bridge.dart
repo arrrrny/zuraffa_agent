@@ -255,6 +255,7 @@ final class PiToolWireBridge {
 
   final Map<String, PiWireTool> _tools;
   final Map<String, Completer<_ApprovalDecision>> _pending = {};
+  final Map<String, PiWireTool> _pendingTools = {};
 
   /// The tool-call ids currently parked on an ask-user gate.
   Set<String> get pendingApprovals => Set.unmodifiable(_pending.keys);
@@ -268,19 +269,62 @@ final class PiToolWireBridge {
   }
 
   /// Resolves the ask-user gate for [toolCallId] as approved.
-  void approve(String toolCallId) {
+  ///
+  /// With [rememberForSession] the tool behind the gate is promoted to
+  /// auto-approval for the rest of the session, so later calls skip the gate.
+  /// Returns the promoted tool name, or `null` when nothing was promoted.
+  String? approve(String toolCallId, {bool rememberForSession = false}) {
     final pending = _pending[toolCallId];
-    if (pending != null && !pending.isCompleted) {
-      pending.complete(const _Granted());
-    }
+    if (pending == null || pending.isCompleted) return null;
+    final promoted = rememberForSession
+        ? _promote(toolCallId, const ToolApprovalAuto())
+        : null;
+    pending.complete(const _Granted());
+    return promoted;
   }
 
   /// Resolves the ask-user gate for [toolCallId] as rejected.
-  void reject(String toolCallId, {String? reason}) {
+  ///
+  /// With [rememberForSession] the tool behind the gate is promoted to a
+  /// session denial carrying [reason], so later calls are denied without a
+  /// gate. Returns the promoted tool name, or `null` when nothing was
+  /// promoted.
+  String? reject(
+    String toolCallId, {
+    String? reason,
+    bool rememberForSession = false,
+  }) {
     final pending = _pending[toolCallId];
-    if (pending != null && !pending.isCompleted) {
-      pending.complete(_Rejected(reason));
-    }
+    if (pending == null || pending.isCompleted) return null;
+    final promoted = rememberForSession
+        ? _promote(
+            toolCallId,
+            ToolApprovalDeny.fromTrusted(
+              reason: reason ?? 'rejected for this session',
+            ),
+          )
+        : null;
+    pending.complete(_Rejected(reason));
+    return promoted;
+  }
+
+  /// Remounts the tool parked behind [toolCallId] with [policy].
+  ///
+  /// The gate already in flight captured its tool, so the current call is
+  /// unaffected; only later calls see the promoted policy.
+  String? _promote(String toolCallId, ToolApprovalPolicy policy) {
+    final tool = _pendingTools[toolCallId];
+    if (tool == null) return null;
+    _tools[tool.name] = PiWireTool(
+      name: tool.name,
+      description: tool.description,
+      parameters: tool.parameters,
+      decode: tool.decode,
+      execute: tool.execute,
+      approval: policy,
+      riskTier: tool.riskTier,
+    );
+    return tool.name;
   }
 
   /// Runs one tool call through validation, approval, and execution.
@@ -484,6 +528,7 @@ final class PiToolWireBridge {
     } else {
       final pending = Completer<_ApprovalDecision>();
       _pending[toolCallId] = pending;
+      _pendingTools[toolCallId] = tool;
       try {
         decision = await Future.any<_ApprovalDecision>([
           pending.future,
@@ -493,6 +538,7 @@ final class PiToolWireBridge {
         ]).timeout(approvalDeadline, onTimeout: () => const _Expired());
       } finally {
         _pending.remove(toolCallId);
+        _pendingTools.remove(toolCallId);
       }
     }
 
