@@ -74,11 +74,7 @@ class EvalAdapter {
   final EvalDelegate? _delegate;
   final AgentTelemetryPort _telemetry;
 
-  EvalAdapter({
-    required EvalDelegate? delegate,
-    required AgentTelemetryPort telemetry,
-  }) : _delegate = delegate,
-       _telemetry = telemetry;
+  EvalAdapter({required this._delegate, required this._telemetry});
 
   /// The telemetry event name every eval report row is written under.
   static const String eventName = 'agent.eval';
