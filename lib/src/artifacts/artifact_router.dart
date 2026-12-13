@@ -52,8 +52,7 @@ class ArtifactRouter {
   final AgentArtifactPort? _port;
   final int threshold;
 
-  ArtifactRouter({required AgentArtifactPort? port, required this.threshold})
-    : _port = port;
+  ArtifactRouter({required this._port, required this.threshold});
 
   /// Routes [bytes] for [toolName]. The kind recorded is `oversized-result`.
   Future<ArtifactRoutingOutcome> route(String toolName, List<int> bytes) async {

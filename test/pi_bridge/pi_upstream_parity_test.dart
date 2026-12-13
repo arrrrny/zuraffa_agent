@@ -354,9 +354,8 @@ void main() {
       }
       expect(offenders, isEmpty);
 
-      final pubspec = await File(
-        '${packageRoot.path}/pubspec.yaml',
-      ).readAsString();
+      final pubspec = await File('${packageRoot.path}/pubspec.yaml')
+          .readAsString();
       expect(pubspec, isNot(contains('zuraffa')));
       expect(pubspec, isNot(contains('zorphy')));
     });
