@@ -12,6 +12,10 @@ analyzer:
   exclude:
     # Federated Flutter packages — each analyzes in its own context.
     - packages/**
+    # Generated intent parts trip an upstream zorphy emitter warning
+    # (unused `tag` in the root descriptor, arrrrny/zorphy#1093); the
+    # declarations and the intent test suite still cover the behavior.
+    - lib/src/domain/intents/*.zorphy.dart
   language:
     strict-casts: true
     strict-inference: true

@@ -53,6 +53,12 @@ export 'src/domain/entities/tool_execution_record/tool_execution_record.dart';
 export 'src/domain/policies/agent_policies.dart';
 export 'src/domain/policies/compaction_policy.dart';
 
+// Agent command intents (issue #209).
+export 'src/domain/intents/agent_session_intent.dart';
+export 'src/domain/intents/agent_turn_intent.dart';
+export 'src/domain/intents/context_maintenance_intent.dart';
+export 'src/domain/intents/tool_approval_intent.dart';
+
 // Governance entities + value objects (issue #205, constitution IX).
 export 'src/governance/entities/agent_audit_record.dart';
 export 'src/governance/entities/agent_evaluation_report.dart';
