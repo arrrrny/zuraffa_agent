@@ -116,8 +116,8 @@ class PiContextAdapter {
   /// usage when no explicit USD cost is supplied. [maxTokenBudget] and
   /// [maxUsdBudget] bound one turn independently of the ledger's own limits;
   /// [beginTurn] opens the next window. [now] is the clock deadline checks
-  /// read (defaults to [DateTime.now]), and [deadlineScheduler] schedules the
-  /// deadline abort.
+  /// read (defaults to the context's [ZfaContext.clock]), and
+  /// [deadlineScheduler] schedules the deadline abort.
   PiContextAdapter({
     required ZfaContext context,
     void Function()? onAbort,
@@ -132,7 +132,7 @@ class PiContextAdapter {
     _cost = cost;
     _maxTokenBudget = maxTokenBudget;
     _maxUsdBudget = maxUsdBudget;
-    _now = now ?? DateTime.now;
+    _now = now ?? (() => _context.clock.now);
     _deadlineScheduler = deadlineScheduler;
 
     if (_context.cancellation.isCancelled) {
@@ -193,7 +193,15 @@ class PiContextAdapter {
 
   /// Whether pi must stop: an abort was signalled, or the context is done
   /// (cancelled, expired, or out of budget).
-  bool get isAborted => _aborted || _context.isDone;
+  ///
+  /// Every deadline read goes through the adapter's clock, so an injected
+  /// clock and the scheduled abort agree; [ZfaContext.isDone] is deliberately
+  /// not used because it reads the context's own clock instead.
+  bool get isAborted =>
+      _aborted ||
+      _context.cancellation.isCancelled ||
+      _context.isExpired(_now()) ||
+      _context.budget.isExhausted;
 
   /// pi's `isAborted` callback shape, so a host can hand it to pi's hooks.
   bool Function() get abortCheck =>
@@ -215,19 +223,23 @@ class PiContextAdapter {
   void abort() => _abort(_context.abortFailure);
 
   /// The cooperative checkpoint: enforces cancellation, deadline and budget
-  /// through the context.
+  /// on the adapter's clock.
   ///
   /// Raises the context's typed [ZfaContextAbortedException]; an abort the
-  /// context does not know about (a per-turn budget) raises one wrapping the
-  /// recorded [AppFailure] instead.
+  /// context does not know about (a per-turn budget, or a deadline only the
+  /// injected clock has reached) raises one wrapping the recorded
+  /// [AppFailure] instead.
   void checkpoint() {
-    if (_context.isDone) {
+    if (isAborted) {
       abort();
       _context.throwIfCancelled();
     }
     if (_aborted) {
       throw ZfaContextAbortedException(
-        _abortFailure ?? AppFailure.cancelled(message: 'pi run aborted'),
+        _abortFailure ??
+            (_context.isExpired(_now())
+                ? AppFailure.timeout(message: 'Deadline exceeded')
+                : AppFailure.cancelled(message: 'pi run aborted')),
       );
     }
   }
@@ -245,7 +257,9 @@ class PiContextAdapter {
   ///
   /// [usage] is the message's cumulative snapshot: only the increase over the
   /// last snapshot recorded for [messageId] is charged, so replayed events and
-  /// coalesced deltas never double-charge. [usdCost], when supplied, is that
+  /// coalesced deltas never double-charge. Each message id also charges one
+  /// request on its first snapshot, so the ledger's request ceiling is
+  /// enforced while replays stay free. [usdCost], when supplied, is that
   /// snapshot's cumulative USD cost and overrides [PiUsageCost]; otherwise the
   /// pricing table prices the tokens.
   ///
@@ -259,11 +273,12 @@ class PiContextAdapter {
     final previous = _messages[messageId];
     final deltaTokens = math.max(0, tokens - (previous?.tokens ?? 0));
     final deltaUsd = math.max(0.0, usd - (previous?.usd ?? 0.0));
+    final requests = previous == null ? 1 : 0;
     _messages[messageId] = _MessageSpend(
       tokens: math.max(tokens, previous?.tokens ?? 0),
       usd: math.max(usd, previous?.usd ?? 0.0),
     );
-    if (deltaTokens == 0 && deltaUsd == 0) return;
+    if (deltaTokens == 0 && deltaUsd == 0 && requests == 0) return;
 
     _turnTokens += deltaTokens;
     _turnUsd += deltaUsd;
@@ -273,7 +288,7 @@ class PiContextAdapter {
     final ledger = _context.costLedger;
     if (ledger != null) {
       final failure = ledger
-          .recordCost(tokens: deltaTokens, usd: deltaUsd)
+          .recordCost(tokens: deltaTokens, usd: deltaUsd, requests: requests)
           .errorOrNull;
       if (failure != null) _abort(failure);
     }
@@ -302,10 +317,12 @@ class PiContextAdapter {
     recordUsage(id ?? 'anonymous-${_anonymous++}', usage, usdCost: usdCost);
   }
 
-  /// Detaches from the context and withdraws the deadline abort.
+  /// Suppresses the adapter's reaction to the context and withdraws the
+  /// deadline abort.
   ///
   /// A cancellation after this point no longer aborts pi, and no further
-  /// usage is charged.
+  /// usage is charged. The token keeps the adapter's callback registered until
+  /// it is cancelled; from here on that callback is a no-op.
   void dispose() {
     _disposed = true;
     _deadlineHandle?.cancel();
