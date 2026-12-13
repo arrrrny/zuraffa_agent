@@ -22,6 +22,23 @@ T? _boundaryAs<T>(Object? value, String path, List<FieldViolation> violations) {
   return null;
 }
 
+List<Object?>? _boundaryList(
+  Object? value,
+  String path,
+  List<FieldViolation> violations,
+) {
+  if (value is List<Object?>) return value;
+  if (value is List) return List<Object?>.of(value);
+  violations.add(
+    FieldViolation(
+      path: path,
+      expected: 'List<Object?>',
+      actual: _boundaryDescribe(value),
+    ),
+  );
+  return null;
+}
+
 sealed class ContextMaintenanceIntent
     implements
         ZorphyIntentBase,
@@ -56,6 +73,19 @@ sealed class ContextMaintenanceIntent
               violations: error.violations,
             ),
           );
+        case 'load_agent_skills_intent':
+          return LoadAgentSkillsIntent.fromWire(
+            raw,
+            mode: mode,
+            depth: depth,
+            maxDepth: maxDepth,
+          ).fold<ZorphyBoundaryResult<ContextMaintenanceIntent>>(
+            (value) => BoundaryOk<ContextMaintenanceIntent>(value),
+            (error) => BoundaryErr<ContextMaintenanceIntent>(
+              targetType: error.targetType,
+              violations: error.violations,
+            ),
+          );
       }
     }
     return BoundaryErr<ContextMaintenanceIntent>(
@@ -63,7 +93,7 @@ sealed class ContextMaintenanceIntent
       violations: <FieldViolation>[
         FieldViolation(
           path: '/kind',
-          expected: 'String (one of: compact_session_intent)',
+          expected: 'String (one of: compact_session_intent, load_agent_skills_intent)',
           actual: _boundaryDescribe(tag),
         ),
       ],
@@ -241,6 +271,164 @@ class CompactSessionIntent
   });
 }
 
+class LoadAgentSkillsIntent
+    implements
+        ZorphyIntentBase,
+        ZorphyBoundedWireEncodable,
+        ZorphyIntentDigestible,
+        ContextMaintenanceIntent {
+  LoadAgentSkillsIntent({
+    required this.workingDirectory,
+    required this.skillDirectories,
+    required this.sessionId,
+  });
+
+  final String workingDirectory;
+
+  final List<String> skillDirectories;
+
+  final String sessionId;
+
+  static const ZorphyIntentDescriptor<LoadAgentSkillsIntent> descriptor =
+      _LoadAgentSkillsIntentDescriptor._();
+
+  static ZorphyBoundaryResult<LoadAgentSkillsIntent> fromWire(
+    Map<String, Object?> raw, {
+    ZorphyWireMode mode = ZorphyWireMode.tolerant,
+    int depth = 0,
+    int maxDepth = 64,
+  }) {
+    final violations = <FieldViolation>[];
+    var rawMap = raw;
+    final persistedVersion = rawMap['schemaVersion'] ?? 1;
+    if (persistedVersion is! int) {
+      violations.add(
+        FieldViolation(
+          path: '/schemaVersion',
+          expected: 'int',
+          actual: _boundaryDescribe(persistedVersion),
+        ),
+      );
+    } else if (persistedVersion > 1) {
+      violations.add(
+        FieldViolation(
+          path: '/schemaVersion',
+          expected: 'int <= 1',
+          actual: _boundaryDescribe(persistedVersion),
+        ),
+      );
+    } else if (persistedVersion < 1) {
+      rawMap = rawMap;
+    }
+    if (rawMap.containsKey('schemaVersion')) {
+      rawMap = Map<String, Object?>.of(rawMap)..remove('schemaVersion');
+    }
+    if (depth > maxDepth) {
+      return BoundaryErr<LoadAgentSkillsIntent>(
+        targetType: 'LoadAgentSkillsIntent',
+        violations: <FieldViolation>[
+          FieldViolation(
+            path: '',
+            expected: 'depth <= $maxDepth',
+            actual: 'depth $depth',
+            code: 'max_depth_exceeded',
+          ),
+        ],
+      );
+    }
+    if (mode == ZorphyWireMode.strict) {
+      for (final key in rawMap.keys) {
+        if (!<String>{
+          'workingDirectory',
+          'skillDirectories',
+          'sessionId',
+          'kind',
+        }.contains(key)) {
+          violations.add(
+            FieldViolation(
+              path: '/${ZorphyPatchWire.pointerToken(key)}',
+              expected: 'a declared field',
+              actual: 'unknown key',
+              code: 'unknown_field',
+            ),
+          );
+        }
+      }
+    }
+    final Object? raw_workingDirectory = rawMap['workingDirectory'];
+    final String? _workingDirectory = _boundaryAs<String>(
+      raw_workingDirectory,
+      '/workingDirectory',
+      violations,
+    );
+    final Object? raw_skillDirectories = rawMap['skillDirectories'];
+    List<String>? _skillDirectories;
+    final list_skillDirectories = _boundaryList(
+      raw_skillDirectories,
+      '/skillDirectories',
+      violations,
+    );
+    if (list_skillDirectories != null) {
+      final decoded_skillDirectories = <String>[];
+      for (var i = 0; i < list_skillDirectories.length; i++) {
+        final path_skillDirectories = '/skillDirectories' + '[$i]';
+        final element_skillDirectories = _boundaryAs<String>(
+          list_skillDirectories[i],
+          path_skillDirectories,
+          violations,
+        );
+        if (element_skillDirectories != null) {
+          decoded_skillDirectories.add(element_skillDirectories);
+        }
+      }
+      _skillDirectories = decoded_skillDirectories;
+    }
+    final Object? raw_sessionId = rawMap['sessionId'];
+    final String? _sessionId = _boundaryAs<String>(
+      raw_sessionId,
+      '/sessionId',
+      violations,
+    );
+    if (violations.isNotEmpty) {
+      return BoundaryErr<LoadAgentSkillsIntent>(
+        targetType: 'LoadAgentSkillsIntent',
+        violations: violations,
+      );
+    }
+    return BoundaryOk<LoadAgentSkillsIntent>(
+      LoadAgentSkillsIntent(
+        workingDirectory: _workingDirectory!,
+        skillDirectories: _skillDirectories!,
+        sessionId: _sessionId!,
+      ),
+    );
+  }
+
+  String get intentName => r'load_agent_skills';
+
+  bool get replaySafe => true;
+
+  Map<String, Object?> toWire({int depth = 0, int maxDepth = 64}) {
+    if (depth > maxDepth) {
+      throw StateError(
+        'max_depth_exceeded: depth $depth > maxDepth $maxDepth while encoding $intentName',
+      );
+    }
+    return <String, Object?>{
+      'kind': 'load_agent_skills_intent',
+      'workingDirectory': this.workingDirectory,
+      'skillDirectories': this.skillDirectories,
+      'sessionId': this.sessionId,
+    };
+  }
+
+  String intentDigest() => ZorphyIntentDigest.compute(intentName, {
+    'workingDirectory': this.workingDirectory,
+    'skillDirectories': this.skillDirectories,
+    'sessionId': this.sessionId,
+  });
+}
+
 class _ContextMaintenanceIntentDescriptor
     implements ZorphyIntentDescriptor<ContextMaintenanceIntent> {
   const _ContextMaintenanceIntentDescriptor._();
@@ -290,12 +478,37 @@ class _CompactSessionIntentDescriptor
   }
 }
 
+class _LoadAgentSkillsIntentDescriptor
+    implements ZorphyIntentDescriptor<LoadAgentSkillsIntent> {
+  const _LoadAgentSkillsIntentDescriptor._();
+
+  String get intentName => r'load_agent_skills';
+
+  bool get replaySafe => true;
+
+  String get discriminator => r'kind';
+
+  ZorphyBoundaryResult<LoadAgentSkillsIntent> fromWire(
+    Map<String, Object?> raw,
+  ) {
+    return fromWireWith(raw, const <Type, Object? Function(Object?)>{});
+  }
+
+  ZorphyBoundaryResult<LoadAgentSkillsIntent> fromWireWith(
+    Map<String, Object?> raw,
+    Map<Type, Object? Function(Object?)> decoders,
+  ) {
+    return LoadAgentSkillsIntent.fromWire(raw);
+  }
+}
+
 class ContextMaintenanceIntentMockData {
   ContextMaintenanceIntentMockData._();
 
   static ContextMaintenanceIntent single({int seed = 0, int depth = 0}) {
-    return switch (seed % 1) {
+    return switch (seed % 2) {
       0 => CompactSessionIntentMockData.single(seed: seed, depth: depth),
+      1 => LoadAgentSkillsIntentMockData.single(seed: seed, depth: depth),
       _ => throw StateError('seed outside the rotation'),
     };
   }
@@ -337,6 +550,15 @@ class ContextMaintenanceIntentWireFixtures {
     maps.add(Map<String, Object?>.of(base)..['targetTokens'] = 'not-an-int');
     maps.add(Map<String, Object?>.of(base)..remove('sessionId'));
     maps.add(Map<String, Object?>.of(base)..['sessionId'] = 12345);
+    final base1 = validMap(seed: 1);
+    maps.add(Map<String, Object?>.of(base1)..remove('workingDirectory'));
+    maps.add(Map<String, Object?>.of(base1)..['workingDirectory'] = 12345);
+    maps.add(Map<String, Object?>.of(base1)..remove('skillDirectories'));
+    maps.add(
+      Map<String, Object?>.of(base1)..['skillDirectories'] = 'not-a-list',
+    );
+    maps.add(Map<String, Object?>.of(base1)..remove('sessionId'));
+    maps.add(Map<String, Object?>.of(base1)..['sessionId'] = 12345);
     return maps;
   }
 }
@@ -381,6 +603,55 @@ class CompactSessionIntentWireFixtures {
     maps.add(Map<String, Object?>.of(base)..remove('strategy'));
     maps.add(Map<String, Object?>.of(base)..['strategy'] = 12345);
     maps.add(Map<String, Object?>.of(base)..['targetTokens'] = 'not-an-int');
+    maps.add(Map<String, Object?>.of(base)..remove('sessionId'));
+    maps.add(Map<String, Object?>.of(base)..['sessionId'] = 12345);
+    return maps;
+  }
+}
+
+class LoadAgentSkillsIntentMockData {
+  LoadAgentSkillsIntentMockData._();
+
+  static LoadAgentSkillsIntent single({int seed = 0, int depth = 0}) {
+    return LoadAgentSkillsIntent(
+      workingDirectory: 'workingdirectory-${seed}',
+      skillDirectories: ['skilldirectories-${seed}'],
+      sessionId: 'sessionid-${seed}',
+    );
+  }
+
+  static LoadAgentSkillsIntent? maybeSingle({int seed = 0, int depth = 0}) {
+    try {
+      return single(seed: seed, depth: depth);
+    } on UnsupportedError {
+      return null;
+    }
+  }
+
+  static List<LoadAgentSkillsIntent> list({int count = 10}) {
+    return List<LoadAgentSkillsIntent>.generate(
+      count,
+      (index) => single(seed: index),
+    );
+  }
+}
+
+class LoadAgentSkillsIntentWireFixtures {
+  LoadAgentSkillsIntentWireFixtures._();
+
+  static Map<String, Object?> validMap({int seed = 0}) {
+    return LoadAgentSkillsIntentMockData.single(seed: seed).toWire();
+  }
+
+  static List<Map<String, Object?>> corruptMaps() {
+    final base = validMap();
+    final maps = <Map<String, Object?>>[];
+    maps.add(Map<String, Object?>.of(base)..remove('workingDirectory'));
+    maps.add(Map<String, Object?>.of(base)..['workingDirectory'] = 12345);
+    maps.add(Map<String, Object?>.of(base)..remove('skillDirectories'));
+    maps.add(
+      Map<String, Object?>.of(base)..['skillDirectories'] = 'not-a-list',
+    );
     maps.add(Map<String, Object?>.of(base)..remove('sessionId'));
     maps.add(Map<String, Object?>.of(base)..['sessionId'] = 12345);
     return maps;
