@@ -24,11 +24,17 @@ import 'package:zuraffa/zuraffa.dart';
 import '../domain/entities/agent_session_document/agent_session_document.dart';
 import '../domain/entities/tool_execution_record/tool_execution_record.dart';
 
+/// Cancels a scheduled frame that has not run yet.
+typedef PiProjectorCancel = void Function();
+
 /// Schedules one coalesced frame: [onFrame] runs [delay] after the call.
 ///
-/// Injectable so a test can hold a frame and observe the burst before it is
-/// written; the default is a [Timer].
-typedef PiProjectorScheduler = void Function(
+/// Returns a [PiProjectorCancel] so a frame the projector no longer needs (a
+/// direct [PiEventPatchProjector.flush] or a dispose) is dropped instead of
+/// firing later against a disposed projector. Injectable so a test can hold a
+/// frame and observe the burst before it is written; the default is a
+/// [Timer].
+typedef PiProjectorScheduler = PiProjectorCancel Function(
   Duration delay,
   void Function() onFrame,
 );
@@ -39,8 +45,9 @@ typedef PiProjectorScheduler = void Function(
 /// projector commits whatever this estimator answers (zero by default).
 typedef PiCostEstimator = double Function(Usage usage);
 
-void _timerScheduler(Duration delay, void Function() onFrame) {
-  Timer(delay, onFrame);
+PiProjectorCancel _timerScheduler(Duration delay, void Function() onFrame) {
+  final timer = Timer(delay, onFrame);
+  return timer.cancel;
 }
 
 double _zeroCost(Usage usage) => 0.0;
@@ -121,9 +128,17 @@ final class PiEventPatchProjector {
       <String, ToolExecutionRecord>{};
   final Map<String, ToolExecutionRecordPatch> _pendingToolPatches =
       <String, ToolExecutionRecordPatch>{};
+
+  /// The most recently committed turn fingerprints, oldest first.
+  ///
+  /// Bounded: only a replay of the recent tail matters, so old entries are
+  /// pruned rather than kept for the projector's whole life.
   final Set<String> _committedTurns = <String>{};
+  static const int _maxCommittedTurns = 32;
   void Function()? _unsubscribe;
   bool _flushScheduled = false;
+  int _frameGeneration = 0;
+  PiProjectorCancel? _cancelFrame;
   bool _disposed = false;
 
   /// The reactive projection of the session document.
@@ -189,6 +204,11 @@ final class PiEventPatchProjector {
   /// writes are never left in a pending frame.
   void flush() {
     if (_disposed) return;
+    // Invalidate and cancel any frame still in flight: its work is folded
+    // into this flush, and a second timer must never be scheduled beside it.
+    _frameGeneration++;
+    _cancelFrame?.call();
+    _cancelFrame = null;
     _flushScheduled = false;
 
     final sessionPatch = _pendingSession;
@@ -231,34 +251,59 @@ final class PiEventPatchProjector {
   }
 
   void _seed() {
-    if (_readSession() != null) return;
-    _store.upsert(
-      AgentSessionDocument.descriptor,
-      AgentSessionDocument.fromTrusted(
-        sessionId: sessionId,
-        workingDirectory: workingDirectory,
-        modelId: modelId,
-        providerId: providerId,
-        runPhase: const AgentRunPhaseIdle(),
-        turnCount: 0,
-        inputTokens: 0,
-        outputTokens: 0,
-        cacheReadTokens: 0,
-        totalCostUsd: 0,
-        supervisorCrashCount: 0,
-      ),
-    );
+    final existing = _readSession();
+    if (existing == null) {
+      _store.upsert(
+        AgentSessionDocument.descriptor,
+        AgentSessionDocument.fromTrusted(
+          sessionId: sessionId,
+          workingDirectory: workingDirectory,
+          modelId: modelId,
+          providerId: providerId,
+          runPhase: const AgentRunPhaseIdle(),
+          turnCount: 0,
+          inputTokens: 0,
+          outputTokens: 0,
+          cacheReadTokens: 0,
+          totalCostUsd: 0,
+          supervisorCrashCount: 0,
+        ),
+      );
+      return;
+    }
+    // A resumed session keeps its accumulated counters, but the constructor
+    // metadata describes the run being projected now: reconcile it instead of
+    // silently keeping the previous run's values.
+    var patch = AgentSessionDocumentPatch();
+    if (existing.workingDirectory != workingDirectory) {
+      patch = patch.withWorkingDirectory(workingDirectory);
+    }
+    if (existing.modelId != modelId) {
+      patch = patch.withModelId(modelId);
+    }
+    if (existing.providerId != providerId) {
+      patch = patch.withProviderId(providerId);
+    }
+    if (patch.isNotEmpty) {
+      _store.patch(AgentSessionDocument.descriptor, sessionId, patch);
+    }
   }
 
   AgentSessionDocument? _readSession() =>
       _store.read(AgentSessionDocument.descriptor, sessionId);
 
   List<ToolExecutionRecord> _readTools() {
-    final records = _store.readAll(ToolExecutionRecord.descriptor).toList()
-      ..sort((a, b) {
-        final byTurn = a.turnIndex.compareTo(b.turnIndex);
-        return byTurn != 0 ? byTurn : a.toolCallId.compareTo(b.toolCallId);
-      });
+    // One store can serve several sessions: this projector's view is only the
+    // rows keyed by its own sessionId, never a sibling session's tools.
+    final records =
+        _store
+            .readAll(ToolExecutionRecord.descriptor)
+            .where((record) => record.sessionId == sessionId)
+            .toList()
+          ..sort((a, b) {
+            final byTurn = a.turnIndex.compareTo(b.turnIndex);
+            return byTurn != 0 ? byTurn : a.toolCallId.compareTo(b.toolCallId);
+          });
     return List<ToolExecutionRecord>.unmodifiable(records);
   }
 
@@ -309,14 +354,24 @@ final class PiEventPatchProjector {
     String toolName,
     Map<String, dynamic> args,
   ) {
-    _pendingToolStarts[toolCallId] = ToolExecutionRecord.fromTrusted(
-      sessionId: sessionId,
-      toolCallId: toolCallId,
-      toolName: toolName,
-      arguments: Map<String, Object?>.from(args),
-      isError: false,
-      turnIndex: _turnIndex(),
+    // A replayed start must never reset a record that already carries its
+    // result: if the durable row exists (a completed tool, or one whose
+    // update/end already landed), the store is the authority and the start is
+    // a no-op. Only a genuinely new tool call is upserted.
+    final existing = _store.read(
+      ToolExecutionRecord.descriptor,
+      _toolKey(sessionId, toolCallId),
     );
+    if (existing == null) {
+      _pendingToolStarts[toolCallId] = ToolExecutionRecord.fromTrusted(
+        sessionId: sessionId,
+        toolCallId: toolCallId,
+        toolName: toolName,
+        arguments: Map<String, Object?>.from(args),
+        isError: false,
+        turnIndex: _turnIndex(),
+      );
+    }
     _enqueueSession(_phasePatch(_executingTool(toolCallId, toolName)));
     _scheduleFlush();
   }
@@ -362,7 +417,8 @@ final class PiEventPatchProjector {
     // A turn boundary settles the frame first: the next turn's patches must
     // never compose onto this turn's.
     flush();
-    if (!_committedTurns.add(_turnFingerprint(event))) return;
+    final fingerprint = _turnFingerprint(event);
+    if (fingerprint != null && !_commitTurnOnce(fingerprint)) return;
     final doc = _readSession();
     if (doc == null) return;
     final usage = message is AssistantMessage ? message.usage : null;
@@ -381,31 +437,34 @@ final class PiEventPatchProjector {
     );
   }
 
-  /// A stable identity for one turn, used to ignore a replayed stream.
+  /// A stable identity for one turn, used to ignore a replayed stream, or
+  /// `null` when the turn end carries no trustworthy identity.
   ///
   /// A `turn_end` is the one accumulating projection, so replaying it would
   /// double-count tokens; message updates and tool patches are absolute and
-  /// idempotent on their own.
-  String _turnFingerprint(TurnEnd event) {
-    final buffer = StringBuffer();
+  /// idempotent on their own. Only an assistant message with a provider id is
+  /// deduplicated: without the id two genuinely distinct turns with identical
+  /// text and usage are indistinguishable from a replay, and dropping one
+  /// silently loses tokens and a turn count. Every other turn end (a null id,
+  /// or a non-assistant message) is always committed.
+  String? _turnFingerprint(TurnEnd event) {
     final message = event.message;
-    if (message is AssistantMessage) {
+    if (message is! AssistantMessage) return null;
+    final id = message.id;
+    if (id == null) return null;
+    final buffer = StringBuffer()
+      ..write(id)
+      ..write('|')
+      ..write(message.text);
+    final usage = message.usage;
+    if (usage != null) {
       buffer
-        ..write(message.id ?? '')
         ..write('|')
-        ..write(message.text);
-      final usage = message.usage;
-      if (usage != null) {
-        buffer
-          ..write('|')
-          ..write(usage.inputTokens)
-          ..write(':')
-          ..write(usage.outputTokens)
-          ..write(':')
-          ..write(usage.cacheReadInputTokens);
-      }
-    } else {
-      buffer.write(message.runtimeType);
+        ..write(usage.inputTokens)
+        ..write(':')
+        ..write(usage.outputTokens)
+        ..write(':')
+        ..write(usage.cacheReadInputTokens);
     }
     for (final toolResult in event.toolResults) {
       buffer
@@ -415,6 +474,20 @@ final class PiEventPatchProjector {
         ..write(toolResult.isError);
     }
     return buffer.toString();
+  }
+
+  /// Records [fingerprint] as committed, or answers `false` when it was
+  /// already seen (a replay).
+  ///
+  /// The set is bounded to [_maxCommittedTurns], oldest entry first, so a
+  /// long-lived projector does not grow forever; a replay of the recent tail
+  /// is what the dedup exists to catch.
+  bool _commitTurnOnce(String fingerprint) {
+    if (!_committedTurns.add(fingerprint)) return false;
+    while (_committedTurns.length > _maxCommittedTurns) {
+      _committedTurns.remove(_committedTurns.first);
+    }
+    return true;
   }
 
   void _enqueueSession(AgentSessionDocumentPatch patch) {
@@ -436,9 +509,19 @@ final class PiEventPatchProjector {
   void _scheduleFlush() {
     if (_flushScheduled || _disposed) return;
     _flushScheduled = true;
-    _scheduler(frameBudget, () {
+    final generation = ++_frameGeneration;
+    final cancel = _scheduler(frameBudget, () {
+      if (_disposed || generation != _frameGeneration) return;
+      _cancelFrame = null;
       _flushScheduled = false;
       flush();
     });
+    // A synchronous scheduler already ran (and flushed) the frame: its
+    // cancel handle is stale and must not replace the frame now in flight.
+    if (generation == _frameGeneration && !_disposed) {
+      _cancelFrame = cancel;
+    } else {
+      cancel();
+    }
   }
 }
