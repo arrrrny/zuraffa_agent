@@ -1,0 +1,345 @@
+/// The bridge from a [ZfaContext] to one pi run (ZAG-004, issue #212).
+///
+/// pi owns the agent loop; this adapter contributes only the Zuraffa v8
+/// integration, and it stays inside `lib/src/pi_bridge/` so the pi port itself
+/// remains pure:
+///
+/// - **cancellation**: the adapter observes [ZfaContext.cancellation] and
+///   fires the host's abort sink the moment it is cancelled. In the pi Dart
+///   port there is no `AbortController`; the equivalent pair is
+///   `Agent.abort()` plus the `isAborted` callbacks pi passes to its hooks, so
+///   a host wires `onAbort: agent.abort` and hands
+///   [PiContextAdapter.abortCheck] to pi as its `isAborted` function. Aborting
+///   the agent ends active HTTP SSE streams and lets running `bash` child
+///   processes observe the abort.
+/// - **deadline**: [ZfaContext.deadline] is scheduled at construction and
+///   aborts pi when it elapses; [isExpired] and [isAborted] also read it
+///   directly, so an elapsed deadline is enforced even between timer ticks.
+///   [checkpoint] is the cooperative boundary: it raises the context's typed
+///   [ZfaContextAbortedException] through `throwIfCancelled()`.
+/// - **cost**: pi [Usage] is recorded into [ZfaContext.costLedger]
+///   ([ZfaCostLedger]) exactly once per assistant message. pi's `Usage`
+///   carries token counts only (no `cost.total` in the Dart port), so
+///   [PiUsageCost] prices them, and an explicit `usdCost` from a provider that
+///   does report a cost overrides that table.
+///
+/// Accounting is exactly-once: a message id's usage is treated as a
+/// cumulative snapshot, and only the increase over what was already recorded
+/// for that id is charged. A replayed event, a retried stream and a
+/// coalesced delta therefore never double-charge, while the final snapshot
+/// still records everything that arrived before an abort. Spend is recorded
+/// before a budget is enforced, so an overrun is reported, never dropped.
+library;
+
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:pi/pi.dart' show AssistantMessage, Usage;
+import 'package:zuraffa/zuraffa.dart'
+    show AppFailure, ZfaContext, ZfaContextAbortedException, ZfaCostLedger;
+
+/// Per-token USD rates that price pi [Usage].
+///
+/// pi's Dart port reports token counts only, so a host that wants a monetary
+/// ledger supplies its model's rates here. Cache reads and cache writes are
+/// priced separately because providers bill them at different rates than
+/// fresh input. A zero rate (the default) contributes nothing.
+class PiUsageCost {
+  /// Creates a pricing table. Every rate defaults to zero (no monetary cost).
+  const PiUsageCost({
+    this.inputUsdPerToken = 0,
+    this.outputUsdPerToken = 0,
+    this.cacheReadUsdPerToken = 0,
+    this.cacheWriteUsdPerToken = 0,
+  });
+
+  /// USD per fresh input token.
+  final double inputUsdPerToken;
+
+  /// USD per output token.
+  final double outputUsdPerToken;
+
+  /// USD per token read from the provider's prompt cache.
+  final double cacheReadUsdPerToken;
+
+  /// USD per token written to the provider's prompt cache.
+  final double cacheWriteUsdPerToken;
+
+  /// The USD cost of [usage] under these rates.
+  double of(Usage usage) =>
+      usage.inputTokens * inputUsdPerToken +
+      usage.outputTokens * outputUsdPerToken +
+      (usage.cacheReadInputTokens ?? 0) * cacheReadUsdPerToken +
+      (usage.cacheCreationInputTokens ?? 0) * cacheWriteUsdPerToken;
+}
+
+/// A scheduled deadline abort that can be withdrawn.
+abstract interface class PiDeadlineHandle {
+  /// Withdraws the scheduled abort.
+  void cancel();
+}
+
+/// Schedules the deadline abort.
+///
+/// Injectable so a proof can fire the deadline deterministically instead of
+/// waiting on wall-clock time.
+abstract interface class PiDeadlineScheduler {
+  /// Schedules [onDeadline] after [delay] and returns its handle.
+  PiDeadlineHandle schedule(Duration delay, void Function() onDeadline);
+}
+
+/// The production [PiDeadlineScheduler]: one [Timer].
+class TimerPiDeadlineScheduler implements PiDeadlineScheduler {
+  /// Creates the timer-backed scheduler.
+  const TimerPiDeadlineScheduler();
+
+  @override
+  PiDeadlineHandle schedule(Duration delay, void Function() onDeadline) =>
+      _TimerDeadlineHandle(Timer(delay, onDeadline));
+}
+
+class _TimerDeadlineHandle implements PiDeadlineHandle {
+  _TimerDeadlineHandle(this._timer);
+
+  final Timer _timer;
+
+  @override
+  void cancel() => _timer.cancel();
+}
+
+/// Bridges one [ZfaContext] to one pi run: cancellation and deadline abort
+/// pi, and pi usage is charged into the context's [ZfaCostLedger].
+class PiContextAdapter {
+  /// Binds to [context].
+  ///
+  /// [onAbort] is the abort sink (typically `agent.abort`). [cost] prices
+  /// usage when no explicit USD cost is supplied. [maxTokenBudget] and
+  /// [maxUsdBudget] bound one turn independently of the ledger's own limits;
+  /// [beginTurn] opens the next window. [now] is the clock deadline checks
+  /// read (defaults to [DateTime.now]), and [deadlineScheduler] schedules the
+  /// deadline abort.
+  PiContextAdapter({
+    required ZfaContext context,
+    void Function()? onAbort,
+    PiUsageCost cost = const PiUsageCost(),
+    int? maxTokenBudget,
+    double? maxUsdBudget,
+    DateTime Function()? now,
+    PiDeadlineScheduler deadlineScheduler = const TimerPiDeadlineScheduler(),
+  }) {
+    _context = context;
+    _onAbort = onAbort;
+    _cost = cost;
+    _maxTokenBudget = maxTokenBudget;
+    _maxUsdBudget = maxUsdBudget;
+    _now = now ?? DateTime.now;
+    _deadlineScheduler = deadlineScheduler;
+
+    if (_context.cancellation.isCancelled) {
+      abort();
+    } else {
+      unawaited(
+        _context.cancellation.onCancel.then((_) {
+          if (!_disposed) abort();
+        }),
+      );
+    }
+
+    final deadline = _context.deadline;
+    if (deadline != null && !_aborted) {
+      final remaining = deadline.difference(_now());
+      _deadlineHandle = _deadlineScheduler.schedule(
+        remaining.isNegative ? Duration.zero : remaining,
+        () {
+          if (!_disposed) _abort(_context.abortFailure);
+        },
+      );
+    }
+  }
+
+  late final ZfaContext _context;
+  late final void Function()? _onAbort;
+  late final PiUsageCost _cost;
+  late final int? _maxTokenBudget;
+  late final double? _maxUsdBudget;
+  late final DateTime Function() _now;
+  late final PiDeadlineScheduler _deadlineScheduler;
+
+  PiDeadlineHandle? _deadlineHandle;
+  bool _aborted = false;
+  bool _disposed = false;
+  AppFailure? _abortFailure;
+  int _turnTokens = 0;
+  double _turnUsd = 0;
+  int _recordedTokens = 0;
+  double _recordedUsd = 0;
+  int _anonymous = 0;
+  final Map<String, _MessageSpend> _messages = <String, _MessageSpend>{};
+
+  /// The context this adapter bridges.
+  ZfaContext get context => _context;
+
+  /// The trace identity pi telemetry is stamped with.
+  String get traceId => _context.traceId;
+
+  /// The span identity pi telemetry is stamped with.
+  String get spanId => _context.spanId;
+
+  /// Whether the context's cancellation token was cancelled.
+  bool get isCancelled => _context.cancellation.isCancelled;
+
+  /// Whether the context's deadline has elapsed at [now].
+  bool get isExpired => _context.isExpired(_now());
+
+  /// Whether pi must stop: an abort was signalled, or the context is done
+  /// (cancelled, expired, or out of budget).
+  bool get isAborted => _aborted || _context.isDone;
+
+  /// pi's `isAborted` callback shape, so a host can hand it to pi's hooks.
+  bool Function() get abortCheck =>
+      () => isAborted;
+
+  /// Tokens charged in the current turn window.
+  int get turnTokens => _turnTokens;
+
+  /// USD charged in the current turn window.
+  double get turnUsd => _turnUsd;
+
+  /// Tokens charged over the adapter's lifetime.
+  int get recordedTokens => _recordedTokens;
+
+  /// USD charged over the adapter's lifetime.
+  double get recordedUsd => _recordedUsd;
+
+  /// Aborts the pi run. Idempotent: the abort sink fires once.
+  void abort() => _abort(_context.abortFailure);
+
+  /// The cooperative checkpoint: enforces cancellation, deadline and budget
+  /// through the context.
+  ///
+  /// Raises the context's typed [ZfaContextAbortedException]; an abort the
+  /// context does not know about (a per-turn budget) raises one wrapping the
+  /// recorded [AppFailure] instead.
+  void checkpoint() {
+    if (_context.isDone) {
+      abort();
+      _context.throwIfCancelled();
+    }
+    if (_aborted) {
+      throw ZfaContextAbortedException(
+        _abortFailure ?? AppFailure.cancelled(message: 'pi run aborted'),
+      );
+    }
+  }
+
+  /// Opens a fresh per-turn budget window.
+  ///
+  /// Recorded message totals stay, so replays across turns remain idempotent;
+  /// only the turn counters reset.
+  void beginTurn() {
+    _turnTokens = 0;
+    _turnUsd = 0;
+  }
+
+  /// Charges [usage] for [messageId].
+  ///
+  /// [usage] is the message's cumulative snapshot: only the increase over the
+  /// last snapshot recorded for [messageId] is charged, so replayed events and
+  /// coalesced deltas never double-charge. [usdCost], when supplied, is that
+  /// snapshot's cumulative USD cost and overrides [PiUsageCost]; otherwise the
+  /// pricing table prices the tokens.
+  ///
+  /// The spend is recorded before any budget is enforced. Exhausting the
+  /// ledger or a per-turn budget aborts pi.
+  void recordUsage(String messageId, Usage usage, {double? usdCost}) {
+    if (_disposed) return;
+
+    final tokens = _billableTokens(usage);
+    final usd = usdCost ?? _cost.of(usage);
+    final previous = _messages[messageId];
+    final deltaTokens = math.max(0, tokens - (previous?.tokens ?? 0));
+    final deltaUsd = math.max(0.0, usd - (previous?.usd ?? 0.0));
+    _messages[messageId] = _MessageSpend(
+      tokens: math.max(tokens, previous?.tokens ?? 0),
+      usd: math.max(usd, previous?.usd ?? 0.0),
+    );
+    if (deltaTokens == 0 && deltaUsd == 0) return;
+
+    _turnTokens += deltaTokens;
+    _turnUsd += deltaUsd;
+    _recordedTokens += deltaTokens;
+    _recordedUsd += deltaUsd;
+
+    final ledger = _context.costLedger;
+    if (ledger != null) {
+      final failure = ledger
+          .recordCost(tokens: deltaTokens, usd: deltaUsd)
+          .errorOrNull;
+      if (failure != null) _abort(failure);
+    }
+
+    if (_overTurnBudget()) {
+      _abort(
+        AppFailure.policyDenied(
+          message:
+              'pi turn budget exhausted: '
+              'tokens: $_turnTokens/${_maxTokenBudget ?? '∞'}, '
+              'usd: $_turnUsd/${_maxUsdBudget ?? '∞'}',
+        ),
+      );
+    }
+  }
+
+  /// Charges an [AssistantMessage]'s usage under its own id.
+  ///
+  /// A message pi did not stamp with an id has no exactly-once key, so it is
+  /// charged under a fresh key each call; hosts that need replay safety wire
+  /// [recordUsage] with their own stable id instead.
+  void recordAssistantMessage(AssistantMessage message, {double? usdCost}) {
+    final usage = message.usage;
+    if (usage == null) return;
+    final id = message.id;
+    recordUsage(id ?? 'anonymous-${_anonymous++}', usage, usdCost: usdCost);
+  }
+
+  /// Detaches from the context and withdraws the deadline abort.
+  ///
+  /// A cancellation after this point no longer aborts pi, and no further
+  /// usage is charged.
+  void dispose() {
+    _disposed = true;
+    _deadlineHandle?.cancel();
+    _deadlineHandle = null;
+  }
+
+  void _abort(AppFailure? failure) {
+    if (_aborted) return;
+    _aborted = true;
+    _abortFailure = failure;
+    _deadlineHandle?.cancel();
+    _onAbort?.call();
+  }
+
+  bool _overTurnBudget() {
+    final maxTokens = _maxTokenBudget;
+    final maxUsd = _maxUsdBudget;
+    return (maxTokens != null && maxTokens > 0 && _turnTokens >= maxTokens) ||
+        (maxUsd != null && maxUsd > 0 && _turnUsd >= maxUsd);
+  }
+
+  /// Every token the provider can bill: fresh input, output, cache reads and
+  /// cache writes.
+  static int _billableTokens(Usage usage) =>
+      usage.inputTokens +
+      usage.outputTokens +
+      (usage.cacheReadInputTokens ?? 0) +
+      (usage.cacheCreationInputTokens ?? 0);
+}
+
+/// The highest cumulative snapshot recorded for one message id.
+class _MessageSpend {
+  const _MessageSpend({required this.tokens, required this.usd});
+
+  final int tokens;
+  final double usd;
+}
