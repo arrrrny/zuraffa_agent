@@ -43,13 +43,23 @@ const double kAgentCompactionThresholdRatio = 0.85;
 ///   browser round trip.
 ///
 /// [compactAtRatio] must be in `(0, 1]`; it defaults to
-/// [kAgentCompactionThresholdRatio].
+/// [kAgentCompactionThresholdRatio]. A non-finite ratio (NaN or infinity) is
+/// rejected too: `NaN <= 0` and `NaN > 1` are both false, so a naive range
+/// check would accept it and the rule would compact on every reading.
+///
+/// Both rules are registered with `O = Object`, and [ZfaReactionBus] matches
+/// a hop with `intent is I && output is O`. `O` is non-nullable, so a hop
+/// whose handler answers `Result.ok(null)` never fires a rule: the runner
+/// dispatching these intents must produce a non-null output for the
+/// choreography to continue.
 void registerDefaultAgentReactions(
   ZfaReactionBus bus, {
   double compactAtRatio = kAgentCompactionThresholdRatio,
   bool captureBrowserSnapshotOnUiPatch = false,
 }) {
-  if (compactAtRatio <= 0 || compactAtRatio > 1) {
+  // The negated form also rejects NaN and infinity: `x <= 0` and `x > 1` are
+  // both false for NaN, so the positive form would let it through.
+  if (!(compactAtRatio > 0 && compactAtRatio <= 1)) {
     throw ArgumentError.value(
       compactAtRatio,
       'compactAtRatio',

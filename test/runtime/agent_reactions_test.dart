@@ -57,7 +57,14 @@ void main() {
     });
 
     test('rejects a ratio outside (0, 1]', () {
-      for (final ratio in <double>[0, -0.5, 1.5]) {
+      for (final ratio in <double>[
+        0,
+        -0.5,
+        1.5,
+        double.nan,
+        double.infinity,
+        double.negativeInfinity,
+      ]) {
         expect(
           () => registerDefaultAgentReactions(
             ZfaReactionBus(),
@@ -154,6 +161,30 @@ void main() {
       );
 
       expect(handler.ofType<CompactSessionIntent>(), isEmpty);
+    });
+
+    test('a null hop output never matches the rule', () async {
+      final bus = ZfaReactionBus();
+      registerDefaultAgentReactions(bus);
+      final dispatched = <Object?>[];
+
+      await bus.run(
+        AgentContextThreshold(
+          sessionId: 'session-1',
+          inputTokens: 900,
+          contextBudget: 1000,
+        ),
+        ZfaContext.root(),
+        // `ZfaReactionBus` matches `output is O`, and O is a non-nullable
+        // Object: a null success output ends the chain, so the rule is
+        // pinned to the non-null runner contract.
+        handler: (intent, _) async {
+          dispatched.add(intent);
+          return Result<Object?, AppFailure>.ok(null);
+        },
+      );
+
+      expect(dispatched.whereType<CompactSessionIntent>(), isEmpty);
     });
 
     test('the compaction hop keeps the trace and mints a fresh span', () async {
