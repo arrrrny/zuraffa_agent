@@ -1,0 +1,1234 @@
+// dart format width=80
+part of 'mock_scenario_policy.dart';
+
+// ignore_for_file: UNNECESSARY_CAST
+// ignore_for_file: type=lint
+sealed class MockScenarioPolicy
+    implements ZorphyUnionBase, ZorphyBoundedWireEncodable {
+  const MockScenarioPolicy();
+
+  static const String messagePointer = '/message';
+
+  static const String reasonPointer = '/reason';
+
+  static const String turnsPointer = '/turns';
+
+  static const String afterCommitPointer = '/afterCommit';
+
+  static ZorphyBoundaryResult<MockScenarioPolicy> fromWire(
+    Map<String, Object?> raw, {
+    ZorphyWireMode mode = ZorphyWireMode.tolerant,
+    int depth = 0,
+    int maxDepth = 64,
+  }) {
+    final Object? tag = raw['policy'];
+    if (tag is String) {
+      switch (tag) {
+        case 'nominal_scenario':
+          return NominalScenario.fromWire(
+            raw,
+            mode: mode,
+            depth: depth,
+            maxDepth: maxDepth,
+          ).fold<ZorphyBoundaryResult<MockScenarioPolicy>>(
+            (value) => BoundaryOk<MockScenarioPolicy>(value),
+            (error) => BoundaryErr<MockScenarioPolicy>(
+              targetType: error.targetType,
+              violations: error.violations,
+            ),
+          );
+        case 'failing_scenario':
+          return FailingScenario.fromWire(
+            raw,
+            mode: mode,
+            depth: depth,
+            maxDepth: maxDepth,
+          ).fold<ZorphyBoundaryResult<MockScenarioPolicy>>(
+            (value) => BoundaryOk<MockScenarioPolicy>(value),
+            (error) => BoundaryErr<MockScenarioPolicy>(
+              targetType: error.targetType,
+              violations: error.violations,
+            ),
+          );
+        case 'corrupt_boundary_scenario':
+          return CorruptBoundaryScenario.fromWire(
+            raw,
+            mode: mode,
+            depth: depth,
+            maxDepth: maxDepth,
+          ).fold<ZorphyBoundaryResult<MockScenarioPolicy>>(
+            (value) => BoundaryOk<MockScenarioPolicy>(value),
+            (error) => BoundaryErr<MockScenarioPolicy>(
+              targetType: error.targetType,
+              violations: error.violations,
+            ),
+          );
+        case 'crash_after_scenario':
+          return CrashAfterScenario.fromWire(
+            raw,
+            mode: mode,
+            depth: depth,
+            maxDepth: maxDepth,
+          ).fold<ZorphyBoundaryResult<MockScenarioPolicy>>(
+            (value) => BoundaryOk<MockScenarioPolicy>(value),
+            (error) => BoundaryErr<MockScenarioPolicy>(
+              targetType: error.targetType,
+              violations: error.violations,
+            ),
+          );
+      }
+    }
+    return BoundaryErr<MockScenarioPolicy>(
+      targetType: 'MockScenarioPolicy',
+      violations: <FieldViolation>[
+        FieldViolation(
+          path: '/policy',
+          expected: 'String (one of: nominal_scenario, failing_scenario, corrupt_boundary_scenario, crash_after_scenario)',
+          actual: _boundaryDescribe(tag),
+        ),
+      ],
+    );
+  }
+
+  Map<String, Object?> toWire({int depth = 0, int maxDepth = 64});
+  static ZorphyBoundaryResult<MockScenarioPolicy> fromJson(
+    Map<String, dynamic> json,
+  ) {
+    return MockScenarioPolicy.fromWire(json);
+  }
+
+  Map<String, dynamic> toJson() {
+    return toWire();
+  }
+
+  /// Resolves a JSON Pointer into a [ZorphyLens] over [MockScenarioPolicy].
+  ///
+  /// One switch step per segment, so a pointer costs O(depth)
+  /// — no regex, no mirrors, no reflective lookup.
+  ///
+  /// A pointer this node does not carry answers `null`.
+  static ZorphyLens<MockScenarioPolicy, Object?>? resolvePath(String pointer) {
+    return switch (pointer) {
+      messagePointer => ZorphyLens<MockScenarioPolicy, Object?>(
+        path: messagePointer,
+        get: (root) => switch (root) {
+          FailingScenario _node => _node.message,
+          _ => null,
+        },
+        set: (root, value) => switch (root) {
+          FailingScenario _node => _node.copyWith(message: value as String),
+          _ => root,
+        },
+      ),
+      reasonPointer => ZorphyLens<MockScenarioPolicy, Object?>(
+        path: reasonPointer,
+        get: (root) => switch (root) {
+          CorruptBoundaryScenario _node => _node.reason,
+          _ => null,
+        },
+        set: (root, value) => switch (root) {
+          CorruptBoundaryScenario _node => _node.copyWith(
+            reason: value as String,
+          ),
+          _ => root,
+        },
+      ),
+      turnsPointer => ZorphyLens<MockScenarioPolicy, Object?>(
+        path: turnsPointer,
+        get: (root) => switch (root) {
+          CrashAfterScenario _node => _node.turns,
+          _ => null,
+        },
+        set: (root, value) => switch (root) {
+          CrashAfterScenario _node => _node.copyWith(turns: value as int),
+          _ => root,
+        },
+      ),
+      afterCommitPointer => ZorphyLens<MockScenarioPolicy, Object?>(
+        path: afterCommitPointer,
+        get: (root) => switch (root) {
+          CrashAfterScenario _node => _node.afterCommit,
+          _ => null,
+        },
+        set: (root, value) => switch (root) {
+          CrashAfterScenario _node => _node.copyWith(
+            afterCommit: value as bool,
+          ),
+          _ => root,
+        },
+      ),
+      _ => null,
+    };
+  }
+}
+
+final class NominalScenario extends MockScenarioPolicy
+    implements ZorphyValueBase, ZorphyBoundedWireEncodable {
+  const NominalScenario.fromTrusted();
+
+  const NominalScenario();
+
+  NominalScenarioCopyWith get copyWith => _NominalScenarioCopyWith(this);
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is NominalScenario;
+  }
+
+  @override
+  int get hashCode => runtimeType.hashCode;
+
+  @override
+  String toString() => 'NominalScenario';
+
+  static ZorphyBoundaryResult<NominalScenario> fromWire(
+    Map<String, Object?> raw, {
+    ZorphyWireMode mode = ZorphyWireMode.tolerant,
+    int depth = 0,
+    int maxDepth = 64,
+  }) {
+    final violations = <FieldViolation>[];
+    var rawMap = raw;
+    final persistedVersion = rawMap['schemaVersion'] ?? 1;
+    if (persistedVersion is! int) {
+      violations.add(
+        FieldViolation(
+          path: '/schemaVersion',
+          expected: 'int',
+          actual: _boundaryDescribe(persistedVersion),
+        ),
+      );
+    } else if (persistedVersion > 1) {
+      violations.add(
+        FieldViolation(
+          path: '/schemaVersion',
+          expected: 'int <= 1',
+          actual: _boundaryDescribe(persistedVersion),
+        ),
+      );
+    } else if (persistedVersion < 1) {
+      rawMap = rawMap;
+    }
+    if (rawMap.containsKey('schemaVersion')) {
+      rawMap = Map<String, Object?>.of(rawMap)..remove('schemaVersion');
+    }
+    if (depth > maxDepth) {
+      return BoundaryErr<NominalScenario>(
+        targetType: 'NominalScenario',
+        violations: <FieldViolation>[
+          FieldViolation(
+            path: '',
+            expected: 'depth <= $maxDepth',
+            actual: 'depth $depth',
+            code: 'max_depth_exceeded',
+          ),
+        ],
+      );
+    }
+    if (mode == ZorphyWireMode.strict) {
+      for (final key in rawMap.keys) {
+        if (!<String>{'policy'}.contains(key)) {
+          violations.add(
+            FieldViolation(
+              path: '/${ZorphyPatchWire.pointerToken(key)}',
+              expected: 'a declared field',
+              actual: 'unknown key',
+              code: 'unknown_field',
+            ),
+          );
+        }
+      }
+    }
+    if (violations.isNotEmpty) {
+      return BoundaryErr<NominalScenario>(
+        targetType: 'NominalScenario',
+        violations: violations,
+      );
+    }
+    return BoundaryOk<NominalScenario>(NominalScenario.fromTrusted());
+  }
+
+  Map<String, Object?> toWire({int depth = 0, int maxDepth = 64}) {
+    if (depth > maxDepth) {
+      throw StateError(
+        'max_depth_exceeded: depth $depth > maxDepth $maxDepth while encoding NominalScenario',
+      );
+    }
+    final map = <String, Object?>{'policy': 'nominal_scenario'};
+    return map;
+  }
+
+  static ZorphyBoundaryResult<NominalScenario> fromJson(
+    Map<String, dynamic> json,
+  ) {
+    return NominalScenario.fromWire(json);
+  }
+
+  Map<String, dynamic> toJson() {
+    return toWire();
+  }
+
+  /// Resolves a JSON Pointer into a [ZorphyLens] over [NominalScenario].
+  ///
+  /// One switch step per segment, so a pointer costs O(depth)
+  /// — no regex, no mirrors, no reflective lookup.
+  ///
+  /// A pointer this node does not carry answers `null`.
+  static ZorphyLens<NominalScenario, Object?>? resolvePath(String pointer) {
+    return switch (pointer) {
+      _ => null,
+    };
+  }
+}
+
+abstract interface class NominalScenarioCopyWith {
+  NominalScenario call();
+}
+
+final class _NominalScenarioCopyWith implements NominalScenarioCopyWith {
+  const _NominalScenarioCopyWith(this._value);
+
+  final NominalScenario _value;
+
+  @override
+  NominalScenario call() {
+    _value;
+    return NominalScenario.fromTrusted();
+  }
+}
+
+final class FailingScenario extends MockScenarioPolicy
+    implements ZorphyValueBase, ZorphyBoundedWireEncodable {
+  const FailingScenario.fromTrusted({required this.message});
+
+  final String message;
+
+  static const FailingScenarioLenses lenses = FailingScenarioLenses();
+
+  static const String messagePointer = '/message';
+
+  FailingScenarioCopyWith get copyWith => _FailingScenarioCopyWith(this);
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is FailingScenario && this.message == other.message;
+  }
+
+  @override
+  int get hashCode => Object.hashAll([message]);
+
+  @override
+  String toString() => 'FailingScenario(message: ${message})';
+
+  static ZorphyBoundaryResult<FailingScenario> fromWire(
+    Map<String, Object?> raw, {
+    ZorphyWireMode mode = ZorphyWireMode.tolerant,
+    int depth = 0,
+    int maxDepth = 64,
+  }) {
+    final violations = <FieldViolation>[];
+    var rawMap = raw;
+    final persistedVersion = rawMap['schemaVersion'] ?? 1;
+    if (persistedVersion is! int) {
+      violations.add(
+        FieldViolation(
+          path: '/schemaVersion',
+          expected: 'int',
+          actual: _boundaryDescribe(persistedVersion),
+        ),
+      );
+    } else if (persistedVersion > 1) {
+      violations.add(
+        FieldViolation(
+          path: '/schemaVersion',
+          expected: 'int <= 1',
+          actual: _boundaryDescribe(persistedVersion),
+        ),
+      );
+    } else if (persistedVersion < 1) {
+      rawMap = rawMap;
+    }
+    if (rawMap.containsKey('schemaVersion')) {
+      rawMap = Map<String, Object?>.of(rawMap)..remove('schemaVersion');
+    }
+    if (depth > maxDepth) {
+      return BoundaryErr<FailingScenario>(
+        targetType: 'FailingScenario',
+        violations: <FieldViolation>[
+          FieldViolation(
+            path: '',
+            expected: 'depth <= $maxDepth',
+            actual: 'depth $depth',
+            code: 'max_depth_exceeded',
+          ),
+        ],
+      );
+    }
+    if (mode == ZorphyWireMode.strict) {
+      for (final key in rawMap.keys) {
+        if (!<String>{'message', 'policy'}.contains(key)) {
+          violations.add(
+            FieldViolation(
+              path: '/${ZorphyPatchWire.pointerToken(key)}',
+              expected: 'a declared field',
+              actual: 'unknown key',
+              code: 'unknown_field',
+            ),
+          );
+        }
+      }
+    }
+    final Object? raw_message = rawMap['message'];
+    final String? _message = _boundaryAs<String>(
+      raw_message,
+      messagePointer,
+      violations,
+    );
+    if (violations.isNotEmpty) {
+      return BoundaryErr<FailingScenario>(
+        targetType: 'FailingScenario',
+        violations: violations,
+      );
+    }
+    return BoundaryOk<FailingScenario>(
+      FailingScenario.fromTrusted(message: _message!),
+    );
+  }
+
+  Map<String, Object?> toWire({int depth = 0, int maxDepth = 64}) {
+    if (depth > maxDepth) {
+      throw StateError(
+        'max_depth_exceeded: depth $depth > maxDepth $maxDepth while encoding FailingScenario',
+      );
+    }
+    final map = <String, Object?>{'policy': 'failing_scenario'};
+    map['message'] = this.message;
+    return map;
+  }
+
+  static ZorphyBoundaryResult<FailingScenario> fromJson(
+    Map<String, dynamic> json,
+  ) {
+    return FailingScenario.fromWire(json);
+  }
+
+  Map<String, dynamic> toJson() {
+    return toWire();
+  }
+
+  /// Resolves a JSON Pointer into a [ZorphyLens] over [FailingScenario].
+  ///
+  /// One switch step per segment, so a pointer costs O(depth)
+  /// — no regex, no mirrors, no reflective lookup.
+  ///
+  /// A pointer this node does not carry answers `null`.
+  static ZorphyLens<FailingScenario, Object?>? resolvePath(String pointer) {
+    return switch (pointer) {
+      messagePointer => ZorphyLens<FailingScenario, Object?>(
+        path: messagePointer,
+        get: (root) => root.message,
+        set: (root, value) => root.copyWith(message: value as String),
+      ),
+      _ => null,
+    };
+  }
+}
+
+abstract interface class FailingScenarioCopyWith {
+  FailingScenario call({String? message});
+}
+
+final class _FailingScenarioCopyWith implements FailingScenarioCopyWith {
+  const _FailingScenarioCopyWith(this._value);
+
+  final FailingScenario _value;
+
+  @override
+  FailingScenario call({Object? message}) {
+    _value;
+    return FailingScenario.fromTrusted(
+      message: message == null ? _value.message : message as String,
+    );
+  }
+}
+
+final class CorruptBoundaryScenario extends MockScenarioPolicy
+    implements ZorphyValueBase, ZorphyBoundedWireEncodable {
+  const CorruptBoundaryScenario.fromTrusted({required this.reason});
+
+  final String reason;
+
+  static const CorruptBoundaryScenarioLenses lenses =
+      CorruptBoundaryScenarioLenses();
+
+  static const String reasonPointer = '/reason';
+
+  CorruptBoundaryScenarioCopyWith get copyWith =>
+      _CorruptBoundaryScenarioCopyWith(this);
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is CorruptBoundaryScenario && this.reason == other.reason;
+  }
+
+  @override
+  int get hashCode => Object.hashAll([reason]);
+
+  @override
+  String toString() => 'CorruptBoundaryScenario(reason: ${reason})';
+
+  static ZorphyBoundaryResult<CorruptBoundaryScenario> fromWire(
+    Map<String, Object?> raw, {
+    ZorphyWireMode mode = ZorphyWireMode.tolerant,
+    int depth = 0,
+    int maxDepth = 64,
+  }) {
+    final violations = <FieldViolation>[];
+    var rawMap = raw;
+    final persistedVersion = rawMap['schemaVersion'] ?? 1;
+    if (persistedVersion is! int) {
+      violations.add(
+        FieldViolation(
+          path: '/schemaVersion',
+          expected: 'int',
+          actual: _boundaryDescribe(persistedVersion),
+        ),
+      );
+    } else if (persistedVersion > 1) {
+      violations.add(
+        FieldViolation(
+          path: '/schemaVersion',
+          expected: 'int <= 1',
+          actual: _boundaryDescribe(persistedVersion),
+        ),
+      );
+    } else if (persistedVersion < 1) {
+      rawMap = rawMap;
+    }
+    if (rawMap.containsKey('schemaVersion')) {
+      rawMap = Map<String, Object?>.of(rawMap)..remove('schemaVersion');
+    }
+    if (depth > maxDepth) {
+      return BoundaryErr<CorruptBoundaryScenario>(
+        targetType: 'CorruptBoundaryScenario',
+        violations: <FieldViolation>[
+          FieldViolation(
+            path: '',
+            expected: 'depth <= $maxDepth',
+            actual: 'depth $depth',
+            code: 'max_depth_exceeded',
+          ),
+        ],
+      );
+    }
+    if (mode == ZorphyWireMode.strict) {
+      for (final key in rawMap.keys) {
+        if (!<String>{'reason', 'policy'}.contains(key)) {
+          violations.add(
+            FieldViolation(
+              path: '/${ZorphyPatchWire.pointerToken(key)}',
+              expected: 'a declared field',
+              actual: 'unknown key',
+              code: 'unknown_field',
+            ),
+          );
+        }
+      }
+    }
+    final Object? raw_reason = rawMap['reason'];
+    final String? _reason = _boundaryAs<String>(
+      raw_reason,
+      reasonPointer,
+      violations,
+    );
+    if (violations.isNotEmpty) {
+      return BoundaryErr<CorruptBoundaryScenario>(
+        targetType: 'CorruptBoundaryScenario',
+        violations: violations,
+      );
+    }
+    return BoundaryOk<CorruptBoundaryScenario>(
+      CorruptBoundaryScenario.fromTrusted(reason: _reason!),
+    );
+  }
+
+  Map<String, Object?> toWire({int depth = 0, int maxDepth = 64}) {
+    if (depth > maxDepth) {
+      throw StateError(
+        'max_depth_exceeded: depth $depth > maxDepth $maxDepth while encoding CorruptBoundaryScenario',
+      );
+    }
+    final map = <String, Object?>{'policy': 'corrupt_boundary_scenario'};
+    map['reason'] = this.reason;
+    return map;
+  }
+
+  static ZorphyBoundaryResult<CorruptBoundaryScenario> fromJson(
+    Map<String, dynamic> json,
+  ) {
+    return CorruptBoundaryScenario.fromWire(json);
+  }
+
+  Map<String, dynamic> toJson() {
+    return toWire();
+  }
+
+  /// Resolves a JSON Pointer into a [ZorphyLens] over [CorruptBoundaryScenario].
+  ///
+  /// One switch step per segment, so a pointer costs O(depth)
+  /// — no regex, no mirrors, no reflective lookup.
+  ///
+  /// A pointer this node does not carry answers `null`.
+  static ZorphyLens<CorruptBoundaryScenario, Object?>? resolvePath(
+    String pointer,
+  ) {
+    return switch (pointer) {
+      reasonPointer => ZorphyLens<CorruptBoundaryScenario, Object?>(
+        path: reasonPointer,
+        get: (root) => root.reason,
+        set: (root, value) => root.copyWith(reason: value as String),
+      ),
+      _ => null,
+    };
+  }
+}
+
+abstract interface class CorruptBoundaryScenarioCopyWith {
+  CorruptBoundaryScenario call({String? reason});
+}
+
+final class _CorruptBoundaryScenarioCopyWith
+    implements CorruptBoundaryScenarioCopyWith {
+  const _CorruptBoundaryScenarioCopyWith(this._value);
+
+  final CorruptBoundaryScenario _value;
+
+  @override
+  CorruptBoundaryScenario call({Object? reason}) {
+    _value;
+    return CorruptBoundaryScenario.fromTrusted(
+      reason: reason == null ? _value.reason : reason as String,
+    );
+  }
+}
+
+final class CrashAfterScenario extends MockScenarioPolicy
+    implements ZorphyValueBase, ZorphyBoundedWireEncodable {
+  const CrashAfterScenario.fromTrusted({
+    required this.turns,
+    required this.afterCommit,
+  });
+
+  final int turns;
+
+  final bool afterCommit;
+
+  static const CrashAfterScenarioLenses lenses = CrashAfterScenarioLenses();
+
+  static const String turnsPointer = '/turns';
+
+  static const String afterCommitPointer = '/afterCommit';
+
+  CrashAfterScenarioCopyWith get copyWith => _CrashAfterScenarioCopyWith(this);
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is CrashAfterScenario &&
+        this.turns == other.turns &&
+        this.afterCommit == other.afterCommit;
+  }
+
+  @override
+  int get hashCode => Object.hashAll([turns, afterCommit]);
+
+  @override
+  String toString() =>
+      'CrashAfterScenario(turns: ${turns}, afterCommit: ${afterCommit})';
+
+  static ZorphyBoundaryResult<CrashAfterScenario> fromWire(
+    Map<String, Object?> raw, {
+    ZorphyWireMode mode = ZorphyWireMode.tolerant,
+    int depth = 0,
+    int maxDepth = 64,
+  }) {
+    final violations = <FieldViolation>[];
+    var rawMap = raw;
+    final persistedVersion = rawMap['schemaVersion'] ?? 1;
+    if (persistedVersion is! int) {
+      violations.add(
+        FieldViolation(
+          path: '/schemaVersion',
+          expected: 'int',
+          actual: _boundaryDescribe(persistedVersion),
+        ),
+      );
+    } else if (persistedVersion > 1) {
+      violations.add(
+        FieldViolation(
+          path: '/schemaVersion',
+          expected: 'int <= 1',
+          actual: _boundaryDescribe(persistedVersion),
+        ),
+      );
+    } else if (persistedVersion < 1) {
+      rawMap = rawMap;
+    }
+    if (rawMap.containsKey('schemaVersion')) {
+      rawMap = Map<String, Object?>.of(rawMap)..remove('schemaVersion');
+    }
+    if (depth > maxDepth) {
+      return BoundaryErr<CrashAfterScenario>(
+        targetType: 'CrashAfterScenario',
+        violations: <FieldViolation>[
+          FieldViolation(
+            path: '',
+            expected: 'depth <= $maxDepth',
+            actual: 'depth $depth',
+            code: 'max_depth_exceeded',
+          ),
+        ],
+      );
+    }
+    if (mode == ZorphyWireMode.strict) {
+      for (final key in rawMap.keys) {
+        if (!<String>{'turns', 'afterCommit', 'policy'}.contains(key)) {
+          violations.add(
+            FieldViolation(
+              path: '/${ZorphyPatchWire.pointerToken(key)}',
+              expected: 'a declared field',
+              actual: 'unknown key',
+              code: 'unknown_field',
+            ),
+          );
+        }
+      }
+    }
+    final Object? raw_turns = rawMap['turns'];
+    final int? _turns = _boundaryAs<int>(raw_turns, turnsPointer, violations);
+    final Object? raw_afterCommit = rawMap['afterCommit'];
+    final bool? _afterCommit = _boundaryAs<bool>(
+      raw_afterCommit,
+      afterCommitPointer,
+      violations,
+    );
+    if (violations.isNotEmpty) {
+      return BoundaryErr<CrashAfterScenario>(
+        targetType: 'CrashAfterScenario',
+        violations: violations,
+      );
+    }
+    return BoundaryOk<CrashAfterScenario>(
+      CrashAfterScenario.fromTrusted(
+        turns: _turns!,
+        afterCommit: _afterCommit!,
+      ),
+    );
+  }
+
+  Map<String, Object?> toWire({int depth = 0, int maxDepth = 64}) {
+    if (depth > maxDepth) {
+      throw StateError(
+        'max_depth_exceeded: depth $depth > maxDepth $maxDepth while encoding CrashAfterScenario',
+      );
+    }
+    final map = <String, Object?>{'policy': 'crash_after_scenario'};
+    map['turns'] = this.turns;
+    map['afterCommit'] = this.afterCommit;
+    return map;
+  }
+
+  static ZorphyBoundaryResult<CrashAfterScenario> fromJson(
+    Map<String, dynamic> json,
+  ) {
+    return CrashAfterScenario.fromWire(json);
+  }
+
+  Map<String, dynamic> toJson() {
+    return toWire();
+  }
+
+  /// Resolves a JSON Pointer into a [ZorphyLens] over [CrashAfterScenario].
+  ///
+  /// One switch step per segment, so a pointer costs O(depth)
+  /// — no regex, no mirrors, no reflective lookup.
+  ///
+  /// A pointer this node does not carry answers `null`.
+  static ZorphyLens<CrashAfterScenario, Object?>? resolvePath(String pointer) {
+    return switch (pointer) {
+      turnsPointer => ZorphyLens<CrashAfterScenario, Object?>(
+        path: turnsPointer,
+        get: (root) => root.turns,
+        set: (root, value) => root.copyWith(turns: value as int),
+      ),
+      afterCommitPointer => ZorphyLens<CrashAfterScenario, Object?>(
+        path: afterCommitPointer,
+        get: (root) => root.afterCommit,
+        set: (root, value) => root.copyWith(afterCommit: value as bool),
+      ),
+      _ => null,
+    };
+  }
+}
+
+abstract interface class CrashAfterScenarioCopyWith {
+  CrashAfterScenario call({int? turns, bool? afterCommit});
+}
+
+final class _CrashAfterScenarioCopyWith implements CrashAfterScenarioCopyWith {
+  const _CrashAfterScenarioCopyWith(this._value);
+
+  final CrashAfterScenario _value;
+
+  @override
+  CrashAfterScenario call({Object? turns, Object? afterCommit}) {
+    _value;
+    return CrashAfterScenario.fromTrusted(
+      turns: turns == null ? _value.turns : turns as int,
+      afterCommit: afterCommit == null
+          ? _value.afterCommit
+          : afterCommit as bool,
+    );
+  }
+}
+
+class MockScenarioPolicyMockData {
+  MockScenarioPolicyMockData._();
+
+  static MockScenarioPolicy single({int seed = 0, int depth = 0}) {
+    return switch (seed % 4) {
+      0 => NominalScenarioMockData.single(seed: seed, depth: depth),
+      1 => FailingScenarioMockData.single(seed: seed, depth: depth),
+      2 => CorruptBoundaryScenarioMockData.single(seed: seed, depth: depth),
+      3 => CrashAfterScenarioMockData.single(seed: seed, depth: depth),
+      _ => throw StateError('seed outside the rotation'),
+    };
+  }
+
+  static MockScenarioPolicy? maybeSingle({int seed = 0, int depth = 0}) {
+    try {
+      return single(seed: seed, depth: depth);
+    } on UnsupportedError {
+      return null;
+    }
+  }
+
+  static List<MockScenarioPolicy> list({int count = 10}) {
+    return List<MockScenarioPolicy>.generate(
+      count,
+      (index) => single(seed: index),
+    );
+  }
+}
+
+class NominalScenarioMockData {
+  NominalScenarioMockData._();
+
+  static NominalScenario single({int seed = 0, int depth = 0}) {
+    return const NominalScenario();
+  }
+
+  static NominalScenario? maybeSingle({int seed = 0, int depth = 0}) {
+    try {
+      return single(seed: seed, depth: depth);
+    } on UnsupportedError {
+      return null;
+    }
+  }
+
+  static List<NominalScenario> list({int count = 10}) {
+    return List<NominalScenario>.generate(
+      count,
+      (index) => single(seed: index),
+    );
+  }
+}
+
+class FailingScenarioMockData {
+  FailingScenarioMockData._();
+
+  static FailingScenario single({int seed = 0, int depth = 0}) {
+    return FailingScenario.fromTrusted(message: 'message-${seed}');
+  }
+
+  static FailingScenario? maybeSingle({int seed = 0, int depth = 0}) {
+    try {
+      return single(seed: seed, depth: depth);
+    } on UnsupportedError {
+      return null;
+    }
+  }
+
+  static List<FailingScenario> list({int count = 10}) {
+    return List<FailingScenario>.generate(
+      count,
+      (index) => single(seed: index),
+    );
+  }
+}
+
+class CorruptBoundaryScenarioMockData {
+  CorruptBoundaryScenarioMockData._();
+
+  static CorruptBoundaryScenario single({int seed = 0, int depth = 0}) {
+    return CorruptBoundaryScenario.fromTrusted(reason: 'reason-${seed}');
+  }
+
+  static CorruptBoundaryScenario? maybeSingle({int seed = 0, int depth = 0}) {
+    try {
+      return single(seed: seed, depth: depth);
+    } on UnsupportedError {
+      return null;
+    }
+  }
+
+  static List<CorruptBoundaryScenario> list({int count = 10}) {
+    return List<CorruptBoundaryScenario>.generate(
+      count,
+      (index) => single(seed: index),
+    );
+  }
+}
+
+class CrashAfterScenarioMockData {
+  CrashAfterScenarioMockData._();
+
+  static CrashAfterScenario single({int seed = 0, int depth = 0}) {
+    return CrashAfterScenario.fromTrusted(
+      turns: seed % 97 + 62,
+      afterCommit: (seed + 427) % 2 == 0,
+    );
+  }
+
+  static CrashAfterScenario? maybeSingle({int seed = 0, int depth = 0}) {
+    try {
+      return single(seed: seed, depth: depth);
+    } on UnsupportedError {
+      return null;
+    }
+  }
+
+  static List<CrashAfterScenario> list({int count = 10}) {
+    return List<CrashAfterScenario>.generate(
+      count,
+      (index) => single(seed: index),
+    );
+  }
+}
+
+String _boundaryDescribe(Object? value) {
+  if (value == null) return 'null';
+  final text = value.toString();
+  final clipped = text.length > 60 ? '${text.substring(0, 60)}…' : text;
+  return '${value.runtimeType} ("$clipped")';
+}
+
+T? _boundaryAs<T>(Object? value, String path, List<FieldViolation> violations) {
+  if (value is T) return value;
+  violations.add(
+    FieldViolation(
+      path: path,
+      expected: '$T',
+      actual: _boundaryDescribe(value),
+    ),
+  );
+  return null;
+}
+
+/// Typed lenses over [FailingScenario] — one per writable field.
+///
+/// Compose with `then` to reach a nested value:
+/// `FailingScenario.lenses.<field>.then(<Nested>.lenses.<leaf>)`.
+final class FailingScenarioLenses {
+  const FailingScenarioLenses();
+
+  ZorphyLens<FailingScenario, String> get message =>
+      const ZorphyLens<FailingScenario, String>(
+        path: FailingScenario.messagePointer,
+        get: _getMessage,
+        set: _setMessage,
+      );
+
+  static String _getMessage(FailingScenario root) => root.message;
+
+  static FailingScenario _setMessage(FailingScenario root, String value) =>
+      root.copyWith(message: value);
+}
+
+/// Typed lenses over [CorruptBoundaryScenario] — one per writable field.
+///
+/// Compose with `then` to reach a nested value:
+/// `CorruptBoundaryScenario.lenses.<field>.then(<Nested>.lenses.<leaf>)`.
+final class CorruptBoundaryScenarioLenses {
+  const CorruptBoundaryScenarioLenses();
+
+  ZorphyLens<CorruptBoundaryScenario, String> get reason =>
+      const ZorphyLens<CorruptBoundaryScenario, String>(
+        path: CorruptBoundaryScenario.reasonPointer,
+        get: _getReason,
+        set: _setReason,
+      );
+
+  static String _getReason(CorruptBoundaryScenario root) => root.reason;
+
+  static CorruptBoundaryScenario _setReason(
+    CorruptBoundaryScenario root,
+    String value,
+  ) => root.copyWith(reason: value);
+}
+
+/// Typed lenses over [CrashAfterScenario] — one per writable field.
+///
+/// Compose with `then` to reach a nested value:
+/// `CrashAfterScenario.lenses.<field>.then(<Nested>.lenses.<leaf>)`.
+final class CrashAfterScenarioLenses {
+  const CrashAfterScenarioLenses();
+
+  ZorphyLens<CrashAfterScenario, int> get turns =>
+      const ZorphyLens<CrashAfterScenario, int>(
+        path: CrashAfterScenario.turnsPointer,
+        get: _getTurns,
+        set: _setTurns,
+      );
+
+  static int _getTurns(CrashAfterScenario root) => root.turns;
+
+  static CrashAfterScenario _setTurns(CrashAfterScenario root, int value) =>
+      root.copyWith(turns: value);
+
+  ZorphyLens<CrashAfterScenario, bool> get afterCommit =>
+      const ZorphyLens<CrashAfterScenario, bool>(
+        path: CrashAfterScenario.afterCommitPointer,
+        get: _getAfterCommit,
+        set: _setAfterCommit,
+      );
+
+  static bool _getAfterCommit(CrashAfterScenario root) => root.afterCommit;
+
+  static CrashAfterScenario _setAfterCommit(
+    CrashAfterScenario root,
+    bool value,
+  ) => root.copyWith(afterCommit: value);
+}
+
+/// Typed field descriptors over [FailingScenario] — one
+/// `ZorphyField` per payload field, inherited fields
+/// included (issue #247).
+///
+/// Query with the predicate methods, sort with `asc` /
+/// `desc`, resolve wire pointers through
+/// `FailingScenarioFields.all`.
+abstract final class FailingScenarioFields {
+  static const ZorphyField<FailingScenario, String> message =
+      ZorphyField<FailingScenario, String>(
+        name: 'message',
+        jsonKey: 'message',
+        pointer: FailingScenario.messagePointer,
+        get: _getMessage,
+        set: _setMessage,
+      );
+
+  static final List<ZorphyField<FailingScenario, Object?>> all =
+      List.unmodifiable([message.asObject]);
+
+  static String _getMessage(FailingScenario root) => root.message;
+
+  static FailingScenario _setMessage(FailingScenario root, String value) =>
+      root.copyWith(message: value);
+}
+
+/// Typed field descriptors over [CorruptBoundaryScenario] — one
+/// `ZorphyField` per payload field, inherited fields
+/// included (issue #247).
+///
+/// Query with the predicate methods, sort with `asc` /
+/// `desc`, resolve wire pointers through
+/// `CorruptBoundaryScenarioFields.all`.
+abstract final class CorruptBoundaryScenarioFields {
+  static const ZorphyField<CorruptBoundaryScenario, String> reason =
+      ZorphyField<CorruptBoundaryScenario, String>(
+        name: 'reason',
+        jsonKey: 'reason',
+        pointer: CorruptBoundaryScenario.reasonPointer,
+        get: _getReason,
+        set: _setReason,
+      );
+
+  static final List<ZorphyField<CorruptBoundaryScenario, Object?>> all =
+      List.unmodifiable([reason.asObject]);
+
+  static String _getReason(CorruptBoundaryScenario root) => root.reason;
+
+  static CorruptBoundaryScenario _setReason(
+    CorruptBoundaryScenario root,
+    String value,
+  ) => root.copyWith(reason: value);
+}
+
+/// Typed field descriptors over [CrashAfterScenario] — one
+/// `ZorphyField` per payload field, inherited fields
+/// included (issue #247).
+///
+/// Query with the predicate methods, sort with `asc` /
+/// `desc`, resolve wire pointers through
+/// `CrashAfterScenarioFields.all`.
+abstract final class CrashAfterScenarioFields {
+  static const ZorphyField<CrashAfterScenario, int> turns =
+      ZorphyField<CrashAfterScenario, int>(
+        name: 'turns',
+        jsonKey: 'turns',
+        pointer: CrashAfterScenario.turnsPointer,
+        get: _getTurns,
+        set: _setTurns,
+      );
+
+  static const ZorphyField<CrashAfterScenario, bool> afterCommit =
+      ZorphyField<CrashAfterScenario, bool>(
+        name: 'afterCommit',
+        jsonKey: 'afterCommit',
+        pointer: CrashAfterScenario.afterCommitPointer,
+        get: _getAfterCommit,
+        set: _setAfterCommit,
+      );
+
+  static final List<ZorphyField<CrashAfterScenario, Object?>> all =
+      List.unmodifiable([turns.asObject, afterCommit.asObject]);
+
+  static int _getTurns(CrashAfterScenario root) => root.turns;
+
+  static CrashAfterScenario _setTurns(CrashAfterScenario root, int value) =>
+      root.copyWith(turns: value);
+
+  static bool _getAfterCommit(CrashAfterScenario root) => root.afterCommit;
+
+  static CrashAfterScenario _setAfterCommit(
+    CrashAfterScenario root,
+    bool value,
+  ) => root.copyWith(afterCommit: value);
+}
+
+extension MockScenarioPolicyWhenE on MockScenarioPolicy {
+  T when<T>({
+    required T Function(NominalScenario) nominalScenario,
+    required T Function(FailingScenario) failingScenario,
+    required T Function(CorruptBoundaryScenario) corruptBoundaryScenario,
+    required T Function(CrashAfterScenario) crashAfterScenario,
+  }) {
+    return switch (this) {
+      NominalScenario value => nominalScenario(value),
+      FailingScenario value => failingScenario(value),
+      CorruptBoundaryScenario value => corruptBoundaryScenario(value),
+      CrashAfterScenario value => crashAfterScenario(value),
+    };
+  }
+
+  T maybeWhen<T>({
+    T Function(NominalScenario)? nominalScenario,
+    T Function(FailingScenario)? failingScenario,
+    T Function(CorruptBoundaryScenario)? corruptBoundaryScenario,
+    T Function(CrashAfterScenario)? crashAfterScenario,
+    required T Function() orElse,
+  }) {
+    final self = this;
+    if (self is NominalScenario) {
+      final callback = nominalScenario;
+      return callback == null ? orElse() : callback(self);
+    }
+    if (self is FailingScenario) {
+      final callback = failingScenario;
+      return callback == null ? orElse() : callback(self);
+    }
+    if (self is CorruptBoundaryScenario) {
+      final callback = corruptBoundaryScenario;
+      return callback == null ? orElse() : callback(self);
+    }
+    if (self is CrashAfterScenario) {
+      final callback = crashAfterScenario;
+      return callback == null ? orElse() : callback(self);
+    }
+    return orElse();
+  }
+}
+
+extension NominalScenarioMorphing on NominalScenario {
+  FailingScenario changeToFailingScenario({required String message}) {
+    return FailingScenario.fromTrusted(message: message);
+  }
+
+  CorruptBoundaryScenario changeToCorruptBoundaryScenario({
+    required String reason,
+  }) {
+    return CorruptBoundaryScenario.fromTrusted(reason: reason);
+  }
+
+  CrashAfterScenario changeToCrashAfterScenario({
+    required int turns,
+    required bool afterCommit,
+  }) {
+    return CrashAfterScenario.fromTrusted(
+      turns: turns,
+      afterCommit: afterCommit,
+    );
+  }
+}
+
+extension FailingScenarioMorphing on FailingScenario {
+  NominalScenario changeToNominalScenario() {
+    return NominalScenario.fromTrusted();
+  }
+
+  CorruptBoundaryScenario changeToCorruptBoundaryScenario({
+    required String reason,
+  }) {
+    return CorruptBoundaryScenario.fromTrusted(reason: reason);
+  }
+
+  CrashAfterScenario changeToCrashAfterScenario({
+    required int turns,
+    required bool afterCommit,
+  }) {
+    return CrashAfterScenario.fromTrusted(
+      turns: turns,
+      afterCommit: afterCommit,
+    );
+  }
+}
+
+extension CorruptBoundaryScenarioMorphing on CorruptBoundaryScenario {
+  NominalScenario changeToNominalScenario() {
+    return NominalScenario.fromTrusted();
+  }
+
+  FailingScenario changeToFailingScenario({required String message}) {
+    return FailingScenario.fromTrusted(message: message);
+  }
+
+  CrashAfterScenario changeToCrashAfterScenario({
+    required int turns,
+    required bool afterCommit,
+  }) {
+    return CrashAfterScenario.fromTrusted(
+      turns: turns,
+      afterCommit: afterCommit,
+    );
+  }
+}
+
+extension CrashAfterScenarioMorphing on CrashAfterScenario {
+  NominalScenario changeToNominalScenario() {
+    return NominalScenario.fromTrusted();
+  }
+
+  FailingScenario changeToFailingScenario({required String message}) {
+    return FailingScenario.fromTrusted(message: message);
+  }
+
+  CorruptBoundaryScenario changeToCorruptBoundaryScenario({
+    required String reason,
+  }) {
+    return CorruptBoundaryScenario.fromTrusted(reason: reason);
+  }
+}
