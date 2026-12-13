@@ -70,6 +70,61 @@ The engine is organized as inside-out slices over typed ports:
 See the `zuraffa` package for the underlying UseCase/Result/DI
 foundations.
 
+## Installing the `zrf` CLI
+
+`zuraffa_agent` ships exactly one executable, `zrf`
+(`bin/zfa_agent.dart` is the internal Dart entrypoint filename). It is
+installed through Dart's global package activation:
+
+```bash
+# install (or upgrade to the latest published version)
+dart pub global activate zuraffa_agent
+
+# upgrade a pinned activation to the first line that ships `zrf`
+dart pub global activate zuraffa_agent:^8.0.0-dev.4
+
+# list / uninstall
+dart pub global list
+dart pub global deactivate zuraffa_agent
+```
+
+`zrf` ships from 8.0.0 onward (release #226): the current stable 7.6.1
+exposes no `zrf`, so until 8.0.0 is published, activate from a source
+checkout (below) instead.
+
+Put the global executable directory on your `PATH` so the shell finds `zrf`:
+
+```bash
+# zsh / bash (default pub cache)
+export PATH="$PATH:$HOME/.pub-cache/bin"
+
+# if PUB_CACHE is set, use $PUB_CACHE/bin instead
+# Windows: %LOCALAPPDATA%\Pub\Cache\bin
+```
+
+Then:
+
+```bash
+zrf --help
+zrf --version
+zrf run --prompt "summarize the repo"
+zrf serve --session s1 --port 0 --token "$ZFA_AGENT_DAEMON_TOKEN"
+zrf attach --port 43121 --token "$ZFA_AGENT_DAEMON_TOKEN"
+```
+
+`run` needs a model (`ZFA_AGENT_MODEL_ID`, plus the provider's API key);
+`serve`/`attach` need a daemon token. Exit codes follow the Zuraffa protocol:
+`0` success, `1` failure, `2` usage, `3` drift, `4` session lock.
+
+From a source checkout, run the same entrypoint directly or activate the
+checkout:
+
+```bash
+dart pub get
+dart run bin/zfa_agent.dart --help
+dart pub global activate --source path .
+```
+
 ## Development
 
 ```bash

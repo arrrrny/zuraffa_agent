@@ -124,7 +124,7 @@ void main() {
         await cli.runZfaAgentCli(<String>['--help'], host: host),
         ZfaAgentExitCodes.success,
       );
-      expect(out.toString(), contains('Usage: zfa_agent'));
+      expect(out.toString(), contains('Usage: zrf'));
       expect(err.toString(), contains('run requires --prompt'));
     });
 

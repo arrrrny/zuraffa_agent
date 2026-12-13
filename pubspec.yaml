@@ -24,6 +24,11 @@ topics:
   - zuraffa
   - pi
 
+# One public executable name (ZAG-021, issue #228): `zrf` is the installed
+# command; `bin/zfa_agent.dart` stays the internal Dart entrypoint filename.
+executables:
+  zrf: zfa_agent
+
 environment:
   sdk: ^3.13.0
 
