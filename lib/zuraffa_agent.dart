@@ -20,6 +20,11 @@ export 'src/module/zuraffa_agent_package_module.dart';
 export 'src/runtime/agent_runtime_factory.dart';
 export 'src/runtime/zuraffa_agent.dart';
 
+// Agent isolate split: pi's loop in a background isolate, patches over
+// IsolateZfaLink (ZAG-011, issue #215).
+export 'src/runtime/agent_isolate_host.dart';
+export 'src/runtime/agent_isolate_worker.dart';
+
 // Configuration + host-injection ports (FR-006).
 export 'src/config/agent_port_registry.dart';
 export 'src/ports/agent_approval_port.dart';
