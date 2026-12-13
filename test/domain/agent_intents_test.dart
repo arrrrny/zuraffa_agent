@@ -46,6 +46,29 @@ void _expectWireRoundTrip<T extends ZorphyIntentBase>(
   expect((value as ZorphyBoundedWireEncodable).toWire(), wire);
 }
 
+/// The generated `.zorphy.dart` parts are excluded from `dart analyze`, so the
+/// boundary contract they implement is pinned here instead: a malformed wire
+/// map must be refused with the offending JSON pointer, never silently coerced.
+void _expectBoundaryRejection<T extends ZorphyIntentBase>(
+  ZorphyBoundaryResult<T> Function(Map<String, Object?>, {ZorphyWireMode mode})
+  decode,
+  Map<String, Object?> wire, {
+  required String reason,
+  String? path,
+  String? code,
+}) {
+  final result = decode(wire, mode: ZorphyWireMode.strict);
+  expect(result.isOk, isFalse, reason: reason);
+  final violations = (result as BoundaryErr<T>).violations;
+  expect(violations, isNotEmpty, reason: reason);
+  if (path != null) {
+    expect(violations.map((v) => v.path), contains(path), reason: reason);
+  }
+  if (code != null) {
+    expect(violations.map((v) => v.code), contains(code), reason: reason);
+  }
+}
+
 void main() {
   group('AgentSessionIntent', () {
     final start = StartSessionIntent(
@@ -79,6 +102,35 @@ void main() {
       expect(start.toWire()['kind'], 'start_session_intent');
       expect(resume.toWire()['kind'], 'resume_session_intent');
       expect(branch.toWire()['kind'], 'branch_session_intent');
+    });
+
+    test('boundary rejects malformed wire input', () {
+      final valid = start.toWire();
+      _expectBoundaryRejection(
+        AgentSessionIntent.fromWire,
+        {...valid, 'unexpected': true},
+        reason: 'strict mode must reject an unknown key',
+        path: '/unexpected',
+        code: 'unknown_field',
+      );
+      _expectBoundaryRejection(
+        AgentSessionIntent.fromWire,
+        {...valid, 'sessionId': 42},
+        reason: 'a required String field must reject an int',
+        path: '/sessionId',
+      );
+      _expectBoundaryRejection(
+        AgentSessionIntent.fromWire,
+        Map<String, Object?>.of(valid)..remove('sessionId'),
+        reason: 'a missing required field must be rejected',
+        path: '/sessionId',
+      );
+      _expectBoundaryRejection(
+        AgentSessionIntent.fromWire,
+        {...valid, 'schemaVersion': 2},
+        reason: 'a future schemaVersion must be rejected',
+        path: '/schemaVersion',
+      );
     });
 
     test('intentDigest is deterministic and payload-sensitive', () {
@@ -143,6 +195,35 @@ void main() {
       expect((decoded.valueOrNull! as AbortTurnIntent).reason, isNull);
     });
 
+    test('boundary rejects malformed wire input', () {
+      final valid = prompt.toWire();
+      _expectBoundaryRejection(
+        AgentTurnIntent.fromWire,
+        {...valid, 'unexpected': true},
+        reason: 'strict mode must reject an unknown key',
+        path: '/unexpected',
+        code: 'unknown_field',
+      );
+      _expectBoundaryRejection(
+        AgentTurnIntent.fromWire,
+        {...valid, 'turnIndex': 'two'},
+        reason: 'a required int field must reject a String',
+        path: '/turnIndex',
+      );
+      _expectBoundaryRejection(
+        AgentTurnIntent.fromWire,
+        Map<String, Object?>.of(valid)..remove('turnIndex'),
+        reason: 'a missing required field must be rejected',
+        path: '/turnIndex',
+      );
+      _expectBoundaryRejection(
+        AgentTurnIntent.fromWire,
+        {...valid, 'schemaVersion': 2},
+        reason: 'a future schemaVersion must be rejected',
+        path: '/schemaVersion',
+      );
+    });
+
     test('variants with identical payloads never share a digest', () {
       // Prompt and follow-up carry the exact same fields; only the declared
       // intent name separates them, and it must.
@@ -164,6 +245,35 @@ void main() {
       for (final intent in <ToolApprovalIntent>[approve, reject]) {
         _expectWireRoundTrip(ToolApprovalIntent.fromWire, intent);
       }
+    });
+
+    test('boundary rejects malformed wire input', () {
+      final valid = approve.toWire();
+      _expectBoundaryRejection(
+        ToolApprovalIntent.fromWire,
+        {...valid, 'unexpected': true},
+        reason: 'strict mode must reject an unknown key',
+        path: '/unexpected',
+        code: 'unknown_field',
+      );
+      _expectBoundaryRejection(
+        ToolApprovalIntent.fromWire,
+        {...valid, 'toolCallId': 7},
+        reason: 'a required String field must reject an int',
+        path: '/toolCallId',
+      );
+      _expectBoundaryRejection(
+        ToolApprovalIntent.fromWire,
+        Map<String, Object?>.of(valid)..remove('toolCallId'),
+        reason: 'a missing required field must be rejected',
+        path: '/toolCallId',
+      );
+      _expectBoundaryRejection(
+        ToolApprovalIntent.fromWire,
+        {...valid, 'schemaVersion': 2},
+        reason: 'a future schemaVersion must be rejected',
+        path: '/schemaVersion',
+      );
     });
 
     test('approval and rejection of one tool call never share a digest', () {
@@ -188,6 +298,35 @@ void main() {
 
     test('the variant round-trips through the root wire decoder', () {
       _expectWireRoundTrip(ContextMaintenanceIntent.fromWire, compact);
+    });
+
+    test('boundary rejects malformed wire input', () {
+      final valid = compact.toWire();
+      _expectBoundaryRejection(
+        ContextMaintenanceIntent.fromWire,
+        {...valid, 'unexpected': true},
+        reason: 'strict mode must reject an unknown key',
+        path: '/unexpected',
+        code: 'unknown_field',
+      );
+      _expectBoundaryRejection(
+        ContextMaintenanceIntent.fromWire,
+        {...valid, 'strategy': 7},
+        reason: 'a required String field must reject an int',
+        path: '/strategy',
+      );
+      _expectBoundaryRejection(
+        ContextMaintenanceIntent.fromWire,
+        Map<String, Object?>.of(valid)..remove('strategy'),
+        reason: 'a missing required field must be rejected',
+        path: '/strategy',
+      );
+      _expectBoundaryRejection(
+        ContextMaintenanceIntent.fromWire,
+        {...valid, 'schemaVersion': 2},
+        reason: 'a future schemaVersion must be rejected',
+        path: '/schemaVersion',
+      );
     });
 
     test('nullable targetTokens does not change the digest contract', () {
