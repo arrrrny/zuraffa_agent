@@ -38,6 +38,11 @@ export 'src/extensions/zuraffa_extension.dart';
 // pi construction boundary (FR-005).
 export 'src/pi_bridge/pi_runtime_adapter.dart';
 
+// Tool wire boundary: fromWire validation, approval policy, context
+// propagation (#210, ZAG-006).
+export 'src/pi_bridge/builtin_pi_usecase_tools.dart';
+export 'src/pi_bridge/pi_tool_wire_bridge.dart';
+
 // Zorphy-generated data entities (constitution IX).
 export 'src/domain/entities/agent_artifact_descriptor/agent_artifact_descriptor.dart';
 export 'src/domain/entities/agent_runtime_config/agent_runtime_config.dart';
