@@ -80,10 +80,12 @@ class PiSessionSync {
     final chronological = (await session.getBranch()).reversed.toList();
     final projection = _project(chronological);
     final existing = store.read(AgentSessionDocument.descriptor, sessionId);
+    // `runPhase` is runtime state, not branch-derived: a sync during a live
+    // turn must not clobber thinking/streaming/tool phases back to idle, so
+    // the patch leaves the field untouched.
     final patch = AgentSessionDocumentPatch(
       modelId: PatchValue.set(projection.modelId),
       providerId: PatchValue.set(projection.providerId),
-      runPhase: const PatchValue.set(AgentRunPhaseIdle()),
       activeLeafEntryId: PatchValue.set(projection.activeLeafEntryId),
       turnCount: PatchValue.set(projection.turns.length),
       inputTokens: PatchValue.set(projection.inputTokens),
@@ -106,10 +108,18 @@ class PiSessionSync {
             supervisorCrashCount: 0,
           )
         : patch.apply(existing);
+    // Every patch field is a `PatchValue.set`, so `patch.isEmpty` is always
+    // false: compare the applied document with the stored one instead, or an
+    // unchanged sync rewrites the row and notifies every watcher.
+    final documentChanged = existing == null || document != existing;
 
     final currentTurns = <int, AgentTurnRecord>{
-      for (final turn in store.readAll(AgentTurnRecord.descriptor))
-        if (turn.sessionId == sessionId) turn.turnIndex: turn,
+      for (final turn
+          in store
+              .query(AgentTurnRecord.descriptor)
+              .where(AgentTurnRecordFields.sessionId.equals(sessionId))
+              .all())
+        turn.turnIndex: turn,
     };
     final desiredTurns = <int, AgentTurnRecord>{
       for (final turn in projection.turns) turn.turnIndex: turn,
@@ -118,7 +128,7 @@ class PiSessionSync {
     store.batch((batch) {
       if (existing == null) {
         batch.upsert(AgentSessionDocument.descriptor, document);
-      } else if (patch.isNotEmpty) {
+      } else if (documentChanged) {
         batch.patch(AgentSessionDocument.descriptor, sessionId, patch);
       }
       for (final turn in currentTurns.values) {

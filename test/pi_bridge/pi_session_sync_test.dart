@@ -4,6 +4,7 @@ library;
 import 'dart:io';
 
 import 'package:test/test.dart';
+import 'package:zorphy_annotation/zorphy_annotation.dart';
 import 'package:zuraffa/zuraffa.dart';
 import 'package:zuraffa_agent/zuraffa_agent.dart';
 
@@ -206,6 +207,98 @@ void main() {
     );
   });
 
+  test('a second unchanged sync stages nothing', () async {
+    final opened = await _openSession('${dir.path}/session.jsonl');
+    addTearDown(opened.storage.close);
+    final store = _store();
+    final sync = _sync(opened.session, store);
+
+    await opened.session.appendMessage(UserMessage.text('q1'));
+    await opened.session.appendMessage(_assistant('a1', input: 1, output: 2));
+    final first = await sync.resume();
+    final revision = store.revision;
+
+    final second = await sync.sync();
+
+    expect(second, first);
+    expect(store.revision, revision, reason: 'no document or turn changed');
+  });
+
+  test('a sync keeps the live runPhase of an existing document', () async {
+    final opened = await _openSession('${dir.path}/session.jsonl');
+    addTearDown(opened.storage.close);
+    final store = _store();
+    final sync = _sync(opened.session, store);
+    await sync.resume();
+
+    store.patch(
+      AgentSessionDocument.descriptor,
+      's1',
+      AgentSessionDocumentPatch(
+        runPhase: PatchValue.set(
+          AgentRunPhaseThinking.fromTrusted(
+            turnIndex: 0,
+            streamingThought: 'mid-turn',
+          ),
+        ),
+      ),
+    );
+
+    await opened.session.appendMessage(UserMessage.text('q1'));
+    final document = await sync.sync();
+
+    expect(document.runPhase, isA<AgentRunPhaseThinking>());
+    expect(
+      store.read(AgentSessionDocument.descriptor, 's1')!.runPhase,
+      isA<AgentRunPhaseThinking>(),
+    );
+  });
+
+  test("syncing one session leaves another session's rows untouched", () async {
+    final openedA = await _openSession('${dir.path}/a.jsonl');
+    final openedB = await _openSession('${dir.path}/b.jsonl');
+    addTearDown(openedA.storage.close);
+    addTearDown(openedB.storage.close);
+    final store = _store();
+    final syncA = _sync(openedA.session, store);
+    final syncB = _sync(openedB.session, store, sessionId: 's2');
+
+    await openedA.session.appendMessage(UserMessage.text('qa'));
+    await openedA.session.appendMessage(_assistant('aa', input: 1, output: 1));
+    await syncA.resume();
+
+    await openedB.session.appendMessage(UserMessage.text('qb'));
+    await openedB.session.appendMessage(_assistant('ab', input: 2, output: 2));
+    await syncB.resume();
+
+    final turnsA = store
+        .query(AgentTurnRecord.descriptor)
+        .where(AgentTurnRecordFields.sessionId.equals('s1'))
+        .all();
+    expect(turnsA.map((turn) => turn.turnIndex), [0]);
+    expect(turnsA.single.inputTokens, 1);
+    expect(store.read(AgentSessionDocument.descriptor, 's1'), isNotNull);
+  });
+
+  test('switchBranch(null) clears the projection to an empty branch', () async {
+    final opened = await _openSession('${dir.path}/session.jsonl');
+    addTearDown(opened.storage.close);
+    final store = _store();
+    final sync = _sync(opened.session, store);
+
+    await opened.session.appendMessage(UserMessage.text('q1'));
+    await opened.session.appendMessage(_assistant('a1', input: 1, output: 2));
+    await sync.resume();
+    expect(store.readAll(AgentTurnRecord.descriptor), hasLength(1));
+
+    final emptied = await sync.switchBranch(null);
+
+    expect(emptied.activeLeafEntryId, isNull);
+    expect(emptied.turnCount, 0);
+    expect(emptied.inputTokens, 0);
+    expect(store.readAll(AgentTurnRecord.descriptor), isEmpty);
+  });
+
   test(
     'projections survive a strict wire round-trip at their schema version',
     () async {
@@ -262,10 +355,14 @@ ZfaStore _store() => ZfaStore(
   ]),
 );
 
-PiSessionSync _sync(Session session, ZfaStore store) => PiSessionSync(
+PiSessionSync _sync(
+  Session session,
+  ZfaStore store, {
+  String sessionId = 's1',
+}) => PiSessionSync(
   session: session,
   store: store,
-  sessionId: 's1',
+  sessionId: sessionId,
   workingDirectory: '/tmp/work',
   modelId: 'fallback',
   providerId: 'fallback-provider',
