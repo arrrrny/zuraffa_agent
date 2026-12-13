@@ -68,8 +68,7 @@ class ApprovalGate {
   final AgentApprovalPort? _port;
   final bool durable;
 
-  ApprovalGate({required AgentApprovalPort? port, this.durable = false})
-    : _port = port;
+  ApprovalGate({required this._port, this.durable = false});
 
   /// Requests approval for [request].
   Future<ApprovalOutcome> request(ApprovalRequest request) async {

@@ -58,11 +58,7 @@ class McpAdapter {
   final McpDelegate? _delegate;
   final AgentTelemetryPort _telemetry;
 
-  McpAdapter({
-    required McpDelegate? delegate,
-    required AgentTelemetryPort telemetry,
-  }) : _delegate = delegate,
-       _telemetry = telemetry;
+  McpAdapter({required this._delegate, required this._telemetry});
 
   /// The governance lookup name for a server tool: `mcp__<server>__<tool>`.
   static String prefix(String server, String tool) => 'mcp__${server}__$tool';

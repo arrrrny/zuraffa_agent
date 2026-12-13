@@ -986,15 +986,13 @@ final class GovernancePolicyPatch implements ZorphyPatch<GovernancePolicy> {
             );
             return map == null
                 ? null
-                : RedactionRule.fromWire(map).fold<RedactionRule?>(
-                    (decoded) => decoded,
-                    (error) {
-                      violations.addAll(
-                        ZorphyPatchWire.prefix(error.violations, elementPath),
-                      );
-                      return null;
-                    },
-                  );
+                : RedactionRule.fromWire(map)
+                      .fold<RedactionRule?>((decoded) => decoded, (error) {
+                        violations.addAll(
+                          ZorphyPatchWire.prefix(error.violations, elementPath),
+                        );
+                        return null;
+                      });
           })(),
         );
         return redactionRulesDecoded == null
