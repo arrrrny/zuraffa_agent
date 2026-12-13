@@ -92,6 +92,23 @@ void main() {
       expect(executed, isEmpty);
     });
 
+    test(
+      're-submitting an id after it was resolved resolves nothing',
+      () async {
+        final b = bridge();
+        final pending = start(b, 'call-9');
+        await ApproveToolUseCase(bridge: b)
+            .call(ApproveToolIntent(toolCallId: 'call-9'), ZfaContext.root());
+        await pending;
+
+        final outcome = await ApproveToolUseCase(bridge: b)
+            .call(ApproveToolIntent(toolCallId: 'call-9'), ZfaContext.root());
+
+        expect(outcome.valueOrNull, isFalse);
+        expect(executed, ['ls']);
+      },
+    );
+
     test('rememberForSession promotes the tool to auto-approval', () async {
       final b = bridge();
       final pending = start(b, 'call-2');
@@ -162,6 +179,23 @@ void main() {
 
       expect(outcome.valueOrNull, isFalse);
       expect(executed, isEmpty);
+    });
+
+    test('without rememberForSession the next call asks again', () async {
+      final b = bridge();
+      final pending = start(b, 'call-10');
+      await RejectToolUseCase(bridge: b).call(
+        RejectToolIntent(toolCallId: 'call-10', reason: 'not now'),
+        ZfaContext.root(),
+      );
+      await pending;
+
+      expect(b.tools.single.approval, isA<ToolApprovalAsk>());
+
+      final second = start(b, 'call-11');
+      expect(b.pendingApprovals, {'call-11'});
+      b.reject('call-11', reason: 'stop');
+      await second;
     });
 
     test('rememberForSession promotes the tool to session denial', () async {

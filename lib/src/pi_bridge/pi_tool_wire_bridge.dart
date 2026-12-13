@@ -94,6 +94,20 @@ final class PiWireTool {
     this.riskTier = RiskTier.low,
   });
 
+  /// A copy of this tool carrying [approval] as its approval policy.
+  ///
+  /// Lives beside the constructor so a field added to [PiWireTool] is either
+  /// copied here too or noticed by the analyzer.
+  PiWireTool withApproval(ToolApprovalPolicy approval) => PiWireTool(
+    name: name,
+    description: description,
+    parameters: parameters,
+    decode: decode,
+    execute: execute,
+    approval: approval,
+    riskTier: riskTier,
+  );
+
   /// Mounts a Zuraffa [ZfaUseCase]-shaped tool behind its generated intent.
   ///
   /// [execute] receives the DECODED intent and the child context; the raw
@@ -315,15 +329,11 @@ final class PiToolWireBridge {
   String? _promote(String toolCallId, ToolApprovalPolicy policy) {
     final tool = _pendingTools[toolCallId];
     if (tool == null) return null;
-    _tools[tool.name] = PiWireTool(
-      name: tool.name,
-      description: tool.description,
-      parameters: tool.parameters,
-      decode: tool.decode,
-      execute: tool.execute,
-      approval: policy,
-      riskTier: tool.riskTier,
-    );
+    // Promote the CURRENT catalog entry, not the gate-time snapshot: a
+    // mount() while the gate was parked (a refreshed description or
+    // executor) must survive the promotion.
+    final current = _tools[tool.name] ?? tool;
+    _tools[tool.name] = current.withApproval(policy);
     return tool.name;
   }
 
