@@ -12,6 +12,7 @@ import 'package:zorphy_annotation/zorphy_annotation.dart';
 import 'package:zuraffa/zuraffa.dart' show AppFailure, Result, ZfaContext;
 
 import '../domain/policies/agent_policies.dart';
+import '../governance/entities/risk_tier.dart';
 import 'pi_tool_wire_bridge.dart';
 
 /// The validated payload of one built-in pi tool call.
@@ -57,6 +58,7 @@ abstract final class BuiltinPiUseCaseTools {
       required String description,
       required List<String> required,
       required Map<String, _FieldCheck> fields,
+      RiskTier riskTier = RiskTier.low,
     }) {
       return PiWireTool(
         name: name,
@@ -71,10 +73,11 @@ abstract final class BuiltinPiUseCaseTools {
         },
         approval: ToolApprovalAsk.fromTrusted(toolNames: [name]),
         decode: (raw) => _decode(name, raw, fields),
-        execute: (decoded, raw, ctx) {
+        execute: (decoded, _, ctx) {
           final intent = decoded as PiBuiltinIntent;
           return execute(intent.tool, intent.arguments, ctx);
         },
+        riskTier: riskTier,
       );
     }
 
@@ -99,6 +102,7 @@ abstract final class BuiltinPiUseCaseTools {
         name: write,
         description: 'Write content to a file.',
         required: const ['path', 'content'],
+        riskTier: RiskTier.high,
         fields: {
           'path': _FieldCheck(_stringSchema('The file path.')),
           'content': _FieldCheck(_stringSchema('The full file content.')),
@@ -108,6 +112,7 @@ abstract final class BuiltinPiUseCaseTools {
         name: edit,
         description: 'Replace one string in a file.',
         required: const ['path', 'oldString', 'newString'],
+        riskTier: RiskTier.high,
         fields: {
           'path': _FieldCheck(_stringSchema('The file path.')),
           'oldString': _FieldCheck(_stringSchema('The text to replace.')),
@@ -118,6 +123,7 @@ abstract final class BuiltinPiUseCaseTools {
         name: bash,
         description: 'Run a shell command in the workspace.',
         required: const ['command'],
+        riskTier: RiskTier.critical,
         fields: {
           'command': _FieldCheck(_stringSchema('The command to run.')),
           'timeout': _FieldCheck(

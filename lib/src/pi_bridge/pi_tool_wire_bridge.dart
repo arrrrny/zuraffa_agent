@@ -9,9 +9,11 @@
 ///     a structured [FieldViolation] error (pi `isError`), so the next turn can
 ///     self-correct instead of crashing the loop.
 ///  2. **The approval policy** — [ToolApprovalPolicy] decides allow / deny /
-///     ask-user. An ask-user call parks in [PiToolWireBridge.pendingApprovals]
-///     until [PiToolWireBridge.approve] or [PiToolWireBridge.reject] resolves
-///     it, and the wait is cancellable through the [ZfaContext].
+///     ask-user. An ask-user call is presented through the host
+///     [AgentApprovalPort] when one is wired, and otherwise parks in
+///     [PiToolWireBridge.pendingApprovals] until
+///     [PiToolWireBridge.approve] or [PiToolWireBridge.reject] resolves it;
+///     either wait is cancellable through the [ZfaContext].
 ///  3. **The execution context** — the executor runs in a child
 ///     [ZfaContext] (same trace, fresh span, inherited cancellation/deadline/
 ///     budget), and every outcome is recorded as a [ToolExecutionRecord].
@@ -25,15 +27,18 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:pi/pi.dart';
 import 'package:zorphy_annotation/zorphy_annotation.dart';
 import 'package:zuraffa/zuraffa.dart' show AppFailure, Result, ZfaContext;
 
+import '../approvals/approval_gate.dart';
 import '../domain/entities/agent_session_document/agent_session_document.dart';
 import '../domain/policies/agent_policies.dart';
 import '../domain/entities/tool_execution_record/tool_execution_record.dart';
 import '../governance/entities/risk_tier.dart';
+import '../ports/agent_approval_port.dart';
 
 /// One validated tool call, as the bridge saw it.
 final class PiToolWireDetails {
@@ -62,36 +67,18 @@ final class PiToolWireDetails {
   final ToolExecutionRecord? record;
 }
 
-/// The decode boundary of one tool: a generated intent descriptor's contract.
-abstract interface class PiWireIntent<T extends ZorphyIntentBase> {
-  /// The intent's declared wire name.
-  String get intentName;
+/// The bridge-validated argument map of one tool call.
+///
+/// The map is unmodifiable and holds only the fields the tool's schema
+/// declares (undeclared keys are rejected before decode). It exists for the
+/// neutral-tool seam, whose contract takes a map; a use-case executor never
+/// receives it.
+final class ToolCallArguments {
+  ToolCallArguments._(Map<String, Object?> values)
+    : values = Map.unmodifiable(values);
 
-  /// Whether replaying the decoded intent is side-effect-safe.
-  bool get replaySafe;
-
-  /// Decodes untrusted LLM JSON into the typed intent.
-  ZorphyBoundaryResult<T> fromWire(Map<String, Object?> raw);
-}
-
-/// Adapts a generated [ZorphyIntentDescriptor] to [PiWireIntent].
-final class ZorphyWireIntent<T extends ZorphyIntentBase>
-    implements PiWireIntent<T> {
-  /// Wraps [descriptor].
-  const ZorphyWireIntent(this.descriptor);
-
-  /// The generated descriptor this adapts.
-  final ZorphyIntentDescriptor<T> descriptor;
-
-  @override
-  String get intentName => descriptor.intentName;
-
-  @override
-  bool get replaySafe => descriptor.replaySafe;
-
-  @override
-  ZorphyBoundaryResult<T> fromWire(Map<String, Object?> raw) =>
-      descriptor.fromWire(raw);
+  /// The validated arguments, read-only.
+  final Map<String, Object?> values;
 }
 
 /// One tool the bridge can run.
@@ -109,8 +96,8 @@ final class PiWireTool {
 
   /// Mounts a Zuraffa [ZfaUseCase]-shaped tool behind its generated intent.
   ///
-  /// [execute] receives the DECODED intent, the raw arguments (for
-  /// observability only), and the child context.
+  /// [execute] receives the DECODED intent and the child context; the raw
+  /// LLM argument map never reaches a use-case executor.
   static PiWireTool useCase<T extends ZorphyIntentBase>({
     required String name,
     required String description,
@@ -118,7 +105,6 @@ final class PiWireTool {
     required ZorphyIntentDescriptor<T> intent,
     required Future<Result<Object?, AppFailure>> Function(
       T intent,
-      Map<String, Object?> raw,
       ZfaContext ctx,
     )
     execute,
@@ -130,7 +116,7 @@ final class PiWireTool {
       description: description,
       parameters: parameters,
       decode: intent.fromWire,
-      execute: (decoded, raw, ctx) => execute(decoded as T, raw, ctx),
+      execute: (decoded, _, ctx) => execute(decoded as T, ctx),
       approval: approval,
       riskTier: riskTier,
     );
@@ -143,7 +129,9 @@ final class PiWireTool {
   /// `invoke(arguments, ctx)`, so a host mounts it with
   /// `PiWireTool.mountable(name: t.name, ..., intent: t.intent, invoke: t.invoke)`
   /// while this wrapper stays free of any browser import (FR-012). [invoke]
-  /// receives the raw arguments after the bridge's own [fromWire] check.
+  /// receives an unmodifiable copy of the argument map AFTER the bridge's
+  /// [fromWire] check and its undeclared-key rejection, so it never sees an
+  /// extra LLM-supplied field.
   static PiWireTool mountable<T extends ZorphyIntentBase>({
     required String name,
     required String description,
@@ -157,12 +145,12 @@ final class PiWireTool {
     ToolApprovalPolicy approval = const ToolApprovalAuto(),
     RiskTier riskTier = RiskTier.low,
   }) {
-    return PiWireTool.useCase<T>(
+    return PiWireTool(
       name: name,
       description: description,
       parameters: parameters,
-      intent: intent,
-      execute: (decoded, raw, ctx) => invoke(raw, ctx),
+      decode: intent.fromWire,
+      execute: (decoded, arguments, ctx) => invoke(arguments.values, ctx),
       approval: approval,
       riskTier: riskTier,
     );
@@ -184,9 +172,14 @@ final class PiWireTool {
   decode;
 
   /// Runs the decoded intent under the child context.
+  ///
+  /// [arguments] is the bridge-validated argument wrapper (undeclared keys
+  /// were rejected before decode); it exists only for the neutral-tool seam,
+  /// which takes a map by contract. A use-case executor receives the decoded
+  /// intent alone.
   final Future<Result<Object?, AppFailure>> Function(
     ZorphyIntentBase decoded,
-    Map<String, Object?> raw,
+    ToolCallArguments arguments,
     ZfaContext ctx,
   )
   execute;
@@ -227,13 +220,17 @@ final class _Expired extends _ApprovalDecision {
 final class PiToolWireBridge {
   /// Creates a bridge over [tools].
   ///
-  /// [onRunPhase] receives the session-phase transitions the approval gate
-  /// produces; [onToolExecution] receives one [ToolExecutionRecord] per call.
+  /// [approvalPort] is the host's approval seam: when it is wired, every
+  /// ask-user gate is presented through it instead of parking in
+  /// [pendingApprovals]. [onRunPhase] receives the session-phase transitions
+  /// the approval gate produces; [onToolExecution] receives one
+  /// [ToolExecutionRecord] per call.
   PiToolWireBridge({
     Iterable<PiWireTool> tools = const [],
     this.sessionId = 'pi-session',
     this.turnIndex = 0,
     this.approvalDeadline = const Duration(minutes: 5),
+    this.approvalPort,
     this.onRunPhase,
     this.onToolExecution,
   }) : _tools = {for (final tool in tools) tool.name: tool};
@@ -246,6 +243,9 @@ final class PiToolWireBridge {
 
   /// How long an ask-user call waits before the gate denies.
   final Duration approvalDeadline;
+
+  /// The host's approval presentation seam, when one is wired.
+  final AgentApprovalPort? approvalPort;
 
   /// Receives the approval gate's session-phase transitions.
   final void Function(AgentRunPhase phase)? onRunPhase;
@@ -303,24 +303,63 @@ final class PiToolWireBridge {
       );
     }
 
-    final decoded = tool.decode(arguments);
-    switch (decoded) {
-      case BoundaryErr<ZorphyIntentBase>(:final targetType, :final violations):
-        return _error(
-          toolName: name,
-          toolCallId: toolCallId,
-          arguments: arguments,
-          message: _violationText(name, targetType, violations),
-        );
-      case BoundaryOk<ZorphyIntentBase>(:final value):
-        return _gated(
-          tool: tool,
-          intent: value,
-          toolCallId: toolCallId,
-          arguments: arguments,
-          context: context,
-        );
+    // fromWire decodes in the generated default (tolerant) mode, which
+    // ignores unknown keys; reject them here so no LLM-supplied field the
+    // intent did not declare can reach an executor.
+    final undeclared = _undeclaredArguments(tool, arguments);
+    if (undeclared.isNotEmpty) {
+      return _error(
+        toolName: name,
+        toolCallId: toolCallId,
+        arguments: arguments,
+        message:
+            'tool "$name" rejected undeclared argument(s): '
+            '${undeclared.map((key) => '/$key').join(', ')}. The call did not '
+            'run; correct the arguments and retry.',
+      );
     }
+
+    try {
+      final decoded = tool.decode(arguments);
+      switch (decoded) {
+        case BoundaryErr<ZorphyIntentBase>(
+          :final targetType,
+          :final violations,
+        ):
+          return _error(
+            toolName: name,
+            toolCallId: toolCallId,
+            arguments: arguments,
+            message: _violationText(name, targetType, violations),
+          );
+        case BoundaryOk<ZorphyIntentBase>(:final value):
+          return await _gated(
+            tool: tool,
+            intent: value,
+            toolCallId: toolCallId,
+            arguments: arguments,
+            context: context,
+          );
+      }
+    } catch (error) {
+      // A throwing decoder or host callback must never escape as a crash.
+      return _error(
+        toolName: name,
+        toolCallId: toolCallId,
+        arguments: arguments,
+        message: 'tool "$name" failed unexpectedly: $error',
+      );
+    }
+  }
+
+  static List<String> _undeclaredArguments(
+    PiWireTool tool,
+    Map<String, Object?> arguments,
+  ) {
+    final properties = tool.parameters['properties'];
+    if (properties is! Map) return const [];
+    return arguments.keys.where((key) => !properties.containsKey(key)).toList()
+      ..sort();
   }
 
   Future<AgentToolResult<PiToolWireDetails>> _gated({
@@ -330,6 +369,7 @@ final class PiToolWireBridge {
     required Map<String, Object?> arguments,
     required ZfaContext context,
   }) async {
+    bool? approved;
     switch (tool.approval) {
       case ToolApprovalAuto():
         break;
@@ -343,18 +383,21 @@ final class PiToolWireBridge {
         );
       case ToolApprovalAsk(:final toolNames):
         if (toolNames.isNotEmpty && !toolNames.contains(tool.name)) break;
-        final approved = await _requestApproval(
+        final gate = await _requestApproval(
           tool: tool,
           toolCallId: toolCallId,
           arguments: arguments,
           context: context,
         );
-        if (approved != null) {
+        approved = gate.approved;
+        final denial = gate.denial;
+        if (denial != null) {
           return _error(
             toolName: tool.name,
             toolCallId: toolCallId,
             arguments: arguments,
-            message: approved,
+            approved: approved,
+            message: denial,
           );
         }
     }
@@ -362,37 +405,57 @@ final class PiToolWireBridge {
     final child = context.child(
       metadata: {'tool': tool.name, 'toolCallId': toolCallId},
     );
-    final Result<Object?, AppFailure> outcome = await tool.execute(
-      intent,
-      arguments,
-      child,
-    );
+    final Result<Object?, AppFailure> outcome;
+    try {
+      outcome = await tool.execute(
+        intent,
+        ToolCallArguments._(arguments),
+        child,
+      );
+    } catch (error) {
+      return _error(
+        toolName: tool.name,
+        toolCallId: toolCallId,
+        arguments: arguments,
+        approved: approved,
+        message: 'tool "${tool.name}" threw during execution: $error',
+      );
+    }
     return outcome.fold(
       (value) => _success(
         toolName: tool.name,
         toolCallId: toolCallId,
         arguments: arguments,
-        output: value?.toString() ?? 'ok',
+        approved: approved,
+        output: _stringify(value),
       ),
       (failure) => _error(
         toolName: tool.name,
         toolCallId: toolCallId,
         arguments: arguments,
+        approved: approved,
         message: failure.message,
       ),
     );
   }
 
-  /// Returns `null` when approved, or the denial message.
-  Future<String?> _requestApproval({
+  /// Presents the ask-user gate and returns its outcome.
+  ///
+  /// [denial] is non-null when the call must not run; [approved] is the
+  /// ask-user decision (`null` when no gate was shown).
+  ///
+  /// When the bridge has no [approvalPort], the gate parks a completer in
+  /// [_pending] until [approve]/[reject], cancellation, or the deadline. Each
+  /// wait registers one [ZfaContext.cancellation] `onCancel` future, which the
+  /// token cannot withdraw (the same documented limitation as
+  /// `PiContextAdapter`); the detached registry entry itself is always removed.
+  Future<({bool? approved, String? denial})> _requestApproval({
     required PiWireTool tool,
     required String toolCallId,
     required Map<String, Object?> arguments,
     required ZfaContext context,
   }) async {
-    final pending = Completer<_ApprovalDecision>();
-    _pending[toolCallId] = pending;
-    onRunPhase?.call(
+    _notifyPhase(
       AgentRunPhaseAwaitingApproval.fromTrusted(
         toolCallId: toolCallId,
         toolName: tool.name,
@@ -400,39 +463,84 @@ final class PiToolWireBridge {
       ),
     );
 
+    final port = approvalPort;
     final _ApprovalDecision decision;
-    try {
-      decision = await Future.any<_ApprovalDecision>([
-        pending.future,
-        context.cancellation.onCancel.then(
-          (_) => _Cancelled(context.cancellation.reason),
+    if (port != null) {
+      final outcome = await ApprovalGate(port: port).request(
+        ApprovalRequest(
+          toolName: tool.name,
+          tier: tool.riskTier,
+          deadline: approvalDeadline,
+          args: arguments,
         ),
-      ]).timeout(approvalDeadline, onTimeout: () => const _Expired());
-    } finally {
-      _pending.remove(toolCallId);
+      );
+      decision = switch (outcome) {
+        ApprovalGranted() => const _Granted(),
+        ApprovalDenied() => const _Rejected(null),
+        ApprovalExpired() => const _Expired(),
+        MissingApprovalPort() => const _Rejected('no approval port'),
+        DurableUnavailable() => const _Rejected('durable approval unavailable'),
+      };
+    } else {
+      final pending = Completer<_ApprovalDecision>();
+      _pending[toolCallId] = pending;
+      try {
+        decision = await Future.any<_ApprovalDecision>([
+          pending.future,
+          context.cancellation.onCancel.then(
+            (_) => _Cancelled(context.cancellation.reason),
+          ),
+        ]).timeout(approvalDeadline, onTimeout: () => const _Expired());
+      } finally {
+        _pending.remove(toolCallId);
+      }
     }
 
     switch (decision) {
       case _Granted():
-        onRunPhase?.call(
+        _notifyPhase(
           AgentRunPhaseExecutingTool.fromTrusted(
             toolCallId: toolCallId,
             toolName: tool.name,
           ),
         );
-        return null;
+        return (approved: true, denial: null);
       case _Rejected(:final reason):
-        onRunPhase?.call(const AgentRunPhaseIdle());
-        return 'tool "${tool.name}" was rejected by the operator'
-            '${reason == null ? '' : ': $reason'}.';
+        _notifyPhase(const AgentRunPhaseIdle());
+        return (
+          approved: false,
+          denial:
+              'tool "${tool.name}" was rejected by the operator'
+              '${reason == null ? '' : ': $reason'}.',
+        );
       case _Cancelled(:final reason):
-        onRunPhase?.call(const AgentRunPhaseIdle());
-        return 'tool "${tool.name}" was cancelled before execution'
-            '${reason == null ? '' : ': $reason'}.';
+        _notifyPhase(const AgentRunPhaseIdle());
+        return (
+          approved: false,
+          denial:
+              'tool "${tool.name}" was cancelled before execution'
+              '${reason == null ? '' : ': $reason'}.',
+        );
       case _Expired():
-        onRunPhase?.call(const AgentRunPhaseIdle());
-        return 'tool "${tool.name}" was not approved within '
-            '${approvalDeadline.inSeconds}s; the gate denies by default.';
+        _notifyPhase(const AgentRunPhaseIdle());
+        return (
+          approved: false,
+          denial:
+              'tool "${tool.name}" was not approved within '
+              '${approvalDeadline.inSeconds}s; the gate denies by default.',
+        );
+    }
+  }
+
+  /// Emits one session-phase transition.
+  ///
+  /// A host listener is a notification sink: its failure must never abort the
+  /// tool call or leave a parked approval entry behind.
+  void _notifyPhase(AgentRunPhase phase) {
+    try {
+      onRunPhase?.call(phase);
+    } catch (_) {
+      // Intentionally ignored: see the dartdoc.
     }
   }
 
@@ -461,11 +569,30 @@ final class PiToolWireBridge {
     return buffer.toString();
   }
 
+  /// Renders a use-case result for the model and the record.
+  ///
+  /// Structured values are JSON-encoded rather than Dart's debug notation, so
+  /// a map reaches the model as valid JSON; a value JSON cannot encode falls
+  /// back to its `toString`.
+  String _stringify(Object? value) {
+    if (value == null) return 'ok';
+    if (value is String) return value;
+    if (value is Map || value is List) {
+      try {
+        return jsonEncode(value);
+      } on JsonUnsupportedObjectError {
+        // Fall through to the debug representation.
+      }
+    }
+    return '$value';
+  }
+
   AgentToolResult<PiToolWireDetails> _success({
     required String toolName,
     required String toolCallId,
     required Map<String, Object?> arguments,
     required String output,
+    bool? approved,
   }) {
     final record = _record(
       toolName: toolName,
@@ -480,6 +607,7 @@ final class PiToolWireBridge {
         toolName: toolName,
         toolCallId: toolCallId,
         isError: false,
+        approved: approved,
         record: record,
       ),
     );
@@ -490,6 +618,7 @@ final class PiToolWireBridge {
     required String toolCallId,
     required Map<String, Object?> arguments,
     required String message,
+    bool? approved,
   }) {
     final record = _record(
       toolName: toolName,
@@ -504,6 +633,7 @@ final class PiToolWireBridge {
         toolName: toolName,
         toolCallId: toolCallId,
         isError: true,
+        approved: approved,
         record: record,
       ),
     );
@@ -525,7 +655,12 @@ final class PiToolWireBridge {
       isError: isError,
       turnIndex: turnIndex,
     );
-    onToolExecution?.call(record);
+    try {
+      onToolExecution?.call(record);
+    } catch (_) {
+      // A host record sink is a notification: its failure must never turn a
+      // completed tool call into a crash.
+    }
     return record;
   }
 }

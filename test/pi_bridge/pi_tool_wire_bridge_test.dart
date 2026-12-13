@@ -87,7 +87,7 @@ void main() {
       },
       intent: const _NavigateDescriptor(),
       approval: approval,
-      execute: (intent, raw, ctx) async {
+      execute: (intent, ctx) async {
         executed.add(intent);
         contexts.add(ctx);
         return outcome?.call(intent) ??
@@ -98,12 +98,15 @@ void main() {
 
   PiToolWireBridge bridge({
     List<PiWireTool> tools = const [],
-    ToolApprovalPolicy approval = const ToolApprovalAuto(),
+    Duration approvalDeadline = const Duration(minutes: 5),
+    AgentApprovalPort? approvalPort,
   }) {
     return PiToolWireBridge(
       tools: tools,
       sessionId: 'session-1',
       turnIndex: 3,
+      approvalDeadline: approvalDeadline,
+      approvalPort: approvalPort,
       onRunPhase: phases.add,
       onToolExecution: records.add,
     );
@@ -162,6 +165,21 @@ void main() {
       );
       expect(records.single.isError, isFalse);
       expect(records.single.toolName, 'browser_navigate');
+    });
+
+    test('an undeclared argument never reaches the executor', () async {
+      final b = bridge(tools: [navigateTool()]);
+
+      final result = await b.invoke(
+        name: 'browser_navigate',
+        toolCallId: 'call-14',
+        arguments: const {'url': 'https://zuraffa.com', 'injected': true},
+        context: ZfaContext.root(),
+      );
+
+      expect(result.details.isError, isTrue);
+      expect(_text(result), contains('injected'));
+      expect(executed, isEmpty, reason: 'no side effect for an extra field');
     });
   });
 
@@ -235,6 +253,7 @@ void main() {
       final result = await pending;
 
       expect(result.details.isError, isFalse);
+      expect(result.details.approved, isTrue);
       expect(executed.single.url, 'https://zuraffa.com');
       expect(b.pendingApprovals, isEmpty);
     });
@@ -262,6 +281,7 @@ void main() {
       final result = await pending;
 
       expect(result.details.isError, isTrue);
+      expect(result.details.approved, isFalse);
       expect(_text(result), contains('rejected'));
       expect(_text(result), contains('not in this tab'));
       expect(executed, isEmpty);
@@ -292,6 +312,69 @@ void main() {
 
       expect(result.details.isError, isTrue);
       expect(executed, isEmpty);
+      expect(b.pendingApprovals, isEmpty);
+    });
+
+    test('an unanswered gate expires at the deadline', () async {
+      final b = bridge(
+        approvalDeadline: Duration.zero,
+        tools: [
+          navigateTool(
+            approval: ToolApprovalAsk.fromTrusted(
+              toolNames: ['browser_navigate'],
+            ),
+          ),
+        ],
+      );
+
+      final result = await b.invoke(
+        name: 'browser_navigate',
+        toolCallId: 'call-15',
+        arguments: const {'url': 'https://zuraffa.com'},
+        context: ZfaContext.root(),
+      );
+
+      expect(result.details.isError, isTrue);
+      expect(result.details.approved, isFalse);
+      expect(_text(result), contains('not approved within'));
+      expect(executed, isEmpty);
+      expect(b.pendingApprovals, isEmpty);
+    });
+
+    test('approve and reject on an unknown id are no-ops', () {
+      final b = bridge();
+
+      b.approve('missing');
+      b.reject('missing', reason: 'nothing parked');
+
+      expect(b.pendingApprovals, isEmpty);
+    });
+
+    test('a wired AgentApprovalPort presents the gate', () async {
+      final port = InMemoryAgentApprovalPort();
+      final b = bridge(
+        approvalPort: port,
+        tools: [
+          navigateTool(
+            approval: ToolApprovalAsk.fromTrusted(
+              toolNames: ['browser_navigate'],
+            ),
+          ),
+        ],
+      );
+
+      final result = await b.invoke(
+        name: 'browser_navigate',
+        toolCallId: 'call-16',
+        arguments: const {'url': 'https://zuraffa.com'},
+        context: ZfaContext.root(),
+      );
+
+      expect(port.requests.single.id, 'browser_navigate');
+      expect(port.requests.single.prompt, contains('low-tier'));
+      expect(result.details.isError, isFalse);
+      expect(result.details.approved, isTrue);
+      expect(executed.single.url, 'https://zuraffa.com');
       expect(b.pendingApprovals, isEmpty);
     });
   });
@@ -370,6 +453,21 @@ void main() {
       expect(calls.single.$1, 'read');
       expect(calls.single.$2, {'path': 'lib/main.dart', 'limit': 5});
     });
+
+    test('the catalog mounts side-effecting tools at their risk tier', () {
+      final tools = {
+        for (final tool in BuiltinPiUseCaseTools.all(
+          execute: (tool, arguments, ctx) async =>
+              Result<Object?, AppFailure>.ok('done'),
+        ))
+          tool.name: tool,
+      };
+
+      expect(tools['read']!.riskTier, RiskTier.low);
+      expect(tools['write']!.riskTier, RiskTier.high);
+      expect(tools['edit']!.riskTier, RiskTier.high);
+      expect(tools['bash']!.riskTier, RiskTier.critical);
+    });
   });
 
   group('neutral tool mount (browser tool pack seam)', () {
@@ -409,6 +507,35 @@ void main() {
         expect(invocations.single, {'url': 'https://zuraffa.com'});
       },
     );
+
+    test('mount replaces a same-named tool', () async {
+      final b = bridge(tools: [navigateTool()]);
+      var replaced = false;
+      b.mount(
+        PiWireTool.useCase<_NavigateIntent>(
+          name: 'browser_navigate',
+          description: 'Replacement.',
+          parameters: const {'type': 'object'},
+          intent: const _NavigateDescriptor(),
+          execute: (intent, ctx) async {
+            replaced = true;
+            return Result<Object?, AppFailure>.ok('replaced');
+          },
+        ),
+      );
+
+      final result = await b.invoke(
+        name: 'browser_navigate',
+        toolCallId: 'call-17',
+        arguments: const {'url': 'https://zuraffa.com'},
+        context: ZfaContext.root(),
+      );
+
+      expect(b.tools.length, 1);
+      expect(replaced, isTrue);
+      expect(executed, isEmpty, reason: 'the original tool was replaced');
+      expect(_text(result), 'replaced');
+    });
 
     test('the mounted tool still cannot bypass fromWire', () async {
       final invocations = <Map<String, Object?>>[];
@@ -463,5 +590,56 @@ void main() {
       expect(records.single.isError, isTrue);
       expect(records.single.output, contains('tab disappeared'));
     });
+
+    test('a structured result is JSON-encoded for the model', () async {
+      final b = bridge(
+        tools: [
+          navigateTool(
+            outcome: (_) => Result<Object?, AppFailure>.ok({
+              'url': 'https://zuraffa.com',
+              'ok': true,
+            }),
+          ),
+        ],
+      );
+
+      final result = await b.invoke(
+        name: 'browser_navigate',
+        toolCallId: 'call-19',
+        arguments: const {'url': 'https://zuraffa.com'},
+        context: ZfaContext.root(),
+      );
+
+      expect(_text(result), '{"url":"https://zuraffa.com","ok":true}');
+      expect(records.single.output, '{"url":"https://zuraffa.com","ok":true}');
+    });
+
+    test(
+      'a throwing executor becomes an error result, never a crash',
+      () async {
+        final b = bridge(
+          tools: [
+            PiWireTool.useCase<_NavigateIntent>(
+              name: 'browser_navigate',
+              description: 'Throws.',
+              parameters: const {'type': 'object'},
+              intent: const _NavigateDescriptor(),
+              execute: (intent, ctx) async => throw StateError('boom'),
+            ),
+          ],
+        );
+
+        final result = await b.invoke(
+          name: 'browser_navigate',
+          toolCallId: 'call-18',
+          arguments: const {'url': 'https://zuraffa.com'},
+          context: ZfaContext.root(),
+        );
+
+        expect(result.details.isError, isTrue);
+        expect(_text(result), contains('boom'));
+        expect(records.single.isError, isTrue);
+      },
+    );
   });
 }
