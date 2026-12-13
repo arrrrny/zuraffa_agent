@@ -1,28 +1,152 @@
 import 'package:test/test.dart';
 import 'package:zuraffa/zuraffa.dart';
-import 'package:zuraffa_agent/src/domain/entities/agent_session_document/agent_session_document.dart';
 import 'package:zuraffa_agent/src/presentation/agent/agent_controller.zfa.dart';
 import 'package:zuraffa_agent/src/presentation/agent/agent_ui_state.zfa.dart';
+import 'package:zuraffa_agent/zuraffa_agent.dart';
 
 void main() {
   group('AgentSessionDocumentController', () {
+    late ZfaStore store;
+
+    setUp(() {
+      store = ZfaStore(
+        registry: ZfaTypeRegistry([
+          AgentSessionDocument.descriptor,
+          ToolExecutionRecord.descriptor,
+        ]),
+      );
+    });
+
+    tearDown(() => store.dispose());
+
+    AgentSessionDocumentUiState uiState() =>
+        AgentSessionDocumentUiState.fromTrusted(
+          activeSlice: AsyncSlice<AgentSessionDocument>.idle(),
+          submitSlice: AsyncSlice<void>.idle(),
+        );
+
+    Agent agent(LoopStreamFn loop) => Agent(
+      model: const Model(
+        provider: 'test-provider',
+        modelId: 'test-model',
+        contextWindow: 1000,
+      ),
+      loopStreamFn: loop,
+    );
+
+    LoopStreamFn replying(String text) =>
+        ({
+          required context,
+          required config,
+          required apiKey,
+          required abortSignal,
+        }) async* {
+          yield MessageEnd(
+            message: AssistantMessage(id: 'm1', content: [TextBlock(text)]),
+          );
+        };
+
+    AgentSessionDocumentController controller({LoopStreamFn? loop}) {
+      final bridge = PiToolWireBridge(sessionId: 's1');
+      return AgentSessionDocumentController(
+        uiState(),
+        promptAgentUseCase: PromptAgentUseCase(
+          store: store,
+          agent: agent(loop ?? replying('Hello')),
+          workingDirectory: '/work',
+        ),
+        approveToolUseCase: ApproveToolUseCase(bridge: bridge),
+        rejectToolUseCase: RejectToolUseCase(bridge: bridge),
+      );
+    }
+
     // The generated controller and state pair are excluded from static
-    // analysis (upstream lint infos, arrrrny/zuraffa_codegen#643), so this
-    // test is what keeps them compiling: resolving the constructor tear-off
-    // type-checks the controller against its use-case dependencies, and the
-    // state instance exercises the zorphy-generated part.
+    // analysis (upstream lint infos, arrrrny/zuraffa_codegen#643), so these
+    // tests are what keeps them compiling and pins their dispatch behavior.
     test('compiles against the agent domain use cases', () {
       expect(AgentSessionDocumentController.new, isA<Function>());
     });
 
     test('the generated UiState carries the active and submit slices', () {
-      final ui = AgentSessionDocumentUiState.fromTrusted(
-        activeSlice: AsyncSlice<AgentSessionDocument>.idle(),
-        submitSlice: AsyncSlice<void>.idle(),
-      );
+      final ui = uiState();
       expect(ui.activeSlice, isA<AsyncSlice<AgentSessionDocument>>());
       expect(ui.submitSlice, isA<AsyncSlice<void>>());
       expect(ui.editDraft, isNull);
     });
+
+    test('dispatch(prompt) moves activeSlice from loading to ready', () async {
+      final subject = controller();
+      final pending = subject.dispatch(
+        PromptAgentIntent(prompt: 'hi', sessionId: 's1', turnIndex: 0),
+        ZfaContext.root(),
+      );
+
+      expect(
+        subject.state.value.activeSlice,
+        isA<AsyncSliceLoading<AgentSessionDocument>>(),
+      );
+
+      final result = await pending;
+      expect(result.isOk, isTrue, reason: '${result.errorOrNull}');
+      final slice = subject.state.value.activeSlice;
+      expect(slice, isA<AsyncSliceReady<AgentSessionDocument>>());
+      expect(
+        (slice as AsyncSliceReady<AgentSessionDocument>).data.sessionId,
+        's1',
+      );
+    });
+
+    test('a cancelled prompt settles activeSlice failed', () async {
+      final subject = controller();
+      final cancellation = CancellationToken()..cancel();
+
+      final result = await subject.dispatch(
+        PromptAgentIntent(prompt: 'hi', sessionId: 's1', turnIndex: 0),
+        ZfaContext.root(cancellation: cancellation),
+      );
+
+      expect(result.isErr, isTrue);
+      expect(
+        subject.state.value.activeSlice,
+        isA<AsyncSliceFailed<AgentSessionDocument>>(),
+      );
+    });
+
+    test(
+      'dispatch(approve) settles submitSlice and keeps the bool outcome',
+      () async {
+        final subject = controller();
+        final pending = subject.dispatch(
+          ApproveToolIntent(toolCallId: 'missing'),
+          ZfaContext.root(),
+        );
+
+        expect(subject.state.value.submitSlice, isA<AsyncSliceLoading<void>>());
+
+        final result = await pending;
+        expect(result.isOk, isTrue, reason: '${result.errorOrNull}');
+        // No pending gate carried that id, so the use case answered `false`.
+        expect(result.valueOrNull, isFalse);
+        expect(subject.state.value.submitSlice, isA<AsyncSliceReady<void>>());
+      },
+    );
+
+    test(
+      'dispatch(reject) settles submitSlice and keeps the bool outcome',
+      () async {
+        final subject = controller();
+        final pending = subject.dispatch(
+          RejectToolIntent(toolCallId: 'missing', reason: 'not wanted'),
+          ZfaContext.root(),
+        );
+
+        expect(subject.state.value.submitSlice, isA<AsyncSliceLoading<void>>());
+
+        final result = await pending;
+        expect(result.isOk, isTrue, reason: '${result.errorOrNull}');
+        expect(result.valueOrNull, isFalse);
+        expect(subject.state.value.submitSlice, isA<AsyncSliceReady<void>>());
+      },
+    );
   });
 }
