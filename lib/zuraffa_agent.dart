@@ -39,6 +39,11 @@ export 'src/extensions/zuraffa_extension.dart';
 export 'src/pi_bridge/pi_runtime_adapter.dart';
 export 'src/pi_bridge/pi_session_sync.dart';
 
+// Tool wire boundary: fromWire validation, approval policy, context
+// propagation (#210, ZAG-006).
+export 'src/pi_bridge/builtin_pi_usecase_tools.dart';
+export 'src/pi_bridge/pi_tool_wire_bridge.dart';
+
 // ZfaContext <-> pi bridge: cancellation, deadline and cost accounting
 // (ZAG-004, issue #212).
 export 'src/pi_bridge/pi_context_adapter.dart';
