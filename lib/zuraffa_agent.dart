@@ -69,6 +69,8 @@ export 'src/domain/intents/tool_approval_intent.dart';
 
 // Turn-driving use cases (issue #214, ZAG-008).
 export 'src/domain/usecases/prompt_and_steer_usecases.dart';
+// Tool-approval use cases over the generated intents (issue #218, ZAG-009).
+export 'src/domain/usecases/tool_approval_usecases.dart';
 
 // Governance entities + value objects (issue #205, constitution IX).
 export 'src/governance/entities/agent_audit_record.dart';
