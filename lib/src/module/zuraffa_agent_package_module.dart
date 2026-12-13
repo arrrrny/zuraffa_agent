@@ -2,6 +2,7 @@
 import 'package:zuraffa/zuraffa.dart';
 
 import '../di/zuraffa_agent_package_registrar.dart';
+import '../runtime/agent_reactions.dart';
 
 /// Runtime module of the `zuraffa_agent` package.
 ///
@@ -19,5 +20,12 @@ class ZuraffaAgentPackageModule extends ZfaModule {
   @override
   void registerDescriptors(ZfaTypeRegistry registry) {
     registerZuraffaAgentPackage(registry);
+  }
+
+  /// Contributes the package's choreography to the bootstrap's reaction bus
+  /// (ZAG-013): the built-in agent rules are registered once the bus exists.
+  @override
+  void configure(ZfaBootstrapBuilder builder) {
+    builder.registerReaction(registerDefaultAgentReactions);
   }
 }
