@@ -566,13 +566,7 @@ class AbortTurnIntent
         ZorphyBoundedWireEncodable,
         ZorphyIntentDigestible,
         AgentTurnIntent {
-  AbortTurnIntent({
-    this.reason,
-    required this.sessionId,
-    required this.turnIndex,
-  });
-
-  final String? reason;
+  AbortTurnIntent({required this.sessionId, required this.turnIndex});
 
   final String sessionId;
 
@@ -627,12 +621,7 @@ class AbortTurnIntent
     }
     if (mode == ZorphyWireMode.strict) {
       for (final key in rawMap.keys) {
-        if (!<String>{
-          'reason',
-          'sessionId',
-          'turnIndex',
-          'kind',
-        }.contains(key)) {
+        if (!<String>{'sessionId', 'turnIndex', 'kind'}.contains(key)) {
           violations.add(
             FieldViolation(
               path: '/${ZorphyPatchWire.pointerToken(key)}',
@@ -643,11 +632,6 @@ class AbortTurnIntent
           );
         }
       }
-    }
-    final Object? raw_reason = rawMap['reason'];
-    String? _reason;
-    if (raw_reason != null) {
-      _reason = _boundaryAs<String>(raw_reason, '/reason', violations);
     }
     final Object? raw_sessionId = rawMap['sessionId'];
     final String? _sessionId = _boundaryAs<String>(
@@ -668,11 +652,7 @@ class AbortTurnIntent
       );
     }
     return BoundaryOk<AbortTurnIntent>(
-      AbortTurnIntent(
-        reason: _reason,
-        sessionId: _sessionId!,
-        turnIndex: _turnIndex!,
-      ),
+      AbortTurnIntent(sessionId: _sessionId!, turnIndex: _turnIndex!),
     );
   }
 
@@ -688,20 +668,12 @@ class AbortTurnIntent
     }
     return <String, Object?>{
       'kind': 'abort_turn_intent',
-      'reason': (() {
-        final _reason = this.reason;
-        return _reason == null ? null : _reason;
-      })(),
       'sessionId': this.sessionId,
       'turnIndex': this.turnIndex,
     };
   }
 
   String intentDigest() => ZorphyIntentDigest.compute(intentName, {
-    'reason': (() {
-      final _reason = this.reason;
-      return _reason == null ? null : _reason;
-    })(),
     'sessionId': this.sessionId,
     'turnIndex': this.turnIndex,
   });
@@ -884,7 +856,6 @@ class AgentTurnIntentWireFixtures {
     maps.add(Map<String, Object?>.of(base2)..remove('turnIndex'));
     maps.add(Map<String, Object?>.of(base2)..['turnIndex'] = 'not-an-int');
     final base3 = validMap(seed: 3);
-    maps.add(Map<String, Object?>.of(base3)..['reason'] = 12345);
     maps.add(Map<String, Object?>.of(base3)..remove('sessionId'));
     maps.add(Map<String, Object?>.of(base3)..['sessionId'] = 12345);
     maps.add(Map<String, Object?>.of(base3)..remove('turnIndex'));
@@ -1039,7 +1010,6 @@ class AbortTurnIntentMockData {
 
   static AbortTurnIntent single({int seed = 0, int depth = 0}) {
     return AbortTurnIntent(
-      reason: 'reason-${seed}',
       sessionId: 'sessionid-${seed}',
       turnIndex: seed % 97 + 781,
     );
@@ -1071,7 +1041,6 @@ class AbortTurnIntentWireFixtures {
   static List<Map<String, Object?>> corruptMaps() {
     final base = validMap();
     final maps = <Map<String, Object?>>[];
-    maps.add(Map<String, Object?>.of(base)..['reason'] = 12345);
     maps.add(Map<String, Object?>.of(base)..remove('sessionId'));
     maps.add(Map<String, Object?>.of(base)..['sessionId'] = 12345);
     maps.add(Map<String, Object?>.of(base)..remove('turnIndex'));

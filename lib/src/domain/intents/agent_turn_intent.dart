@@ -28,6 +28,4 @@ abstract class $FollowUpAgentIntent implements $AgentTurnIntent {
 }
 
 @ZorphyIntent(replaySafe: true, name: 'abort_turn')
-abstract class $AbortTurnIntent implements $AgentTurnIntent {
-  String? get reason;
-}
+abstract class $AbortTurnIntent implements $AgentTurnIntent {}

@@ -165,11 +165,7 @@ void main() {
       turnIndex: 2,
       prompt: 'hello',
     );
-    final abort = AbortTurnIntent(
-      sessionId: 'session-1',
-      turnIndex: 2,
-      reason: 'user cancelled',
-    );
+    final abort = AbortTurnIntent(sessionId: 'session-1', turnIndex: 2);
 
     test('descriptors carry the declared name and replay-safety decision', () {
       _expectDescriptor(AgentTurnIntent.descriptor, 'agent_turn');
@@ -183,16 +179,6 @@ void main() {
       for (final intent in <AgentTurnIntent>[prompt, steer, followUp, abort]) {
         _expectWireRoundTrip(AgentTurnIntent.fromWire, intent);
       }
-    });
-
-    test('an omitted optional field round-trips as an explicit null', () {
-      final noReason = AbortTurnIntent(sessionId: 'session-1', turnIndex: 2);
-      expect(noReason.toWire().containsKey('reason'), isTrue);
-      expect(noReason.toWire()['reason'], isNull);
-      final decoded = AgentTurnIntent.fromWire(noReason.toWire());
-      expect(decoded.isOk, isTrue);
-      expect(decoded.valueOrNull, isA<AbortTurnIntent>());
-      expect((decoded.valueOrNull! as AbortTurnIntent).reason, isNull);
     });
 
     test('boundary rejects malformed wire input', () {
@@ -298,6 +284,22 @@ void main() {
 
     test('the variant round-trips through the root wire decoder', () {
       _expectWireRoundTrip(ContextMaintenanceIntent.fromWire, compact);
+    });
+
+    test('an omitted optional field round-trips as an explicit null', () {
+      final withoutTarget = CompactSessionIntent(
+        sessionId: 'session-1',
+        strategy: 'summarize',
+      );
+      expect(withoutTarget.toWire().containsKey('targetTokens'), isTrue);
+      expect(withoutTarget.toWire()['targetTokens'], isNull);
+      final decoded = ContextMaintenanceIntent.fromWire(withoutTarget.toWire());
+      expect(decoded.isOk, isTrue);
+      expect(decoded.valueOrNull, isA<CompactSessionIntent>());
+      expect(
+        (decoded.valueOrNull! as CompactSessionIntent).targetTokens,
+        isNull,
+      );
     });
 
     test('boundary rejects malformed wire input', () {
