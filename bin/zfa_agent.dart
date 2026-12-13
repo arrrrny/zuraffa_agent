@@ -1,0 +1,498 @@
+/// `zfa_agent` — the zuraffa_agent CLI and background daemon (ZAG-015).
+///
+/// One-shot/interactive runs:
+///
+///     zfa_agent run --prompt "summarize the repo"
+///
+/// Headless daemon serving a live session to attached clients:
+///
+///     zfa_agent serve --session s1 --port 0 --token "$ZFA_AGENT_DAEMON_TOKEN"
+///     zfa_agent attach --port 43121 --token "$ZFA_AGENT_DAEMON_TOKEN"
+///
+/// Exit codes follow the Zuraffa protocol: 0 success, 1 task/audit failure,
+/// 2 usage, 3 drift (protocol mismatch), 4 session lock conflict.
+library;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:zuraffa_agent/zuraffa_agent.dart';
+
+/// The package version reported by `zfa_agent version`.
+const String zfaAgentVersion = '8.0.0-dev.4';
+
+/// A usage error: the command could not run as invoked (exit code 2).
+final class ZfaAgentUsageException implements Exception {
+  /// Creates a usage error with [message].
+  const ZfaAgentUsageException(this.message);
+
+  /// What was wrong with the invocation.
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// Everything the CLI needs to build an agent.
+final class ZfaAgentLaunchOptions {
+  /// Creates launch options.
+  const ZfaAgentLaunchOptions({
+    required this.sessionId,
+    required this.workingDirectory,
+  });
+
+  /// The session identity the run/daemon serves.
+  final String sessionId;
+
+  /// The working directory stamped onto the session document.
+  final String workingDirectory;
+}
+
+/// Builds the pi [Agent] a command runs.
+typedef ZfaAgentFactory = Agent Function(ZfaAgentLaunchOptions options);
+
+/// Injectable seams for the CLI (tests supply fake agents, sinks and signals).
+final class ZfaAgentCliHost {
+  /// Creates a host.
+  const ZfaAgentCliHost({
+    this.agentFactory,
+    this.out,
+    this.err,
+    this.shutdownSignal,
+    this.lockDirectory,
+    this.log,
+  });
+
+  /// Builds the agent; defaults to the environment-configured pi agent.
+  final ZfaAgentFactory? agentFactory;
+
+  /// Receives normal output (defaults to stdout).
+  final void Function(String text)? out;
+
+  /// Receives error output (defaults to stderr).
+  final void Function(String text)? err;
+
+  /// Resolves on the operator's shutdown request (defaults to SIGINT/SIGTERM).
+  final Future<void> Function()? shutdownSignal;
+
+  /// Where the session lock files live.
+  final String? lockDirectory;
+
+  /// Receives daemon log lines.
+  final void Function(String line)? log;
+}
+
+/// Runs the CLI and returns its Zuraffa exit code.
+Future<int> runZfaAgentCli(
+  List<String> args, {
+  ZfaAgentCliHost host = const ZfaAgentCliHost(),
+}) async {
+  final out = host.out ?? stdout.write;
+  final err = host.err ?? stderr.write;
+  try {
+    final parsed = _ParsedArgs.parse(args);
+    if (parsed.help) {
+      out(_usage);
+      return ZfaAgentExitCodes.success;
+    }
+    final command = parsed.positional.isEmpty ? null : parsed.positional.first;
+    switch (command) {
+      case null:
+        out(_usage);
+        return ZfaAgentExitCodes.success;
+      case 'version':
+        out('zfa_agent $zfaAgentVersion\n');
+        return ZfaAgentExitCodes.success;
+      case 'run':
+        return await _runCommand(parsed, host, out, err);
+      case 'serve':
+        return await _serveCommand(parsed, host, out, err);
+      case 'attach':
+        return await _attachCommand(parsed, host, out, err);
+      default:
+        throw ZfaAgentUsageException('unknown command "$command"');
+    }
+  } on ZfaAgentUsageException catch (error) {
+    err('${error.message}\n\n$_usage');
+    return ZfaAgentExitCodes.usage;
+  } on AgentSessionLockException catch (error) {
+    err('$error\n');
+    return ZfaAgentExitCodes.sessionLock;
+  } on Object catch (error, stackTrace) {
+    err('$error\n$stackTrace\n');
+    return ZfaAgentExitCodes.failure;
+  }
+}
+
+/// The `dart run bin/zfa_agent.dart` entrypoint.
+Future<void> main(List<String> args) async {
+  exitCode = await runZfaAgentCli(args);
+}
+
+Future<int> _runCommand(
+  _ParsedArgs parsed,
+  ZfaAgentCliHost host,
+  void Function(String) out,
+  void Function(String) err,
+) async {
+  final prompt = parsed.flags['prompt'];
+  if (prompt == null || prompt.isEmpty) {
+    throw const ZfaAgentUsageException('run requires --prompt <text>');
+  }
+  final sessionId = parsed.flags['session'] ?? 'default';
+  final lock = await AgentSessionLock.acquire(
+    sessionId,
+    directory: host.lockDirectory,
+  );
+  try {
+    final agent = _buildAgent(host, sessionId);
+    var lastText = '';
+    final unsubscribe = agent.subscribe((event) {
+      if (event is MessageUpdate) {
+        final message = event.message;
+        if (message is AssistantMessage) {
+          final text = message.content
+              .whereType<TextBlock>()
+              .map((block) => block.text)
+              .join();
+          if (text.startsWith(lastText)) {
+            out(text.substring(lastText.length));
+          } else {
+            out('\n$text');
+          }
+          lastText = text;
+        }
+      } else if (event is ToolExecutionStart) {
+        out('\n[tool] ${event.toolName}\n');
+      } else if (event is AgentEnd) {
+        out('\n');
+      }
+    });
+    try {
+      await agent.prompt(prompt);
+      return ZfaAgentExitCodes.success;
+    } finally {
+      unsubscribe();
+    }
+  } finally {
+    await lock.release();
+  }
+}
+
+Future<int> _serveCommand(
+  _ParsedArgs parsed,
+  ZfaAgentCliHost host,
+  void Function(String) out,
+  void Function(String) err,
+) async {
+  final token = _token(parsed);
+  final sessionId = parsed.flags['session'] ?? 'default';
+  final port = _intFlag(parsed, 'port') ?? 0;
+  final address = _addressFlag(parsed);
+  if (!address.isLoopback && parsed.flags['allow-remote'] != 'true') {
+    throw ZfaAgentUsageException(
+      'refusing to bind ${address.address}: the daemon token travels in '
+      'cleartext; pass --allow-remote to expose the daemon anyway',
+    );
+  }
+  if (!address.isLoopback) {
+    err(
+      'warning: binding ${address.address} without TLS: every attached client '
+      'sends the daemon token in cleartext\n',
+    );
+  }
+  final agent = _buildAgent(host, sessionId);
+  final daemon = AgentDaemonServer(
+    agent: agent,
+    sessionId: sessionId,
+    authToken: token,
+    workingDirectory: Directory.current.path,
+    address: address,
+    port: port,
+    modelId: Platform.environment['ZFA_AGENT_MODEL_ID'] ?? 'unknown',
+    providerId: Platform.environment['ZFA_AGENT_MODEL_PROVIDER'] ?? 'unknown',
+    maxClients: _intFlag(parsed, 'max-clients') ?? 16,
+    lockDirectory: host.lockDirectory,
+    log: host.log,
+  );
+  await daemon.start();
+  out(
+    'listening on ${daemon.address.address}:${daemon.boundPort} '
+    'session=$sessionId protocol=$agentDaemonProtocolVersion\n',
+  );
+  try {
+    await (host.shutdownSignal ?? _defaultShutdownSignal)();
+  } finally {
+    await daemon.stop();
+  }
+  return ZfaAgentExitCodes.success;
+}
+
+Future<int> _attachCommand(
+  _ParsedArgs parsed,
+  ZfaAgentCliHost host,
+  void Function(String) out,
+  void Function(String) err,
+) async {
+  final token = _token(parsed);
+  final port = _intFlag(parsed, 'port');
+  if (port == null) {
+    throw const ZfaAgentUsageException('attach requires --port <n>');
+  }
+  final address = _addressFlag(parsed).address;
+  final entity = parsed.flags['entity'] ?? 'session';
+  final protocol = _intFlag(parsed, 'protocol') ?? agentDaemonProtocolVersion;
+  final clientId = parsed.flags['client-id'];
+  final stopAfter = _intFlag(parsed, 'count');
+
+  try {
+    if (entity == 'tool') {
+      final client = await AgentDaemonClient.attachTool(
+        host: address,
+        port: port,
+        token: token,
+        clientId: clientId,
+        protocol: protocol,
+      );
+      return await _streamAttached(client, host, out, err, stopAfter);
+    }
+    if (entity != 'session') {
+      throw ZfaAgentUsageException('unknown entity "$entity"');
+    }
+    final client = await AgentDaemonClient.attachSession(
+      host: address,
+      port: port,
+      token: token,
+      clientId: clientId,
+      protocol: protocol,
+    );
+    return await _streamAttached(client, host, out, err, stopAfter);
+  } on SocketException catch (error) {
+    err('cannot reach the daemon: ${error.message}\n');
+    return ZfaAgentExitCodes.failure;
+  }
+}
+
+Future<int> _streamAttached<T>(
+  AgentDaemonClient<T> client,
+  ZfaAgentCliHost host,
+  void Function(String) out,
+  void Function(String) err,
+  int? stopAfter,
+) async {
+  try {
+    await client.ready;
+  } on AgentDaemonException catch (error) {
+    await client.close();
+    if (error.code == 'protocol_mismatch') {
+      err('$error\n');
+      return ZfaAgentExitCodes.drift;
+    }
+    err('$error\n');
+    return ZfaAgentExitCodes.failure;
+  }
+  out(
+    'attached to ${client.serverId} '
+    'protocol=${client.protocol} entity=${client.entity.name}\n',
+  );
+  var seen = 0;
+  Object? streamError;
+  final finished = Completer<void>();
+  final subscription = client.patches.listen(
+    (patch) {
+      out('${json.encode(patch.toWire())}\n');
+      seen++;
+      if (stopAfter != null && seen >= stopAfter && !finished.isCompleted) {
+        finished.complete();
+      }
+    },
+    onDone: () {
+      if (!finished.isCompleted) finished.complete();
+    },
+    onError: (Object error) {
+      streamError = error;
+      if (!finished.isCompleted) finished.complete();
+    },
+  );
+  await Future.any(<Future<void>>[
+    finished.future,
+    (host.shutdownSignal ?? _defaultShutdownSignal)(),
+  ]);
+  await subscription.cancel();
+  await client.close();
+  if (streamError != null) {
+    err('$streamError\n');
+    return ZfaAgentExitCodes.failure;
+  }
+  return ZfaAgentExitCodes.success;
+}
+
+Agent _buildAgent(ZfaAgentCliHost host, String sessionId) {
+  final factory = host.agentFactory ?? _environmentAgent;
+  return factory(
+    ZfaAgentLaunchOptions(
+      sessionId: sessionId,
+      workingDirectory: Directory.current.path,
+    ),
+  );
+}
+
+/// Builds pi's agent from the host environment.
+///
+/// The wrapper owns no provider clients (pi does), so this is the one place
+/// the CLI names pi's construction surface: provider/model from
+/// `ZFA_AGENT_MODEL_PROVIDER`/`ZFA_AGENT_MODEL_ID`, the key from
+/// `ZFA_AGENT_API_KEY` or pi's `<PROVIDER>_API_KEY`.
+Agent _environmentAgent(ZfaAgentLaunchOptions options) {
+  final environment = Platform.environment;
+  final provider = environment['ZFA_AGENT_MODEL_PROVIDER'] ?? 'openai';
+  final modelId = environment['ZFA_AGENT_MODEL_ID'];
+  if (modelId == null || modelId.isEmpty) {
+    throw const ZfaAgentUsageException(
+      'ZFA_AGENT_MODEL_ID is not set (or inject an agent factory)',
+    );
+  }
+  final contextWindow =
+      int.tryParse(environment['ZFA_AGENT_CONTEXT_WINDOW'] ?? '') ?? 128000;
+  return Agent(
+    model: Model(
+      provider: provider,
+      modelId: modelId,
+      contextWindow: contextWindow,
+    ),
+    systemPrompt: environment['ZFA_AGENT_SYSTEM_PROMPT'],
+    getApiKey: (provider) async =>
+        environment['ZFA_AGENT_API_KEY'] ??
+        environment['${provider.toUpperCase().replaceAll('-', '_')}_API_KEY'],
+  );
+}
+
+String _token(_ParsedArgs parsed) {
+  final token =
+      parsed.flags['token'] ?? Platform.environment['ZFA_AGENT_DAEMON_TOKEN'];
+  if (token == null || token.isEmpty) {
+    throw const ZfaAgentUsageException(
+      'a daemon token is required: pass --token or set ZFA_AGENT_DAEMON_TOKEN',
+    );
+  }
+  return token;
+}
+
+int? _intFlag(_ParsedArgs parsed, String name) {
+  final raw = parsed.flags[name];
+  if (raw == null) return null;
+  final value = int.tryParse(raw);
+  if (value == null) {
+    throw ZfaAgentUsageException('--$name expects an integer, got "$raw"');
+  }
+  return value;
+}
+
+InternetAddress _addressFlag(_ParsedArgs parsed) {
+  final raw = parsed.flags['host'] ?? '127.0.0.1';
+  final address = InternetAddress.tryParse(raw);
+  if (address == null) {
+    throw ZfaAgentUsageException('--host expects an IP address, got "$raw"');
+  }
+  return address;
+}
+
+Future<void> _defaultShutdownSignal() {
+  final completer = Completer<void>();
+  final subscriptions = <StreamSubscription<ProcessSignal>>[];
+  for (final signal in <ProcessSignal>[
+    ProcessSignal.sigint,
+    ProcessSignal.sigterm,
+  ]) {
+    subscriptions.add(
+      signal.watch().listen((_) {
+        if (!completer.isCompleted) completer.complete();
+      }),
+    );
+  }
+  return completer.future.whenComplete(() async {
+    for (final subscription in subscriptions) {
+      await subscription.cancel();
+    }
+  });
+}
+
+final class _ParsedArgs {
+  _ParsedArgs(this.positional, this.flags);
+
+  final List<String> positional;
+  final Map<String, String> flags;
+
+  bool get help => flags.containsKey('help') || flags.containsKey('h');
+
+  static _ParsedArgs parse(List<String> args) {
+    final positional = <String>[];
+    final flags = <String, String>{};
+    for (var i = 0; i < args.length; i++) {
+      final arg = args[i];
+      if (arg == '--') {
+        positional.addAll(args.skip(i + 1));
+        break;
+      }
+      if (arg == '-h') {
+        flags['help'] = 'true';
+        continue;
+      }
+      if (!arg.startsWith('--')) {
+        positional.add(arg);
+        continue;
+      }
+      final equals = arg.indexOf('=');
+      if (equals >= 0) {
+        flags[arg.substring(2, equals)] = arg.substring(equals + 1);
+        continue;
+      }
+      final name = arg.substring(2);
+      if (name == 'help' || name == 'allow-remote') {
+        flags[name] = 'true';
+        continue;
+      }
+      if (i + 1 >= args.length) {
+        throw ZfaAgentUsageException('missing value for --$name');
+      }
+      flags[name] = args[++i];
+    }
+    return _ParsedArgs(positional, flags);
+  }
+}
+
+const String _usage =
+    '''
+zfa_agent $zfaAgentVersion
+
+Usage: zfa_agent <command> [options]
+
+Commands:
+  run     One-shot agent run.
+          --prompt <text>   The prompt to run (required).
+          --session <id>    Session identity (default: default).
+
+  serve   Background daemon exposing the live session.
+          --session <id>    Session identity (default: default).
+          --host <ip>       Bind address (default: 127.0.0.1).
+          --allow-remote    Permit a non-loopback --host (the token is
+                            sent in cleartext without TLS).
+          --port <n>        Bind port (default: 0, ephemeral).
+          --token <t>       Daemon token (or ZFA_AGENT_DAEMON_TOKEN).
+          --max-clients <n> Concurrent attach cap (default: 16).
+
+  attach  Attach to a running daemon over SocketZfaLink.
+          --port <n>        Daemon port (required).
+          --host <ip>       Daemon address (default: 127.0.0.1).
+          --token <t>       Daemon token (or ZFA_AGENT_DAEMON_TOKEN).
+          --entity <e>      session | tool (default: session).
+          --client-id <id>  Reconnect as an existing client.
+          --protocol <n>    Override the protocol version (drift check).
+          --count <n>       Detach after n patches.
+
+  version Print the CLI version.
+  help    Print this help.
+
+Exit codes: 0 success, 1 failure, 2 usage, 3 drift, 4 session lock.
+''';

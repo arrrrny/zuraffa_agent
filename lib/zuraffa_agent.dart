@@ -28,6 +28,9 @@ export 'src/runtime/agent_isolate_worker.dart';
 // Durability: the isolate's turns under the kernel WAL + supervisor
 // (ZAG-012, issue #216).
 export 'src/runtime/agent_supervisor_runner.dart';
+// CLI + background daemon: authenticated, versioned SocketZfaLink attach
+// (ZAG-015, issue #221).
+export 'src/runtime/agent_daemon_server.dart';
 
 // Configuration + host-injection ports (FR-006).
 export 'src/config/agent_port_registry.dart';
