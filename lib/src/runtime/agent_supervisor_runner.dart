@@ -360,8 +360,9 @@ final class AgentSupervisorRunner {
     var lowestPending = 0;
     for (final record in records) {
       if (record.status == ZfaWalStatus.committed) {
-        if (record.sequence > highestCommitted)
+        if (record.sequence > highestCommitted) {
           highestCommitted = record.sequence;
+        }
       } else if (lowestPending == 0 || record.sequence < lowestPending) {
         lowestPending = record.sequence;
       }
