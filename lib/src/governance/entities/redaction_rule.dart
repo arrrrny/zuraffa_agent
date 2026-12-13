@@ -4,14 +4,13 @@
 import 'package:zorphy_annotation/zorphy_annotation.dart';
 
 part 'redaction_rule.zorphy.dart';
-part 'redaction_rule.g.dart';
 
 /// RedactionRule value object (issue #205, data-model.md).
 ///
 /// A named PII pattern and its replacement token, applied by the afterTool
 /// hooks and the secret scrubber (FR-003). A pattern that fails to compile
 /// fails closed (FR-003).
-@Zorphy(generateJson: true, generateCompareTo: true)
+@ZorphyValue()
 abstract class $RedactionRule {
   String get name;
   String get pattern;

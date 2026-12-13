@@ -106,7 +106,7 @@ class EvalAdapter {
     final reports = <AgentEvaluationReport>[];
     var seq = 0;
     for (final c in cases) {
-      final report = AgentEvaluationReport(
+      final report = AgentEvaluationReport.fromTrusted(
         id: 'eval-${suite.name}-${seq++}',
         at: DateTime.now().toUtc(),
         suite: suite.name,

@@ -23,7 +23,7 @@ GovernancePolicy _policy({
   List<RiskTier> approval = const [],
   int? threshold,
   List<RedactionRule> rules = const [],
-}) => GovernancePolicy(
+}) => GovernancePolicy.fromTrusted(
   id: 'p',
   toolAllowList: allow,
   toolDenyList: deny,
@@ -125,7 +125,7 @@ void main() {
           _policy(
             allow: ['t'],
             rules: [
-              RedactionRule(
+              RedactionRule.fromTrusted(
                 name: 'email',
                 pattern: r'\S+@\S+\.\S+',
                 replacement: '[REDACTED:email]',
@@ -284,7 +284,13 @@ void main() {
 class _ThrowingScrubber extends SecretScrubber {
   _ThrowingScrubber()
     : super(
-        rules: [RedactionRule(name: 'x', pattern: r'.*', replacement: 'y')],
+        rules: [
+          RedactionRule.fromTrusted(
+            name: 'x',
+            pattern: r'.*',
+            replacement: 'y',
+          ),
+        ],
       );
 
   @override
