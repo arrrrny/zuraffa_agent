@@ -587,12 +587,11 @@ void main() {
       );
       await driver.ready;
       addTearDown(driver.close);
-      driver.prompt('go');
-      await _waitFor(
-        () => rig.agent.isRunning,
-        reason: 'the serve run should start',
-      );
 
+      // Attach before the run starts: an attached client first receives a
+      // snapshot of the current document, so attaching mid-run makes the
+      // patch count racy. A fresh attach sees exactly one live patch: the
+      // streaming text.
       final attachOut = StringBuffer();
       final attachHost = cli.ZfaAgentCliHost(
         out: attachOut.write,
@@ -607,8 +606,16 @@ void main() {
         '--count',
         '1',
       ], host: attachHost);
+      await _waitFor(
+        () => attachOut.toString().contains('attached to'),
+        reason: 'the attach client should connect before the run starts',
+      );
 
-      await pumpEventQueue();
+      driver.prompt('go');
+      await _waitFor(
+        () => rig.agent.isRunning,
+        reason: 'the serve run should start',
+      );
       rig.text('attached text');
 
       expect(await attach, ZfaAgentExitCodes.success);
