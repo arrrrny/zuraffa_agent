@@ -1,0 +1,18 @@
+import 'package:zorphy_annotation/zorphy_annotation.dart';
+
+part 'context_maintenance_intent.zorphy.dart';
+
+/// Context-window maintenance commands.
+///
+/// Compaction rewrites derived context from durable entries; replaying it
+/// yields the same compacted view, so it is replay safe.
+@ZorphyIntent(replaySafe: true, name: 'context_maintenance')
+abstract class $ContextMaintenanceIntent {
+  String get sessionId;
+}
+
+@ZorphyIntent(replaySafe: true, name: 'compact_session')
+abstract class $CompactSessionIntent implements $ContextMaintenanceIntent {
+  String get strategy;
+  int? get targetTokens;
+}
