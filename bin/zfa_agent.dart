@@ -96,13 +96,17 @@ Future<int> runZfaAgentCli(
       out(_usage);
       return ZfaAgentExitCodes.success;
     }
+    if (parsed.version) {
+      out('zrf $zfaAgentVersion\n');
+      return ZfaAgentExitCodes.success;
+    }
     final command = parsed.positional.isEmpty ? null : parsed.positional.first;
     switch (command) {
       case null:
         out(_usage);
         return ZfaAgentExitCodes.success;
       case 'version':
-        out('zfa_agent $zfaAgentVersion\n');
+        out('zrf $zfaAgentVersion\n');
         return ZfaAgentExitCodes.success;
       case 'run':
         return await _runCommand(parsed, host, out, err);
@@ -426,6 +430,8 @@ final class _ParsedArgs {
 
   bool get help => flags.containsKey('help') || flags.containsKey('h');
 
+  bool get version => flags.containsKey('version');
+
   static _ParsedArgs parse(List<String> args) {
     final positional = <String>[];
     final flags = <String, String>{};
@@ -449,7 +455,7 @@ final class _ParsedArgs {
         continue;
       }
       final name = arg.substring(2);
-      if (name == 'help' || name == 'allow-remote') {
+      if (name == 'help' || name == 'allow-remote' || name == 'version') {
         flags[name] = 'true';
         continue;
       }
@@ -464,9 +470,9 @@ final class _ParsedArgs {
 
 const String _usage =
     '''
-zfa_agent $zfaAgentVersion
+zrf $zfaAgentVersion
 
-Usage: zfa_agent <command> [options]
+Usage: zrf <command> [options]
 
 Commands:
   run     One-shot agent run.
@@ -492,6 +498,8 @@ Commands:
           --count <n>       Detach after n patches.
 
   version Print the CLI version.
+  --version
+          Print the CLI version (same as `version`).
   help    Print this help.
 
 Exit codes: 0 success, 1 failure, 2 usage, 3 drift, 4 session lock.
