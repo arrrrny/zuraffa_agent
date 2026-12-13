@@ -54,6 +54,15 @@ void main() {
       expect(lifecycle.calls, ['opening', 'closed']);
     });
   });
+  group('pi bridge export', () {
+    test('the pi construction seam is exported from src/pi_bridge/', () {
+      // Issue #236: the public surface exposes the seam homed under
+      // lib/src/pi_bridge/; constructing through the exported type keeps the
+      // export path honest at compile time.
+      const PiRuntimeAdapter adapter = DefaultPiRuntimeAdapter();
+      expect(adapter, isA<PiRuntimeAdapter>());
+    });
+  });
 }
 
 AgentRuntimeConfig _config({String? provider, String? modelId}) =>
