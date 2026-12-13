@@ -36,7 +36,7 @@ export 'src/extensions/extension_bootstrap.dart';
 export 'src/extensions/zuraffa_extension.dart';
 
 // pi construction boundary (FR-005).
-export 'src/pi/pi_runtime_adapter.dart';
+export 'src/pi_bridge/pi_runtime_adapter.dart';
 
 // Zorphy-generated data entities (constitution IX).
 export 'src/domain/entities/agent_artifact_descriptor/agent_artifact_descriptor.dart';
