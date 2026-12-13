@@ -37,6 +37,7 @@ export 'src/extensions/zuraffa_extension.dart';
 
 // pi construction boundary (FR-005).
 export 'src/pi_bridge/pi_runtime_adapter.dart';
+export 'src/pi_bridge/pi_session_sync.dart';
 
 // ZfaContext <-> pi bridge: cancellation, deadline and cost accounting
 // (ZAG-004, issue #212).
