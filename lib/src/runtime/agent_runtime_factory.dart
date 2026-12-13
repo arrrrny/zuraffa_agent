@@ -13,7 +13,7 @@ import '../config/agent_port_registry.dart';
 import '../domain/entities/agent_runtime_config/agent_runtime_config.dart';
 import '../extensions/extension_bootstrap.dart';
 import '../extensions/zuraffa_extension.dart';
-import '../pi/pi_runtime_adapter.dart';
+import '../pi_bridge/pi_runtime_adapter.dart';
 
 /// Opens pi runtimes from injected configuration.
 class AgentRuntimeFactory {

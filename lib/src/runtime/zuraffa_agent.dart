@@ -11,7 +11,7 @@ import 'package:pi/pi.dart';
 import '../config/agent_port_registry.dart';
 import '../domain/entities/agent_runtime_config/agent_runtime_config.dart';
 import '../extensions/zuraffa_extension.dart';
-import '../pi/pi_runtime_adapter.dart';
+import '../pi_bridge/pi_runtime_adapter.dart';
 import 'agent_runtime_factory.dart';
 
 /// Opens pi runtimes behind the Zuraffa DI seam.
