@@ -310,7 +310,10 @@ void main() {
       expect(await env.fileExists(path), isTrue);
       expect(await env.readFile(path), 'hello parity');
 
-      final shell = await env.exec('cat note.txt', workingDirectory: dir.path);
+      final shell = await env.exec(
+        '${Platform.isWindows ? 'type' : 'cat'} note.txt',
+        workingDirectory: dir.path,
+      );
       expect(shell.exitCode, 0);
       expect(shell.stdout.trim(), 'hello parity');
 
@@ -328,8 +331,12 @@ void main() {
         Uri.parse('package:pi/pi.dart'),
       );
       expect(libUri, isNotNull, reason: 'package:pi must resolve');
-      final libDir = File.fromUri(libUri!).parent;
-      final packageRoot = libDir.parent;
+      var packageRoot = File.fromUri(libUri!).parent;
+      while (!await File('${packageRoot.path}/pubspec.yaml').exists() &&
+          packageRoot.parent.path != packageRoot.path) {
+        packageRoot = packageRoot.parent;
+      }
+      final libDir = Directory('${packageRoot.path}/lib');
 
       final offenders = <String>[];
       await for (final entity in libDir.list(recursive: true)) {
@@ -359,7 +366,13 @@ void main() {
     test(
       'zuraffa_agent resolves pi, Zuraffa v8 and Zorphy v3 from hosted',
       () async {
-        final pubspec = await File('pubspec.yaml').readAsString();
+        final selfUri = await Isolate.resolvePackageUri(
+          Uri.parse('package:zuraffa_agent/zuraffa_agent.dart'),
+        );
+        expect(selfUri, isNotNull, reason: 'package:zuraffa_agent resolves');
+        final pubspec = await File(
+          '${File.fromUri(selfUri!).parent.parent.path}/pubspec.yaml',
+        ).readAsString();
 
         expect(
           pubspec,
