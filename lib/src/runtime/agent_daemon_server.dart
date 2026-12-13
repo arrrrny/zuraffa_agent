@@ -109,36 +109,42 @@ final class AgentSessionLock {
     String sessionId, {
     String? directory,
   }) async {
-    if (_held.contains(sessionId)) {
+    // Reserve the id synchronously: the OS lock is per-process, so two
+    // concurrent acquires in this process would both pass a later check.
+    if (!_held.add(sessionId)) {
       throw AgentSessionLockException(sessionId);
     }
-    final dir =
-        directory ??
-        Platform.environment['ZFA_AGENT_LOCK_DIR'] ??
-        '${Directory.systemTemp.path}${Platform.pathSeparator}zfa_agent_locks';
-    await Directory(dir).create(recursive: true);
-    final safe = sessionId.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
-    final file = File('$dir${Platform.pathSeparator}$safe.lock');
-    final handle = await file.open(mode: FileMode.append);
     try {
-      await handle.lock();
-    } on FileSystemException {
-      await handle.close();
-      throw AgentSessionLockException(
-        sessionId,
-        holder: await _readHolder(file),
-      );
-    }
-    _held.add(sessionId);
-    try {
-      await handle.setPosition(0);
-      await handle.truncate(0);
-      await handle.writeString('pid=$pid\n');
-      await handle.flush();
+      final dir =
+          directory ??
+          Platform.environment['ZFA_AGENT_LOCK_DIR'] ??
+          '${Directory.systemTemp.path}${Platform.pathSeparator}zfa_agent_locks';
+      await Directory(dir).create(recursive: true);
+      final safe = sessionId.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+      final file = File('$dir${Platform.pathSeparator}$safe.lock');
+      final handle = await file.open(mode: FileMode.append);
+      try {
+        await handle.lock();
+      } on FileSystemException {
+        await handle.close();
+        throw AgentSessionLockException(
+          sessionId,
+          holder: await _readHolder(file),
+        );
+      }
+      try {
+        await handle.setPosition(0);
+        await handle.truncate(0);
+        await handle.writeString('pid=$pid\n');
+        await handle.flush();
+      } on Object {
+        // The lock is held; a failed diagnostic write must not release it.
+      }
+      return AgentSessionLock._(sessionId, handle);
     } on Object {
-      // The lock is held; a failed diagnostic write must not release it.
+      _held.remove(sessionId);
+      rethrow;
     }
-    return AgentSessionLock._(sessionId, handle);
   }
 
   static Future<String?> _readHolder(File file) async {
@@ -349,57 +355,84 @@ final class AgentDaemonServer {
         directory: lockDirectory,
       );
       _server = await ServerSocket.bind(address, port);
+      _server!.listen(
+        _onAccept,
+        onError: (Object error) => _log('accept error: $error'),
+      );
+      _log(
+        'daemon ${_shortId(_serverId)} listening on '
+        '${address.address}:${_server!.port} session=$sessionId '
+        'protocol=$agentDaemonProtocolVersion',
+      );
+
+      _store = ZfaStore(
+        registry: ZfaTypeRegistry([
+          AgentSessionDocument.descriptor,
+          ToolExecutionRecord.descriptor,
+        ]),
+      );
+      final control = ReceivePort();
+      final sessionIn = ReceivePort();
+      final toolIn = ReceivePort();
+      _control = control;
+      _sessionIn = sessionIn;
+      _toolIn = toolIn;
+      control.cast<AgentIsolateEvent>().listen(_onControl);
+      sessionIn.listen(_onSessionFrame);
+      toolIn.listen(_onToolFrame);
+
+      final worker = AgentIsolateWorker(
+        agent: agent,
+        store: _store!,
+        sessionId: sessionId,
+        workingDirectory: workingDirectory,
+        modelId: modelId,
+        providerId: providerId,
+        scheduler: scheduler,
+        patchWindow: patchWindow,
+      );
+      _worker = worker;
+      worker.start(
+        AgentIsolateBootstrap(
+          control: control.sendPort,
+          sessionPatches: sessionIn.sendPort,
+          toolPatches: toolIn.sendPort,
+        ),
+      );
+      await _ready.future;
     } on Object {
-      await _lock?.release();
-      _lock = null;
-      _started = false;
+      await _abandonStart();
       rethrow;
     }
-    _server!.listen(
-      _onAccept,
-      onError: (Object error) => _log('accept error: $error'),
-    );
-    _log(
-      'daemon ${_shortId(_serverId)} listening on '
-      '${address.address}:${_server!.port} session=$sessionId '
-      'protocol=$agentDaemonProtocolVersion',
-    );
+  }
 
-    _store = ZfaStore(
-      registry: ZfaTypeRegistry([
-        AgentSessionDocument.descriptor,
-        ToolExecutionRecord.descriptor,
-      ]),
-    );
-    final control = ReceivePort();
-    final sessionIn = ReceivePort();
-    final toolIn = ReceivePort();
-    _control = control;
-    _sessionIn = sessionIn;
-    _toolIn = toolIn;
-    control.cast<AgentIsolateEvent>().listen(_onControl);
-    sessionIn.listen(_onSessionFrame);
-    toolIn.listen(_onToolFrame);
-
-    final worker = AgentIsolateWorker(
-      agent: agent,
-      store: _store!,
-      sessionId: sessionId,
-      workingDirectory: workingDirectory,
-      modelId: modelId,
-      providerId: providerId,
-      scheduler: scheduler,
-      patchWindow: patchWindow,
-    );
-    _worker = worker;
-    worker.start(
-      AgentIsolateBootstrap(
-        control: control.sendPort,
-        sessionPatches: sessionIn.sendPort,
-        toolPatches: toolIn.sendPort,
-      ),
-    );
-    await _ready.future;
+  /// Releases everything a failed [start] already acquired: clients, the
+  /// bound socket, the worker, the control ports and the session lock.
+  Future<void> _abandonStart() async {
+    _started = false;
+    for (final client in List<_DaemonClient>.of(_clients)) {
+      await client.close();
+    }
+    _clients.clear();
+    await _server?.close();
+    _server = null;
+    final worker = _worker;
+    _worker = null;
+    if (worker != null) {
+      try {
+        await worker.stop();
+      } on Object {
+        // The worker is already failing; releasing the rest matters more.
+      }
+    }
+    _control?.close();
+    _control = null;
+    _sessionIn?.close();
+    _sessionIn = null;
+    _toolIn?.close();
+    _toolIn = null;
+    await _lock?.release();
+    _lock = null;
   }
 
   /// Runs one prompt turn, serialized behind any active run.
@@ -433,6 +466,13 @@ final class AgentDaemonServer {
     _stopping = true;
     _log('daemon stopping');
     for (final client in List<_DaemonClient>.of(_clients)) {
+      // Tell an attached client the link is ending on purpose: the socket's
+      // done event never reaches the patch stream behind SocketZfaLink, so
+      // this frame is what lets `attach` exit instead of waiting for SIGINT.
+      if (client.authenticated && !client.closed) {
+        client.send(<String, Object?>{'type': 'bye'});
+        await client.tail;
+      }
       await client.close();
     }
     _clients.clear();
@@ -459,6 +499,19 @@ final class AgentDaemonServer {
 
   void _onAccept(Socket socket) {
     if (_stopping) {
+      socket.destroy();
+      return;
+    }
+    // The attach cap is checked again after the handshake, but a connection
+    // that never authenticates still holds a socket, a timer and a client
+    // entry for the whole handshake timeout: bound those too.
+    final pending = _clients
+        .where((client) => !client.authenticated && !client.closed)
+        .length;
+    if (pending >= maxClients) {
+      _log(
+        'rejecting connection: $pending handshakes pending (max $maxClients)',
+      );
       socket.destroy();
       return;
     }
@@ -865,6 +918,12 @@ final class AgentDaemonClient<T> {
           );
           _error = error;
           if (!_welcome.isCompleted) _welcome.completeError(error);
+          return emptyPatch();
+        }
+        if (type == 'bye') {
+          // The daemon is stopping: end the patch stream so an attached
+          // consumer sees done instead of a silently dead socket.
+          unawaited(_patches.close());
           return emptyPatch();
         }
         return decoder(wire);

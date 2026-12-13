@@ -190,6 +190,18 @@ Future<int> _serveCommand(
   final sessionId = parsed.flags['session'] ?? 'default';
   final port = _intFlag(parsed, 'port') ?? 0;
   final address = _addressFlag(parsed);
+  if (!address.isLoopback && parsed.flags['allow-remote'] != 'true') {
+    throw ZfaAgentUsageException(
+      'refusing to bind ${address.address}: the daemon token travels in '
+      'cleartext; pass --allow-remote to expose the daemon anyway',
+    );
+  }
+  if (!address.isLoopback) {
+    err(
+      'warning: binding ${address.address} without TLS: every attached client '
+      'sends the daemon token in cleartext\n',
+    );
+  }
   final agent = _buildAgent(host, sessionId);
   final daemon = AgentDaemonServer(
     agent: agent,
@@ -198,6 +210,8 @@ Future<int> _serveCommand(
     workingDirectory: Directory.current.path,
     address: address,
     port: port,
+    modelId: Platform.environment['ZFA_AGENT_MODEL_ID'] ?? 'unknown',
+    providerId: Platform.environment['ZFA_AGENT_MODEL_PROVIDER'] ?? 'unknown',
     maxClients: _intFlag(parsed, 'max-clients') ?? 16,
     lockDirectory: host.lockDirectory,
     log: host.log,
@@ -283,6 +297,7 @@ Future<int> _streamAttached<T>(
     'protocol=${client.protocol} entity=${client.entity.name}\n',
   );
   var seen = 0;
+  Object? streamError;
   final finished = Completer<void>();
   final subscription = client.patches.listen(
     (patch) {
@@ -296,17 +311,20 @@ Future<int> _streamAttached<T>(
       if (!finished.isCompleted) finished.complete();
     },
     onError: (Object error) {
-      err('$error\n');
+      streamError = error;
       if (!finished.isCompleted) finished.complete();
     },
   );
-  if (stopAfter != null) {
-    await finished.future;
-  } else {
-    await (host.shutdownSignal ?? _defaultShutdownSignal)();
-  }
+  await Future.any(<Future<void>>[
+    finished.future,
+    (host.shutdownSignal ?? _defaultShutdownSignal)(),
+  ]);
   await subscription.cancel();
   await client.close();
+  if (streamError != null) {
+    err('$streamError\n');
+    return ZfaAgentExitCodes.failure;
+  }
   return ZfaAgentExitCodes.success;
 }
 
@@ -431,7 +449,7 @@ final class _ParsedArgs {
         continue;
       }
       final name = arg.substring(2);
-      if (name == 'help') {
+      if (name == 'help' || name == 'allow-remote') {
         flags[name] = 'true';
         continue;
       }
@@ -458,6 +476,8 @@ Commands:
   serve   Background daemon exposing the live session.
           --session <id>    Session identity (default: default).
           --host <ip>       Bind address (default: 127.0.0.1).
+          --allow-remote    Permit a non-loopback --host (the token is
+                            sent in cleartext without TLS).
           --port <n>        Bind port (default: 0, ephemeral).
           --token <t>       Daemon token (or ZFA_AGENT_DAEMON_TOKEN).
           --max-clients <n> Concurrent attach cap (default: 16).

@@ -177,6 +177,26 @@ void main() {
       expect(err.toString(), contains('provider exploded'));
     });
 
+    test('serve refuses a non-loopback bind without --allow-remote', () async {
+      final err = StringBuffer();
+      final host = cli.ZfaAgentCliHost(
+        agentFactory: (_) => throw StateError('must not build an agent'),
+        err: err.write,
+      );
+
+      expect(
+        await cli.runZfaAgentCli(<String>[
+          'serve',
+          '--token',
+          't',
+          '--host',
+          '0.0.0.0',
+        ], host: host),
+        ZfaAgentExitCodes.usage,
+      );
+      expect(err.toString(), contains('cleartext'));
+    });
+
     test('a locked session exits 4', () async {
       final lock = await AgentSessionLock.acquire(
         'locked-session',
@@ -440,6 +460,63 @@ void main() {
     });
 
     test(
+      'attach ends when the daemon stops instead of waiting for a signal',
+      () async {
+        final out = StringBuffer();
+        final attach = cli.runZfaAgentCli(
+          <String>[
+            'attach',
+            '--port',
+            '${daemon.boundPort}',
+            '--token',
+            _token,
+          ],
+          host: cli.ZfaAgentCliHost(
+            out: out.write,
+            shutdownSignal: () => Completer<void>().future,
+          ),
+        );
+        await _waitFor(() => out.toString().contains('attached to'));
+        await daemon.stop();
+        expect(
+          await attach.timeout(const Duration(seconds: 5)),
+          ZfaAgentExitCodes.success,
+        );
+      },
+    );
+
+    test('pre-auth connections are bounded by maxClients', () async {
+      final cappedRig = _AgentRig();
+      addTearDown(cappedRig.dispose);
+      final capped = AgentDaemonServer(
+        agent: cappedRig.agent,
+        sessionId: 'capped',
+        authToken: _token,
+        lockDirectory: tempDir.path,
+        maxClients: 1,
+      );
+      await capped.start();
+      addTearDown(capped.stop);
+
+      final first = await Socket.connect('127.0.0.1', capped.boundPort);
+      addTearDown(first.destroy);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      var closed = false;
+      final second = await Socket.connect('127.0.0.1', capped.boundPort);
+      second.listen(
+        (_) {},
+        onDone: () => closed = true,
+        onError: (Object _) => closed = true,
+      );
+      await _waitFor(
+        () => closed,
+        reason: 'the excess pre-auth connection should be dropped',
+      );
+      expect(capped.clientCount, 0);
+    });
+
+    test(
       'an unauthenticated control connection cannot shut the daemon down',
       () async {
         final socket = await Socket.connect('127.0.0.1', daemon.boundPort);
@@ -453,6 +530,24 @@ void main() {
         await socket.close();
       },
     );
+  });
+
+  group('session lock', () {
+    test('a concurrent acquire of the same session in one process is '
+        'refused', () async {
+      final outcomes = await Future.wait<Object?>([
+        for (var i = 0; i < 2; i++)
+          AgentSessionLock.acquire(
+            'racy',
+            directory: tempDir.path,
+          ).then<Object?>((lock) => lock, onError: (Object error) => error),
+      ]);
+      final locks = outcomes.whereType<AgentSessionLock>().toList();
+      final errors = outcomes.whereType<AgentSessionLockException>().toList();
+      expect(locks, hasLength(1));
+      expect(errors, hasLength(1));
+      addTearDown(locks.single.release);
+    });
   });
 
   group('CLI serve + attach', () {
