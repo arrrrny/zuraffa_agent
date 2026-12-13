@@ -224,6 +224,7 @@ class MockPiProvider {
   final MockScenarioPolicy policy;
   final List<MockRequest> _requests = <MockRequest>[];
   int _cursor = 0;
+  int _committedTurns = 0;
   int _inputTokens = 0;
   int _outputTokens = 0;
 
@@ -244,6 +245,7 @@ class MockPiProvider {
   /// can replay the exact same run.
   void reset({bool clearRequests = true}) {
     _cursor = 0;
+    _committedTurns = 0;
     _inputTokens = 0;
     _outputTokens = 0;
     if (clearRequests) _requests.clear();
@@ -253,6 +255,10 @@ class MockPiProvider {
   LoopStreamFn get loopStreamFn => call;
 
   /// This provider as the positional `Agent(streamFn:)` callback.
+  ///
+  /// That callback shape carries no API key and no abort signal, so
+  /// [MockRequest.apiKeyProvided] is always false and a gated turn cannot be
+  /// aborted through it; use [call] (or [loopStreamFn]) when either matters.
   Stream<AgentEvent> Function(AgentContext, AgentLoopConfig) get streamFn =>
       (AgentContext context, AgentLoopConfig config) =>
           call(context: context, config: config, apiKey: '', abortSignal: null);
@@ -299,7 +305,7 @@ class MockPiProvider {
     final crashPolicy = currentPolicy is CrashAfterScenario
         ? currentPolicy
         : null;
-    final crash = crashPolicy != null && callIndex >= crashPolicy.turns;
+    final crash = crashPolicy != null && _committedTurns >= crashPolicy.turns;
     final afterCommit = crash && crashPolicy.afterCommit;
 
     final content = <dynamic>[];
@@ -310,13 +316,13 @@ class MockPiProvider {
       ),
     );
 
-    // Gated turn: wait for the gate, the abort signal, or forever.
-    if (turn.gate != null || abortSignal != null) {
-      final waits = <Future<void>>[
-        if (turn.gate != null) turn.gate!.future,
-        if (abortSignal != null) abortSignal.future,
-      ];
-      await Future.any(waits);
+    // A gated turn waits for its gate or the abort signal; a plain turn
+    // streams right away (an abort is still honored between chunks below).
+    final gate = turn.gate;
+    if (gate != null) {
+      await (abortSignal == null
+          ? gate.future
+          : Future.any(<Future<void>>[gate.future, abortSignal.future]));
     }
     if (abortSignal?.isCompleted ?? false) return;
 
@@ -358,6 +364,7 @@ class MockPiProvider {
         usage: usage,
       ),
     );
+    _committedTurns++;
     if (crash && afterCommit) {
       throw const MockPiCrash('crash after commit: MessageEnd was emitted');
     }
@@ -381,7 +388,7 @@ class MockPiProvider {
           arguments: corruptReason != null
               ? <String, dynamic>{
                   '__corrupt_boundary__': corruptReason,
-                  'raw': arguments,
+                  'raw': jsonEncode(arguments),
                 }
               : arguments,
         );

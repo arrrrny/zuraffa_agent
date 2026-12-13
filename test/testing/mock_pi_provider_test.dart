@@ -221,6 +221,8 @@ void main() {
           'strict',
           prepare: (args) {
             if (args.containsKey('__corrupt_boundary__')) {
+              // `raw` is the encoded payload on every corrupt path.
+              expect(args['raw'], isA<String>());
               throw FormatException(
                 'invalid arguments: ${args['__corrupt_boundary__']}',
               );
@@ -303,11 +305,14 @@ void main() {
           )
           .timeout(const Duration(milliseconds: 20))
           .toList();
-      // Let the timeout fire, then release the generator so the cancelled
-      // subscription can finish draining.
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-      gate.complete();
+      // Release the generator on a LATER timer deadline than the timeout.
+      // Timers fire in deadline order even when the host stalls, so the
+      // timeout is always observed first and the cancelled subscription can
+      // then finish draining; a plain delay before completing the gate races
+      // wall-clock scheduling instead.
+      final release = Timer(const Duration(milliseconds: 200), gate.complete);
       await expectLater(timed, throwsA(isA<TimeoutException>()));
+      release.cancel();
       expect(provider.callCount, 1);
     });
 
@@ -329,6 +334,23 @@ void main() {
       gate.complete();
       final events = await future;
       expect(events.whereType<MessageEnd>().single, isNotNull);
+    });
+
+    test('a plain turn streams while the abort signal is live', () async {
+      // pi's Agent always passes a live abort completer: a turn with no gate
+      // must stream instead of waiting for an abort that never comes.
+      final abort = Completer<void>();
+      final provider = MockPiProvider(turns: <MockTurn>[MockTurn.text('ok')]);
+
+      final events = await turnLoop(
+        _context(),
+        _config(),
+        streamFn: provider.call,
+        abortSignal: abort,
+      ).toList();
+
+      final message = events.whereType<MessageEnd>().single.message;
+      expect((message as AssistantMessage).text, 'ok');
     });
 
     test('an abort signal cancels a gated turn without an end event', () async {
@@ -423,6 +445,47 @@ void main() {
             .toList(),
         throwsA(isA<MockPiCrash>()),
       );
+    });
+
+    test('aborted calls do not advance the crash threshold', () async {
+      final abort = Completer<void>();
+      final provider = MockPiProvider(
+        policy: const CrashAfterScenario.fromTrusted(
+          turns: 1,
+          afterCommit: false,
+        ),
+        turns: <MockTurn>[
+          MockTurn.gated(gate: Completer<void>()),
+          MockTurn.text('ok'),
+        ],
+      );
+
+      final aborted = <AgentEvent>[];
+      final done = Completer<void>();
+      provider
+          .call(
+            context: _context(),
+            config: _config(),
+            apiKey: '',
+            abortSignal: abort,
+          )
+          .listen(aborted.add, onDone: done.complete);
+      await Future<void>.delayed(Duration.zero);
+      abort.complete();
+      await done.future;
+      expect(aborted.whereType<MessageEnd>(), isEmpty);
+
+      // Zero turns committed so far: the next call must not crash.
+      final events = await provider
+          .call(
+            context: _context(),
+            config: _config(),
+            apiKey: '',
+            abortSignal: null,
+          )
+          .toList();
+      final message = events.whereType<MessageEnd>().single.message;
+      expect((message as AssistantMessage).text, 'ok');
     });
 
     test('a crashed run resumes from its committed messages', () async {
