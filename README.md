@@ -49,26 +49,28 @@ until both have happened the URL returns 404. Pull requests gate on
 
 ```yaml
 dependencies:
-  zuraffa_agent: ^7.3.8
+  zuraffa_agent: ^8.0.0-dev.4
 ```
 
 ```dart
 import 'package:zuraffa_agent/zuraffa_agent.dart';
 ```
 
-The engine is organized as inside-out slices over typed ports:
+The wrapper is organized around pi's runtime:
 
-- **missions / engine** — the mission runner and engine loop with a typed
-  event bus.
-- **session storage** — pluggable persistence (in-memory, JSONL, Hive) with
-  compaction.
-- **llm** — provider configuration over a swappable transport port.
-- **mcp** — Model Context Protocol client plumbing and tool bridging.
-- **eval** — scenario-driven evaluation with graders and reports.
-- **di** — Zuraffa-style composition-root registration.
-
-See the `zuraffa` package for the underlying UseCase/Result/DI
-foundations.
+- **runtime** — `AgentRuntimeFactory` / `ZuraffaAgent` facade over pi's own
+  `Conversation`, plus the isolate worker, supervisor runner and daemon server.
+- **pi bridge** — `PiRuntimeAdapter` (the only pi construction boundary),
+  `PiContextAdapter`, `PiEventPatchProjector`, `PiToolWireBridge` and
+  `PiSessionSync` (pi's JSONL tree → `ZfaStore` projection).
+- **ports / config** — seven technology-agnostic host-injection ports and the
+  `AgentPortRegistry`.
+- **extensions** — the one `ZuraffaExtension` seam and its bootstrap.
+- **governance, approvals, artifacts, MCP, eval, observability** — the #205
+  capability slice, installed through that seam.
+- **migration** — `LegacySessionMigrator` for v7 JSONL sessions; see
+  [`docs/migration-v7-to-v1.md`](docs/migration-v7-to-v1.md) for the v7 → v1
+  code and data migration guide.
 
 ## Installing the `zrf` CLI
 
