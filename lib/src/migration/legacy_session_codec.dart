@@ -64,7 +64,7 @@ class LegacySessionFile {
   final String? activeLeafId;
 
   /// Raw entry maps, in file order, with header/meta lines removed.
-  final List<Map<String, dynamic>> entries;
+  final List<Map<String, Object?>> entries;
 
   /// 1-based line the tear scan stopped at, when the tail was corrupt.
   final int? tearLineNumber;
@@ -82,7 +82,7 @@ abstract final class LegacySessionCodec {
   static LegacySessionFile parse(List<String> lines) {
     int? headerVersion;
     String? activeLeafId;
-    final entries = <Map<String, dynamic>>[];
+    final entries = <Map<String, Object?>>[];
     int? tearLineNumber;
     String? tearReason;
 
@@ -90,9 +90,9 @@ abstract final class LegacySessionCodec {
       final line = lines[i].trim();
       if (line.isEmpty) continue;
 
-      Map<String, dynamic> json;
+      Map<String, Object?> json;
       try {
-        json = Map<String, dynamic>.from(jsonDecode(line) as Map);
+        json = Map<String, Object?>.from(jsonDecode(line) as Map);
       } on Object catch (error) {
         tearLineNumber = i + 1;
         tearReason = 'Malformed JSON at line ${i + 1}: $error';
@@ -100,7 +100,7 @@ abstract final class LegacySessionCodec {
       }
 
       if (json.containsKey('_schema')) {
-        final schema = Map<String, dynamic>.from(json['_schema'] as Map);
+        final schema = Map<String, Object?>.from(json['_schema'] as Map);
         headerVersion =
             schema['schemaVersion'] as int? ?? legacySessionSchemaVersion;
         if (headerVersion > legacySessionSchemaVersion) {
@@ -156,13 +156,13 @@ abstract final class LegacySessionCodec {
   }) {
     // The v7 store kept entries in a Map keyed by id: a repeated id updated the
     // value in place. Mirror that (last value wins, first position kept).
-    final deduped = <String, Map<String, dynamic>>{};
+    final deduped = <String, Map<String, Object?>>{};
     for (final entry in file.entries) {
-      deduped[entry['id'] as String] = Map<String, dynamic>.of(entry);
+      deduped[entry['id'] as String] = Map<String, Object?>.of(entry);
     }
     final duplicateEntryCount = file.entries.length - deduped.length;
 
-    final byId = <String, Map<String, dynamic>>{
+    final byId = <String, Map<String, Object?>>{
       for (final entry in deduped.values) entry['id'] as String: entry,
     };
 
@@ -180,9 +180,9 @@ abstract final class LegacySessionCodec {
       }
     }
 
-    final turnByMessageId = <String, Map<String, dynamic>>{};
-    final usageByTurnNumber = <int, List<Map<String, dynamic>>>{};
-    final usageByParentId = <String, List<Map<String, dynamic>>>{};
+    final turnByMessageId = <String, Map<String, Object?>>{};
+    final usageByTurnNumber = <int, List<Map<String, Object?>>>{};
+    final usageByParentId = <String, List<Map<String, Object?>>>{};
     for (final entry in deduped.values) {
       switch (_legacyType(entry)) {
         case 'turn':
@@ -223,7 +223,7 @@ abstract final class LegacySessionCodec {
       parentId: '',
       timestamp: migratedAt,
       customType: migrationMarkerType,
-      data: <String, dynamic>{
+      data: <String, Object?>{
         'sourceSchemaVersion': file.schemaVersion,
         'targetRuntime': 'pi',
         'targetSchemaVersion': piSessionProjectionVersion,
@@ -273,10 +273,10 @@ abstract final class LegacySessionCodec {
   }
 
   static SessionTreeEntry _toPiEntry(
-    Map<String, dynamic> raw, {
-    required Map<String, Map<String, dynamic>> turnByMessageId,
-    required Map<int, List<Map<String, dynamic>>> usageByTurnNumber,
-    required Map<String, List<Map<String, dynamic>>> usageByParentId,
+    Map<String, Object?> raw, {
+    required Map<String, Map<String, Object?>> turnByMessageId,
+    required Map<int, List<Map<String, Object?>>> usageByTurnNumber,
+    required Map<String, List<Map<String, Object?>>> usageByParentId,
   }) {
     final id = raw['id'] as String;
     final parentId = raw['parentId'] as String? ?? '';
@@ -293,9 +293,9 @@ abstract final class LegacySessionCodec {
         // One usage record can be reachable twice: the turn it belongs to
         // lists this message, and the record is also parented to it. Sum it
         // once, keyed by the record id.
-        final usages = <Map<String, dynamic>>[];
+        final usages = <Map<String, Object?>>[];
         final seenUsageIds = <String>{};
-        for (final usage in <Map<String, dynamic>>[
+        for (final usage in <Map<String, Object?>>[
           if (turnNumber is int) ...?usageByTurnNumber[turnNumber],
           ...?usageByParentId[id],
         ]) {
@@ -374,7 +374,7 @@ abstract final class LegacySessionCodec {
           parentId: parentId,
           timestamp: timestamp,
           customType: record['customType'] as String? ?? 'legacy.custom',
-          data: <String, dynamic>{'payload': record['payload']},
+          data: <String, Object?>{'payload': record['payload']},
         );
       case 'turn':
       case 'turnRecord':
@@ -392,7 +392,7 @@ abstract final class LegacySessionCodec {
           parentId: parentId,
           timestamp: timestamp,
           customType: 'legacy.toolInvocation',
-          data: <String, dynamic>{
+          data: <String, Object?>{
             'record': raw['record'],
             'arguments': raw['arguments'],
             'artifactRefs': raw['artifactRefs'],
@@ -413,15 +413,15 @@ abstract final class LegacySessionCodec {
           parentId: parentId,
           timestamp: timestamp,
           customType: 'legacy.unknown',
-          data: <String, dynamic>{'legacyType': _legacyType(raw), 'raw': raw},
+          data: <String, Object?>{'legacyType': _legacyType(raw), 'raw': raw},
         );
     }
   }
 
   static AgentMessage _message(
-    Map<String, dynamic> message, {
-    required Map<String, dynamic>? turn,
-    required List<Map<String, dynamic>> usages,
+    Map<String, Object?> message, {
+    required Map<String, Object?>? turn,
+    required List<Map<String, Object?>> usages,
   }) {
     final role = message['role'] as String? ?? 'user';
     switch (role) {
@@ -459,13 +459,13 @@ abstract final class LegacySessionCodec {
     }
   }
 
-  static List<dynamic> _blocks(dynamic rawContent, {required bool rich}) {
+  static List<Object?> _blocks(Object? rawContent, {required bool rich}) {
     final items = rawContent is String
-        ? <dynamic>[rawContent]
+        ? <Object?>[rawContent]
         : rawContent is List
         ? rawContent
-        : const <dynamic>[];
-    final blocks = <dynamic>[];
+        : const <Object?>[];
+    final blocks = <Object?>[];
     for (final item in items) {
       if (item is String) {
         blocks.add(TextBlock(item));
@@ -475,7 +475,7 @@ abstract final class LegacySessionCodec {
         blocks.add(TextBlock('$item'));
         continue;
       }
-      final block = Map<String, dynamic>.from(item);
+      final block = Map<String, Object?>.from(item);
       final type = block['_type'] as String? ?? block['type'] as String?;
       switch (type) {
         case 'text':
@@ -517,7 +517,7 @@ abstract final class LegacySessionCodec {
     return blocks;
   }
 
-  static Usage _usage(List<Map<String, dynamic>> usages) {
+  static Usage _usage(List<Map<String, Object?>> usages) {
     var input = 0;
     var output = 0;
     var cacheRead = 0;
@@ -550,7 +550,7 @@ abstract final class LegacySessionCodec {
     };
   }
 
-  static String _compactionSummary(Map<String, dynamic> summary) {
+  static String _compactionSummary(Map<String, Object?> summary) {
     final buffer = <String>[];
     final planState = summary['planState'];
     if (planState is String && planState.isNotEmpty) {
@@ -569,13 +569,13 @@ abstract final class LegacySessionCodec {
     return buffer.join('\n');
   }
 
-  static String _legacyType(Map<String, dynamic> raw) =>
+  static String _legacyType(Map<String, Object?> raw) =>
       raw['_type'] as String? ?? raw['type'] as String? ?? 'unknown';
 
-  static Map<String, dynamic> _map(dynamic value) =>
-      value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};
+  static Map<String, Object?> _map(Object? value) =>
+      value is Map ? Map<String, Object?>.from(value) : <String, Object?>{};
 
-  static List<String> _strings(dynamic value) => value is List
+  static List<String> _strings(Object? value) => value is List
       ? value.whereType<String>().toList(growable: false)
       : const <String>[];
 }

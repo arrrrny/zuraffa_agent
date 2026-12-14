@@ -79,7 +79,7 @@ class ApprovalGate {
     final AgentApprovalRequest agentRequest = AgentApprovalRequest(
       id: request.toolName,
       prompt: 'Approve ${request.tier.name}-tier tool "${request.toolName}"?',
-      details: Map<String, dynamic>.from(request.args),
+      details: Map<String, Object?>.from(request.args),
     );
 
     final ApprovalDecision decision;

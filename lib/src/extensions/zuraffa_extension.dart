@@ -34,7 +34,7 @@ class ZuraffaExtension {
   transformContext;
 
   /// Composed into `AgentOptions.convertToLlm`.
-  final Future<List<Map<String, dynamic>>> Function(List<AgentMessage>)?
+  final Future<List<Map<String, Object?>>> Function(List<AgentMessage>)?
   convertToLlm;
 
   const ZuraffaExtension({

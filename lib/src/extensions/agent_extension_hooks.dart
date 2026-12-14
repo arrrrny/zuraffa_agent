@@ -16,7 +16,7 @@ class AgentExtensionHooks {
     bool Function()? isAborted,
   })?
   transformContext;
-  final Future<List<Map<String, dynamic>>> Function(List<AgentMessage>)?
+  final Future<List<Map<String, Object?>>> Function(List<AgentMessage>)?
   convertToLlm;
 
   const AgentExtensionHooks({

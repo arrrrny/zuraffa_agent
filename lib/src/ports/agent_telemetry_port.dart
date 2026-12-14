@@ -8,7 +8,7 @@ library;
 /// A telemetry span the host records.
 class AgentSpan {
   final String name;
-  final Map<String, dynamic> attributes;
+  final Map<String, Object?> attributes;
 
   const AgentSpan(this.name, {this.attributes = const {}});
 }
@@ -16,7 +16,7 @@ class AgentSpan {
 /// A telemetry event the host records.
 class AgentTelemetryEvent {
   final String name;
-  final Map<String, dynamic> attributes;
+  final Map<String, Object?> attributes;
 
   const AgentTelemetryEvent(this.name, {this.attributes = const {}});
 }

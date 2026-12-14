@@ -409,8 +409,34 @@ final class _SideEffectUseCase extends ZfaUseCase<ZorphyIntentBase, void> {
   final String _intentName;
   final Map<String, _Binding> _bindings;
 
+  /// Keeps the [Result] channel single-layered.
+  ///
+  /// The kernel [ZfaUseCase.call] wraps [execute]'s value in `Ok`, but this
+  /// use case's [execute] already answers a [Result]: inheriting that template
+  /// would hand [ZfaSupervisor.dispatch] an `Ok(Ok(null))` and `_dispatch` reads
+  /// only the outer `errorOrNull`, so an inner `Err` would read as success.
+  /// Folding here (the same cancellation checkpoint and typed-failure fold as
+  /// the kernel template, without the extra wrap) keeps the channel honest.
   @override
-  Future<void> execute(ZorphyIntentBase intent, ZfaContext context) {
+  Future<Result<void, AppFailure>> call(
+    ZorphyIntentBase intent,
+    ZfaContext context,
+  ) async {
+    try {
+      context.throwIfCancelled();
+      return await execute(intent, context);
+    } on ZfaContextAbortedException catch (aborted) {
+      return Result<void, AppFailure>.err(aborted.failure);
+    } on AppFailure catch (failure) {
+      return Result<void, AppFailure>.err(failure);
+    }
+  }
+
+  @override
+  Future<Result<void, AppFailure>> execute(
+    ZorphyIntentBase intent,
+    ZfaContext context,
+  ) async {
     final binding = _bindings[_intentName];
     if (binding == null) {
       throw AppFailure.unexpected(
@@ -419,6 +445,7 @@ final class _SideEffectUseCase extends ZfaUseCase<ZorphyIntentBase, void> {
             '$_intentName (${intent.runtimeType}).',
       );
     }
-    return binding.sideEffect(intent);
+    await binding.sideEffect(intent);
+    return Result<void, AppFailure>.ok(null);
   }
 }

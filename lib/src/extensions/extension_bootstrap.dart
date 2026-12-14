@@ -86,7 +86,7 @@ class ExtensionBootstrap {
     };
   }
 
-  Future<List<Map<String, dynamic>>> Function(List<AgentMessage>)?
+  Future<List<Map<String, Object?>>> Function(List<AgentMessage>)?
   _composeConvert(List<ZuraffaExtension> extensions) {
     // convertToLlm maps messages -> provider JSON; chaining its map output back
     // through another converter is not meaningful, so the first non-null hook
