@@ -109,6 +109,16 @@ void main() {
       expect(message.text, 'looking');
     });
 
+    test('a usage record linked by turn and parent is counted once', () {
+      final a2 = mapping.entries.whereType<MessageEntry>().firstWhere(
+        (entry) => entry.id == 'a2',
+      );
+      final message = a2.message as AssistantMessage;
+
+      expect(message.usage?.inputTokens, 7);
+      expect(message.usage?.outputTokens, 3);
+    });
+
     test('tool results keep the call identity and error flag', () {
       final tr1 = mapping.entries.whereType<MessageEntry>().firstWhere(
         (entry) => entry.id == 'tr1',

@@ -27,8 +27,18 @@ Future<void> main(List<String> argv) async {
       case '--no-project':
         project = false;
       case '--session-id':
+        if (i + 1 >= argv.length) {
+          stderr.writeln('--session-id needs a value');
+          exitCode = 2;
+          return;
+        }
         sessionId = argv[++i];
       case '--working-directory':
+        if (i + 1 >= argv.length) {
+          stderr.writeln('--working-directory needs a value');
+          exitCode = 2;
+          return;
+        }
         workingDirectory = argv[++i];
       default:
         positional.add(argv[i]);

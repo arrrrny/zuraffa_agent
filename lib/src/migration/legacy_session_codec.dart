@@ -43,7 +43,7 @@ class LegacySessionSchemaException implements Exception {
   @override
   String toString() =>
       'legacy session schemaVersion $found is newer than the supported '
-      'version $supported — downgrade is not supported';
+      'version $supported; upgrade zuraffa_agent to read it';
 }
 
 /// The parsed contents of one legacy JSONL session file.
@@ -254,8 +254,9 @@ abstract final class LegacySessionCodec {
     }
 
     final ordered = <SessionTreeEntry>[marker];
+    final onActiveBranch = activeBranch.toSet();
     for (final id in deduped.keys) {
-      if (!activeBranch.contains(id)) ordered.add(mapped[id]!);
+      if (!onActiveBranch.contains(id)) ordered.add(mapped[id]!);
     }
     for (final id in activeBranch.reversed) {
       ordered.add(mapped[id]!);
@@ -289,10 +290,19 @@ abstract final class LegacySessionCodec {
         final role = message['role'] as String? ?? 'user';
         final turn = turnByMessageId[id];
         final turnNumber = turn?['turnNumber'];
-        final usages = <Map<String, dynamic>>[
+        // One usage record can be reachable twice: the turn it belongs to
+        // lists this message, and the record is also parented to it. Sum it
+        // once, keyed by the record id.
+        final usages = <Map<String, dynamic>>[];
+        final seenUsageIds = <String>{};
+        for (final usage in <Map<String, dynamic>>[
           if (turnNumber is int) ...?usageByTurnNumber[turnNumber],
           ...?usageByParentId[id],
-        ];
+        ]) {
+          final usageId = usage['id'];
+          if (usageId is String && !seenUsageIds.add(usageId)) continue;
+          usages.add(usage);
+        }
         return MessageEntry(
           id: id,
           parentId: parentId,
