@@ -35,9 +35,9 @@ import 'package:zuraffa_browser_core/src/platform/browser_engine_driver.dart';
 import 'package:zuraffa_browser_core/testing.dart';
 // zuraffa_ui is Flutter-only at the render layer; its boundary parser is the
 // pure-Dart half of the same trust boundary, and it has no public library.
-// ignore: implementation_imports, depend_on_referenced_packages
+// ignore: implementation_imports
 import 'package:zuraffa_ui/src/ast/ui_screen_document.dart';
-// ignore: implementation_imports, depend_on_referenced_packages
+// ignore: implementation_imports
 import 'package:zuraffa_ui/src/boundary/ui_screen_boundary_parser.dart';
 
 const _sessionId = 'e2e-session';
@@ -222,6 +222,7 @@ void main() {
           );
           inspectedTitle = tab.title;
           final jsTitle = driver.evaluateJs(tab.tabId, 'document.title');
+          expect(jsTitle, 'Example Domain');
           return 'title=$jsTitle url=${tab.url}';
         },
       );
@@ -379,19 +380,20 @@ void main() {
     test('a committed turn is journaled and never replayed', () async {
       final wal = File('${scratch.path}/wal.jsonl');
       final storage = _journal(wal);
-      final runner = _runner(
-        _sessionStore(),
-        journalStorage: storage,
-        runTurn: (input) async {
-          await turnLoop(
-            _context(const <AgentTool<dynamic, dynamic>>[]),
-            _config(),
-            streamFn: MockPiProvider(
-              turns: <MockTurn>[MockTurn.text('turn done')],
-            ).call,
-          ).drain<void>();
-        },
-      );
+      final store = _sessionStore();
+      var turns = 0;
+      Future<void> runTurn(Object input) async {
+        turns++;
+        await turnLoop(
+          _context(const <AgentTool<dynamic, dynamic>>[]),
+          _config(),
+          streamFn: MockPiProvider(
+            turns: <MockTurn>[MockTurn.text('turn done')],
+          ).call,
+        ).drain<void>();
+      }
+
+      final runner = _runner(store, journalStorage: storage, runTurn: runTurn);
 
       await runner.run('do the work');
 
@@ -399,6 +401,15 @@ void main() {
       expect(wal.readAsLinesSync(), isNotEmpty);
       expect(await storage.readUncommitted(), isEmpty);
       expect(runner.crashCount, 0);
+
+      // A fresh runner over the same journal bytes sees nothing to replay.
+      final reopened = _runner(
+        store,
+        journalStorage: _journal(wal),
+        runTurn: runTurn,
+      );
+      expect(await reopened.recover(), 0);
+      expect(turns, 1, reason: 'the committed turn body did not run again');
     });
 
     test(
@@ -497,6 +508,7 @@ void main() {
           ),
         ),
       );
+      expect(_crashCount(store), 5);
     });
   });
 
