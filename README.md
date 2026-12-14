@@ -35,6 +35,12 @@ and the optional `PackageModule` registration seam. Governance policy
 
 ## Documentation
 
+- [The pi wrapper architecture](docs/pi-wrapper-architecture.md) - how `pi`
+  stays pure while `zuraffa_agent` provides the Zuraffa v8 integration
+  (`ZfaStore`, `ZfaContext`, `ZfaSupervisor` + the WAL, `zuraffa_browser_core`
+  tools and `zuraffa_ui` screens), with the capability-to-implementation map
+  and the tests that pin each claim.
+
 The dartdoc API reference for tagged releases is published at
 [arrrrny.github.io/zuraffa_agent](https://arrrrny.github.io/zuraffa_agent/)
 — rebuilt and redeployed automatically on every `v*` tag push by the
