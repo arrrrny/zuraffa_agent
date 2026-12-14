@@ -17,12 +17,15 @@ final class AgentSessionDocumentUiState
   const AgentSessionDocumentUiState.fromTrusted({
     this.editDraft,
     required this.activeSlice,
+    required this.approvalSlice,
     required this.submitSlice,
   });
 
   final ZorphyPatch<AgentSessionDocument>? editDraft;
 
   final AsyncSlice<AgentSessionDocument> activeSlice;
+
+  final AsyncSlice<void> approvalSlice;
 
   final AsyncSlice<void> submitSlice;
 
@@ -32,6 +35,8 @@ final class AgentSessionDocumentUiState
   static const String editDraftPointer = '/editDraft';
 
   static const String activeSlicePointer = '/activeSlice';
+
+  static const String approvalSlicePointer = '/approvalSlice';
 
   static const String submitSlicePointer = '/submitSlice';
 
@@ -44,15 +49,17 @@ final class AgentSessionDocumentUiState
     return other is AgentSessionDocumentUiState &&
         this.editDraft == other.editDraft &&
         this.activeSlice == other.activeSlice &&
+        this.approvalSlice == other.approvalSlice &&
         this.submitSlice == other.submitSlice;
   }
 
   @override
-  int get hashCode => Object.hashAll([editDraft, activeSlice, submitSlice]);
+  int get hashCode =>
+      Object.hashAll([editDraft, activeSlice, approvalSlice, submitSlice]);
 
   @override
   String toString() =>
-      'AgentSessionDocumentUiState(editDraft: ${editDraft}, activeSlice: ${activeSlice}, submitSlice: ${submitSlice})';
+      'AgentSessionDocumentUiState(editDraft: ${editDraft}, activeSlice: ${activeSlice}, approvalSlice: ${approvalSlice}, submitSlice: ${submitSlice})';
 
   static ZorphyBoundaryResult<AgentSessionDocumentUiState> fromWire(
     Map<String, Object?> raw, {
@@ -103,6 +110,7 @@ final class AgentSessionDocumentUiState
         if (!<String>{
           'editDraft',
           'activeSlice',
+          'approvalSlice',
           'submitSlice',
         }.contains(key)) {
           violations.add(
@@ -142,6 +150,12 @@ final class AgentSessionDocumentUiState
           activeSlicePointer,
           violations,
         );
+    final Object? raw_approvalSlice = rawMap['approvalSlice'];
+    final AsyncSlice<void>? _approvalSlice = _boundaryAs<AsyncSlice<void>>(
+      raw_approvalSlice,
+      approvalSlicePointer,
+      violations,
+    );
     final Object? raw_submitSlice = rawMap['submitSlice'];
     final AsyncSlice<void>? _submitSlice = _boundaryAs<AsyncSlice<void>>(
       raw_submitSlice,
@@ -158,6 +172,7 @@ final class AgentSessionDocumentUiState
       AgentSessionDocumentUiState.fromTrusted(
         editDraft: _editDraft,
         activeSlice: _activeSlice!,
+        approvalSlice: _approvalSlice!,
         submitSlice: _submitSlice!,
       ),
     );
@@ -175,6 +190,7 @@ final class AgentSessionDocumentUiState
       map['editDraft'] = _editDraft.toWire();
     }
     map['activeSlice'] = this.activeSlice;
+    map['approvalSlice'] = this.approvalSlice;
     map['submitSlice'] = this.submitSlice;
     return map;
   }
@@ -213,6 +229,12 @@ final class AgentSessionDocumentUiState
           activeSlice: value as AsyncSlice<AgentSessionDocument>,
         ),
       ),
+      approvalSlicePointer => ZorphyLens<AgentSessionDocumentUiState, Object?>(
+        path: approvalSlicePointer,
+        get: (root) => root.approvalSlice,
+        set: (root, value) =>
+            root.copyWith(approvalSlice: value as AsyncSlice<void>),
+      ),
       submitSlicePointer => ZorphyLens<AgentSessionDocumentUiState, Object?>(
         path: submitSlicePointer,
         get: (root) => root.submitSlice,
@@ -228,6 +250,7 @@ abstract interface class AgentSessionDocumentUiStateCopyWith {
   AgentSessionDocumentUiState call({
     ZorphyPatch<AgentSessionDocument>? editDraft,
     AsyncSlice<AgentSessionDocument>? activeSlice,
+    AsyncSlice<void>? approvalSlice,
     AsyncSlice<void>? submitSlice,
   });
 }
@@ -242,6 +265,7 @@ final class _AgentSessionDocumentUiStateCopyWith
   AgentSessionDocumentUiState call({
     Object? editDraft = _sentinel,
     Object? activeSlice,
+    Object? approvalSlice,
     Object? submitSlice,
   }) {
     _value;
@@ -252,6 +276,9 @@ final class _AgentSessionDocumentUiStateCopyWith
       activeSlice: activeSlice == null
           ? _value.activeSlice
           : activeSlice as AsyncSlice<AgentSessionDocument>,
+      approvalSlice: approvalSlice == null
+          ? _value.approvalSlice
+          : approvalSlice as AsyncSlice<void>,
       submitSlice: submitSlice == null
           ? _value.submitSlice
           : submitSlice as AsyncSlice<void>,
@@ -266,14 +293,18 @@ final class AgentSessionDocumentUiStatePatch
         const PatchValue.unchanged(),
     PatchValue<AsyncSlice<AgentSessionDocument>> activeSlice =
         const PatchValue.unchanged(),
+    PatchValue<AsyncSlice<void>> approvalSlice = const PatchValue.unchanged(),
     PatchValue<AsyncSlice<void>> submitSlice = const PatchValue.unchanged(),
   }) : editDraft = editDraft,
        activeSlice = activeSlice,
+       approvalSlice = approvalSlice,
        submitSlice = submitSlice;
 
   final PatchValue<ZorphyPatch<AgentSessionDocument>?> editDraft;
 
   final PatchValue<AsyncSlice<AgentSessionDocument>> activeSlice;
+
+  final PatchValue<AsyncSlice<void>> approvalSlice;
 
   final PatchValue<AsyncSlice<void>> submitSlice;
 
@@ -283,6 +314,7 @@ final class AgentSessionDocumentUiStatePatch
     return AgentSessionDocumentUiStatePatch(
       editDraft: PatchValue.set(value),
       activeSlice: this.activeSlice,
+      approvalSlice: this.approvalSlice,
       submitSlice: this.submitSlice,
     );
   }
@@ -293,6 +325,16 @@ final class AgentSessionDocumentUiStatePatch
     return AgentSessionDocumentUiStatePatch(
       editDraft: this.editDraft,
       activeSlice: PatchValue.set(value),
+      approvalSlice: this.approvalSlice,
+      submitSlice: this.submitSlice,
+    );
+  }
+
+  AgentSessionDocumentUiStatePatch withApprovalSlice(AsyncSlice<void> value) {
+    return AgentSessionDocumentUiStatePatch(
+      editDraft: this.editDraft,
+      activeSlice: this.activeSlice,
+      approvalSlice: PatchValue.set(value),
       submitSlice: this.submitSlice,
     );
   }
@@ -301,6 +343,7 @@ final class AgentSessionDocumentUiStatePatch
     return AgentSessionDocumentUiStatePatch(
       editDraft: this.editDraft,
       activeSlice: this.activeSlice,
+      approvalSlice: this.approvalSlice,
       submitSlice: PatchValue.set(value),
     );
   }
@@ -309,6 +352,7 @@ final class AgentSessionDocumentUiStatePatch
   bool get isEmpty {
     return editDraft.isUnchanged &&
         activeSlice.isUnchanged &&
+        approvalSlice.isUnchanged &&
         submitSlice.isUnchanged;
   }
 
@@ -334,6 +378,13 @@ final class AgentSessionDocumentUiStatePatch
             : '${AgentSessionDocumentUiState.activeSlicePointer}$pointer',
       );
     }
+    for (final pointer in this.approvalSlice.changedPaths) {
+      paths.add(
+        pointer.isEmpty
+            ? AgentSessionDocumentUiState.approvalSlicePointer
+            : '${AgentSessionDocumentUiState.approvalSlicePointer}$pointer',
+      );
+    }
     for (final pointer in this.submitSlice.changedPaths) {
       paths.add(
         pointer.isEmpty
@@ -356,6 +407,9 @@ final class AgentSessionDocumentUiStatePatch
       activeSlice: this.activeSlice.isUnchanged
           ? target.activeSlice
           : this.activeSlice.valueOrNull,
+      approvalSlice: this.approvalSlice.isUnchanged
+          ? target.approvalSlice
+          : this.approvalSlice.valueOrNull,
       submitSlice: this.submitSlice.isUnchanged
           ? target.submitSlice
           : this.submitSlice.valueOrNull,
@@ -380,6 +434,9 @@ final class AgentSessionDocumentUiStatePatch
       activeSlice: next.activeSlice.isUnchanged
           ? this.activeSlice
           : next.activeSlice,
+      approvalSlice: next.approvalSlice.isUnchanged
+          ? this.approvalSlice
+          : next.approvalSlice,
       submitSlice: next.submitSlice.isUnchanged
           ? this.submitSlice
           : next.submitSlice,
@@ -395,6 +452,9 @@ final class AgentSessionDocumentUiStatePatch
       activeSlice: this.activeSlice.isUnchanged
           ? const PatchValue.unchanged()
           : PatchValue.set(before.activeSlice),
+      approvalSlice: this.approvalSlice.isUnchanged
+          ? const PatchValue.unchanged()
+          : PatchValue.set(before.approvalSlice),
       submitSlice: this.submitSlice.isUnchanged
           ? const PatchValue.unchanged()
           : PatchValue.set(before.submitSlice),
@@ -407,6 +467,8 @@ final class AgentSessionDocumentUiStatePatch
     if (this.editDraft.isSet) wire['editDraft'] = this.editDraft.valueOrNull;
     if (this.activeSlice.isSet)
       wire['activeSlice'] = this.activeSlice.valueOrNull;
+    if (this.approvalSlice.isSet)
+      wire['approvalSlice'] = this.approvalSlice.valueOrNull;
     if (this.submitSlice.isSet)
       wire['submitSlice'] = this.submitSlice.valueOrNull;
     return wire;
@@ -432,12 +494,16 @@ final class AgentSessionDocumentUiStatePatch
     final patch_activeSlice = previous.activeSlice != next.activeSlice
         ? PatchValue<AsyncSlice<AgentSessionDocument>>.set(next.activeSlice)
         : const PatchValue<AsyncSlice<AgentSessionDocument>>.unchanged();
+    final patch_approvalSlice = previous.approvalSlice != next.approvalSlice
+        ? PatchValue<AsyncSlice<void>>.set(next.approvalSlice)
+        : const PatchValue<AsyncSlice<void>>.unchanged();
     final patch_submitSlice = previous.submitSlice != next.submitSlice
         ? PatchValue<AsyncSlice<void>>.set(next.submitSlice)
         : const PatchValue<AsyncSlice<void>>.unchanged();
     return AgentSessionDocumentUiStatePatch(
       editDraft: patch_editDraft,
       activeSlice: patch_activeSlice,
+      approvalSlice: patch_approvalSlice,
       submitSlice: patch_submitSlice,
     );
   }
@@ -492,6 +558,24 @@ final class AgentSessionDocumentUiStatePatch
               );
       })();
     }
+    PatchValue<AsyncSlice<void>>? approvalSliceValue;
+    if (ops != null && ops.containsKey('approvalSlice')) {
+      final Object? rawValue = ZorphyPatchWire.fieldValue(
+        ops['approvalSlice'],
+        '$prefix/approvalSlice',
+        violations,
+      );
+      approvalSliceValue = (() {
+        final approvalSliceDecoded = ZorphyPatchWire.as<AsyncSlice<void>>(
+          rawValue,
+          '$prefix/approvalSlice',
+          violations,
+        );
+        return approvalSliceDecoded == null
+            ? null
+            : PatchValue<AsyncSlice<void>>.set(approvalSliceDecoded);
+      })();
+    }
     PatchValue<AsyncSlice<void>>? submitSliceValue;
     if (ops != null && ops.containsKey('submitSlice')) {
       final Object? rawValue = ZorphyPatchWire.fieldValue(
@@ -524,6 +608,9 @@ final class AgentSessionDocumentUiStatePatch
         activeSlice:
             activeSliceValue ??
             const PatchValue<AsyncSlice<AgentSessionDocument>>.unchanged(),
+        approvalSlice:
+            approvalSliceValue ??
+            const PatchValue<AsyncSlice<void>>.unchanged(),
         submitSlice:
             submitSliceValue ?? const PatchValue<AsyncSlice<void>>.unchanged(),
       ),
@@ -656,6 +743,21 @@ final class AgentSessionDocumentUiStateLenses {
     AgentSessionDocumentUiState root,
     AsyncSlice<AgentSessionDocument> value,
   ) => root.copyWith(activeSlice: value);
+
+  ZorphyLens<AgentSessionDocumentUiState, AsyncSlice<void>> get approvalSlice =>
+      const ZorphyLens<AgentSessionDocumentUiState, AsyncSlice<void>>(
+        path: AgentSessionDocumentUiState.approvalSlicePointer,
+        get: _getApprovalSlice,
+        set: _setApprovalSlice,
+      );
+
+  static AsyncSlice<void> _getApprovalSlice(AgentSessionDocumentUiState root) =>
+      root.approvalSlice;
+
+  static AgentSessionDocumentUiState _setApprovalSlice(
+    AgentSessionDocumentUiState root,
+    AsyncSlice<void> value,
+  ) => root.copyWith(approvalSlice: value);
 
   ZorphyLens<AgentSessionDocumentUiState, AsyncSlice<void>> get submitSlice =>
       const ZorphyLens<AgentSessionDocumentUiState, AsyncSlice<void>>(

@@ -81,6 +81,20 @@ export 'src/domain/intents/agent_turn_intent.dart';
 export 'src/domain/intents/context_maintenance_intent.dart';
 export 'src/domain/intents/tool_approval_intent.dart';
 
+// The zorphy surface a generated `@ZorphyState` part names (patch-wire and
+// boundary symbols). The zuraffa facade's `show` allowlist stops at
+// `ZorphyPatch` at the resolved version, so generated state libraries import
+// this package surface instead of carrying a hand-written shim library
+// (arrrrny/zuraffa_codegen#643).
+export 'package:zorphy_annotation/zorphy_annotation.dart'
+    show
+        BoundaryErr,
+        BoundaryOk,
+        PatchValue,
+        ZorphyBoundedWireEncodable,
+        ZorphyPatchWire,
+        ZorphyStateBase;
+
 // Turn-driving use cases (issue #214, ZAG-008).
 export 'src/domain/usecases/prompt_and_steer_usecases.dart';
 // Tool-approval use cases over the generated intents (issue #218, ZAG-009).

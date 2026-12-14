@@ -94,7 +94,8 @@
                   "onTapIntent": {
                     "kind": "agent.tool.approve",
                     "toolCallId": "${item.toolCallId}"
-                  }
+                  },
+                  "enabled": true
                 },
                 {
                   "nodeType": "interactive_ui_node",
@@ -105,7 +106,8 @@
                   "onTapIntent": {
                     "kind": "agent.tool.reject",
                     "toolCallId": "${item.toolCallId}"
-                  }
+                  },
+                  "enabled": true
                 }
               ]
             }
@@ -133,11 +135,19 @@
       "contractId": "agent.prompt.bar",
       "children": [
         {
-          "nodeType": "interactive_ui_node",
-          "contractId": "agent.prompt.input",
-          "interactiveType": "input",
-          "placeholder": "Ask the agent…",
-          "bind": "ui:/promptDraft"
+          "nodeType": "zfa_column_node",
+          "contractId": "agent.prompt.input_frame",
+          "flex": 1,
+          "children": [
+            {
+              "nodeType": "interactive_ui_node",
+              "contractId": "agent.prompt.input",
+              "interactiveType": "input",
+              "placeholder": "Ask the agent…",
+              "bind": "ui:/promptDraft",
+              "enabled": true
+            }
+          ]
         },
         {
           "nodeType": "interactive_ui_node",
@@ -148,11 +158,13 @@
           "onTapIntent": {
             "kind": "agent.prompt",
             "prompt": "${ui:/promptDraft}"
-          }
+          },
+          "enabled": true
         }
       ]
     },
-    "contractId": "agent.workspace.root"
+    "contractId": "agent.workspace.root",
+    "children": []
   },
   "initialLocalParams": {
     "promptDraft": ""

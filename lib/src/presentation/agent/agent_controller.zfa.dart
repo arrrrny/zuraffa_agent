@@ -1,22 +1,20 @@
 import 'package:zuraffa/zuraffa.dart';
 
-import '../../domain/usecases/approve_tool_use_case.dart';
-import '../../domain/usecases/prompt_agent_use_case.dart';
-import '../../domain/usecases/reject_tool_use_case.dart';
-import 'agent_intents.dart';
+import '../../../zuraffa_agent.dart';
+import '../../domain/entities/agent_session_document/agent_session_document.dart';
+import '../../domain/usecases/prompt_and_steer_usecases.dart';
+import '../../domain/usecases/tool_approval_usecases.dart';
 import 'agent_ui_state.zfa.dart';
 
 final class AgentSessionDocumentController
     extends
         ZfaController<AgentSessionDocumentUiState, ZorphyIntentBase, Object> {
   AgentSessionDocumentController(
-    AgentSessionDocumentUiState initialUi, {
-    required PromptAgentUseCase promptAgentUseCase,
-    required ApproveToolUseCase approveToolUseCase,
-    required RejectToolUseCase rejectToolUseCase,
-  }) : _promptAgentUseCase = promptAgentUseCase,
-       _approveToolUseCase = approveToolUseCase,
-       _rejectToolUseCase = rejectToolUseCase {
+    AgentSessionDocumentUiState initialUi,
+    this._promptAgentUseCase,
+    this._approveToolUseCase,
+    this._rejectToolUseCase,
+  ) {
     _state = ZfaSignal<AgentSessionDocumentUiState>(this, initialUi);
   }
 
@@ -39,9 +37,9 @@ final class AgentSessionDocumentController
     ZfaContext ctx,
   ) {
     return switch (intent) {
-      PromptAgentIntent() => _runPromptAgent(intent, ctx),
-      ApproveToolIntent() => _runApproveTool(intent, ctx),
-      RejectToolIntent() => _runRejectTool(intent, ctx),
+      final PromptAgentIntent typed => _runPromptAgent(typed, ctx),
+      final ApproveToolIntent typed => _runApproveTool(typed, ctx),
+      final RejectToolIntent typed => _runRejectTool(typed, ctx),
       _ => Future.value(
         Result<Object?, AppFailure>.err(
           AppFailure.unexpected(message: 'Unhandled intent $intent'),
@@ -72,10 +70,7 @@ final class AgentSessionDocumentController
       patchUiState((ui) {
         return ui.copyWith(
           activeSlice: result.fold(
-            (value) => AsyncSlice<AgentSessionDocument>.ready(
-              data: value,
-              isRefreshing: false,
-            ),
+            (value) => AsyncSliceReady<AgentSessionDocument>(data: value),
             (failure) =>
                 AsyncSlice<AgentSessionDocument>.failed(failure: failure),
           ),
@@ -104,20 +99,20 @@ final class AgentSessionDocumentController
     ZfaContext ctx,
   ) async {
     patchUiState((ui) {
-      return ui.copyWith(submitSlice: AsyncSlice<void>.loading());
+      return ui.copyWith(approvalSlice: AsyncSlice<void>.loading());
     });
     try {
       final result = await _approveToolUseCase.call(intent, ctx);
       patchUiState((ui) {
         return ui.copyWith(
-          submitSlice: result.fold(
-            (value) => AsyncSlice<void>.ready(data: value, isRefreshing: false),
+          approvalSlice: result.fold(
+            (value) => AsyncSliceReady<void>(data: null),
             (failure) => AsyncSlice<void>.failed(failure: failure),
           ),
         );
       });
       final normalized = result.fold(
-        (value) => Result<Object?, AppFailure>.ok(value),
+        (value) => Result<Object?, AppFailure>.ok(null),
         (failure) => Result<Object?, AppFailure>.err(failure),
       );
       return normalized;
@@ -125,7 +120,7 @@ final class AgentSessionDocumentController
       final failure = AppFailure.from(error, stackTrace);
       patchUiState((ui) {
         return ui.copyWith(
-          submitSlice: AsyncSlice<void>.failed(failure: failure),
+          approvalSlice: AsyncSlice<void>.failed(failure: failure),
         );
       });
       return Result<Object?, AppFailure>.err(failure);
@@ -137,20 +132,20 @@ final class AgentSessionDocumentController
     ZfaContext ctx,
   ) async {
     patchUiState((ui) {
-      return ui.copyWith(submitSlice: AsyncSlice<void>.loading());
+      return ui.copyWith(approvalSlice: AsyncSlice<void>.loading());
     });
     try {
       final result = await _rejectToolUseCase.call(intent, ctx);
       patchUiState((ui) {
         return ui.copyWith(
-          submitSlice: result.fold(
-            (value) => AsyncSlice<void>.ready(data: value, isRefreshing: false),
+          approvalSlice: result.fold(
+            (value) => AsyncSliceReady<void>(data: null),
             (failure) => AsyncSlice<void>.failed(failure: failure),
           ),
         );
       });
       final normalized = result.fold(
-        (value) => Result<Object?, AppFailure>.ok(value),
+        (value) => Result<Object?, AppFailure>.ok(null),
         (failure) => Result<Object?, AppFailure>.err(failure),
       );
       return normalized;
@@ -158,7 +153,7 @@ final class AgentSessionDocumentController
       final failure = AppFailure.from(error, stackTrace);
       patchUiState((ui) {
         return ui.copyWith(
-          submitSlice: AsyncSlice<void>.failed(failure: failure),
+          approvalSlice: AsyncSlice<void>.failed(failure: failure),
         );
       });
       return Result<Object?, AppFailure>.err(failure);

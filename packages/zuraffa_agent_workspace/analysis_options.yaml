@@ -1,0 +1,9 @@
+# Standalone analysis for this Flutter host: the repo root's options include
+# package:lints, which is not a dependency of this nested package.
+analyzer:
+  exclude:
+    - build/**
+  language:
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true

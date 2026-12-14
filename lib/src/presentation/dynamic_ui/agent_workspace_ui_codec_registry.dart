@@ -31,6 +31,7 @@ final class AgentWorkspaceUiCodecRegistry {
     'agent.browser.card': 'zfa_card_node',
     'agent.browser.slot': 'slot_ui_node',
     'agent.prompt.bar': 'zfa_row_node',
+    'agent.prompt.input_frame': 'zfa_column_node',
     'agent.prompt.input': 'interactive_ui_node',
     'agent.prompt.send_btn': 'interactive_ui_node',
   };
