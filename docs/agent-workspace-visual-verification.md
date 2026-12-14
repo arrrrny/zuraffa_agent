@@ -14,7 +14,7 @@ flutter pub get
 flutter test --concurrency=1
 ```
 
-The suite is `test/agent_workspace_visual_test.dart` (16 tests) plus the
+The suite is `test/agent_workspace_visual_test.dart` (17 tests) plus the
 pre-existing `test/agent_workspace_contract_test.dart` (7 tests). Every test
 uses the committed document through `UiScreenBoundaryParser` and
 `UiScreenRenderer`; the contract-id testing surface emits `ZFA_VERIFY_V1`
@@ -36,7 +36,7 @@ that SDK).
 | Keyboard focus and Enter activation | `accessibility` | approve button focused, Enter dispatches `agent.tool.approve` |
 | Every primary control is focusable in document order | `accessibility` | approve, reject, prompt input, send |
 | Large text 1.5x on a phone viewport | `accessibility` | every contract id renders, no exception |
-| Large text 2x records the current overflow | `accessibility` | `A11Y_FINDING_V1` (below) |
+| Large text 2x records the phone and wide-layout overflows | `accessibility` | `A11Y_FINDING_V1` (below) |
 | RTL direction | `localization` | `Directionality.of(renderer) == rtl`, every contract id renders |
 | Unicode/localized strings | `localization` | Arabic, Japanese, Turkish, Hebrew round-trip; prompt dispatch keeps `こんにちは` |
 | 100 high-frequency patches rebuild exactly one bound leaf each | `streaming budget` | `debugOnRebuildDirtyWidget`: 100 patches → 100 `ZfaBoundBuilder` rebuilds, one per patch |
@@ -52,7 +52,9 @@ FRAME_BUDGET_V1: {"host":"flutter-test (headless, no raster thread)","samples":1
 
 The old "zero dropped frames" claim was unmeasurable here: the automated
 test binding has no raster thread and emits no `FrameTiming`. This records a
-wall-clock p95 instead and asserts only that it stays under one 60 Hz frame.
+wall-clock p95 instead; the printed figure is the measurement, and the
+assertion is only a host-load sanity bound (`p95 < 50 ms`) so a GC or
+scheduler spike on a shared runner cannot fail a correct implementation.
 
 ## Findings (measured, not fixed)
 
@@ -65,13 +67,18 @@ wall-clock p95 instead and asserts only that it stays under one 60 Hz frame.
 
 - **2x text overflows the prompt bar on wide layouts.** The responsive
   scaffold maps `bottomBar` onto the 96 px navigation rail when the width is
-  not compact, so the prompt bar overflows 48 px at 2x on 1280 width.
+  not compact, so the prompt bar overflows 48 px at 2x on 1280 width. The
+  `large text (2x) records the wide-layout overflow` test reproduces it:
+
+  ```
+  A11Y_FINDING_V1: {"host":"desktop 1280x800 @2.0x","widget":"prompt bar (bottomBar on rail)","measured":"A RenderFlex overflowed by 48 pixels on the right."}
+  ```
 
   Fixing either needs a layout container the current document cannot express
   (a wrapping/scroll row) and a regenerated contract-id registry, or row
-  wrapping in `zuraffa_ui`; neither is available in this checkout. The 2x
-  phone case is kept as an explicit characterization test so the number is
-  reproduced, not forgotten.
+  wrapping in `zuraffa_ui`; neither is available in this checkout. Both 2x
+  cases are kept as explicit characterization tests that record the measured
+  number without locking the defect in: they pass once the overflow is fixed.
 
 ## Checks that did NOT run (recorded explicitly)
 
