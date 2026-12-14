@@ -1,0 +1,173 @@
+{
+  "screenId": "agent.workspace",
+  "title": "Agent Workspace",
+  "outputRoot": "lib/src/presentation",
+  "directory": "lib/src/presentation/dynamic_ui",
+  "root": {
+    "nodeType": "zfa_responsive_scaffold_node",
+    "appBar": {
+      "nodeType": "zfa_text_node",
+      "contractId": "agent.header.title",
+      "text": "Agent Workspace"
+    },
+    "body": {
+      "nodeType": "zfa_column_node",
+      "children": [
+        {
+          "nodeType": "zfa_card_node",
+          "contractId": "agent.hud.card",
+          "children": [
+            {
+              "nodeType": "zfa_text_node",
+              "contractId": "agent.hud.caption",
+              "text": "Session cost (USD)"
+            },
+            {
+              "nodeType": "zfa_text_node",
+              "contractId": "agent.hud.cost_label",
+              "bind": "store:AgentSessionDocument/{id}/totalCostUsd"
+            }
+          ]
+        },
+        {
+          "nodeType": "zfa_card_node",
+          "contractId": "agent.chat.card",
+          "children": [
+            {
+              "nodeType": "zfa_text_node",
+              "contractId": "agent.chat.caption",
+              "text": "Conversation"
+            },
+            {
+              "nodeType": "zfa_scroll_node",
+              "contractId": "agent.chat.transcript",
+              "children": [
+                {
+                  "nodeType": "zfa_text_node",
+                  "contractId": "agent.chat.streaming",
+                  "bind": "domain:/runPhase/streamingText"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeType": "zfa_card_node",
+          "contractId": "agent.tools.card",
+          "children": [
+            {
+              "nodeType": "zfa_text_node",
+              "contractId": "agent.tools.caption",
+              "text": "Tool timeline"
+            },
+            {
+              "nodeType": "zfa_column_node",
+              "contractId": "agent.tools.timeline",
+              "children": [
+                {
+                  "nodeType": "zfa_text_node",
+                  "contractId": "agent.tools.timeline.entry",
+                  "template": "${item.toolName} \u00b7 ${item.status}"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeType": "zfa_card_node",
+          "contractId": "agent.tool.approval_card",
+          "children": [
+            {
+              "nodeType": "zfa_text_node",
+              "contractId": "agent.tool.approval_prompt",
+              "template": "Approve ${item.toolName}?"
+            },
+            {
+              "nodeType": "zfa_row_node",
+              "contractId": "agent.tool.approval_actions",
+              "children": [
+                {
+                  "nodeType": "interactive_ui_node",
+                  "contractId": "agent.tool.approve_btn",
+                  "interactiveType": "button",
+                  "label": "Approve",
+                  "variant": "primary",
+                  "onTapIntent": {
+                    "kind": "agent.tool.approve",
+                    "toolCallId": "${item.toolCallId}"
+                  },
+                  "enabled": true
+                },
+                {
+                  "nodeType": "interactive_ui_node",
+                  "contractId": "agent.tool.reject_btn",
+                  "interactiveType": "button",
+                  "label": "Reject",
+                  "variant": "destructive",
+                  "onTapIntent": {
+                    "kind": "agent.tool.reject",
+                    "toolCallId": "${item.toolCallId}"
+                  },
+                  "enabled": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "nodeType": "zfa_card_node",
+          "contractId": "agent.browser.card",
+          "children": [
+            {
+              "nodeType": "slot_ui_node",
+              "contractId": "agent.browser.slot",
+              "slotName": "zuraffa.browser",
+              "slotParams": {
+                "initialUrl": "about:blank"
+              }
+            }
+          ]
+        }
+      ],
+      "contractId": "agent.workspace.root.workspace"
+    },
+    "bottomBar": {
+      "nodeType": "zfa_row_node",
+      "contractId": "agent.prompt.bar",
+      "children": [
+        {
+          "nodeType": "zfa_column_node",
+          "contractId": "agent.prompt.input_frame",
+          "flex": 1,
+          "children": [
+            {
+              "nodeType": "interactive_ui_node",
+              "contractId": "agent.prompt.input",
+              "interactiveType": "input",
+              "placeholder": "Ask the agent\u2026",
+              "bind": "ui:/promptDraft",
+              "enabled": true
+            }
+          ]
+        },
+        {
+          "nodeType": "interactive_ui_node",
+          "contractId": "agent.prompt.send_btn",
+          "interactiveType": "button",
+          "label": "Send",
+          "variant": "primary",
+          "onTapIntent": {
+            "kind": "agent.prompt",
+            "prompt": "${ui:/promptDraft}"
+          },
+          "enabled": true
+        }
+      ]
+    },
+    "contractId": "agent.workspace.root",
+    "children": []
+  },
+  "initialLocalParams": {
+    "promptDraft": ""
+  }
+}

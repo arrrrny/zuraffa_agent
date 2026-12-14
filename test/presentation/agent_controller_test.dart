@@ -22,6 +22,7 @@ void main() {
     AgentSessionDocumentUiState uiState() =>
         AgentSessionDocumentUiState.fromTrusted(
           activeSlice: AsyncSlice<AgentSessionDocument>.idle(),
+          approvalSlice: AsyncSlice<void>.idle(),
           submitSlice: AsyncSlice<void>.idle(),
         );
 
@@ -50,13 +51,13 @@ void main() {
       final bridge = PiToolWireBridge(sessionId: 's1');
       return AgentSessionDocumentController(
         uiState(),
-        promptAgentUseCase: PromptAgentUseCase(
+        PromptAgentUseCase(
           store: store,
           agent: agent(loop ?? replying('Hello')),
           workingDirectory: '/work',
         ),
-        approveToolUseCase: ApproveToolUseCase(bridge: bridge),
-        rejectToolUseCase: RejectToolUseCase(bridge: bridge),
+        ApproveToolUseCase(bridge: bridge),
+        RejectToolUseCase(bridge: bridge),
       );
     }
 
@@ -67,9 +68,10 @@ void main() {
       expect(AgentSessionDocumentController.new, isA<Function>());
     });
 
-    test('the generated UiState carries the active and submit slices', () {
+    test('the generated UiState carries the active and approval slices', () {
       final ui = uiState();
       expect(ui.activeSlice, isA<AsyncSlice<AgentSessionDocument>>());
+      expect(ui.approvalSlice, isA<AsyncSlice<void>>());
       expect(ui.submitSlice, isA<AsyncSlice<void>>());
       expect(ui.editDraft, isNull);
     });
@@ -113,7 +115,7 @@ void main() {
     });
 
     test(
-      'dispatch(approve) settles submitSlice and keeps the bool outcome',
+      'dispatch(approve) settles approvalSlice with a void outcome',
       () async {
         final subject = controller();
         final pending = subject.dispatch(
@@ -121,18 +123,22 @@ void main() {
           ZfaContext.root(),
         );
 
-        expect(subject.state.value.submitSlice, isA<AsyncSliceLoading<void>>());
+        expect(
+          subject.state.value.approvalSlice,
+          isA<AsyncSliceLoading<void>>(),
+        );
 
         final result = await pending;
         expect(result.isOk, isTrue, reason: '${result.errorOrNull}');
-        // No pending gate carried that id, so the use case answered `false`.
-        expect(result.valueOrNull, isFalse);
-        expect(subject.state.value.submitSlice, isA<AsyncSliceReady<void>>());
+        // The approval slice is `void`: the controller normalizes the use
+        // case outcome to a null success value.
+        expect(result.valueOrNull, isNull);
+        expect(subject.state.value.approvalSlice, isA<AsyncSliceReady<void>>());
       },
     );
 
     test(
-      'dispatch(reject) settles submitSlice and keeps the bool outcome',
+      'dispatch(reject) settles approvalSlice with a void outcome',
       () async {
         final subject = controller();
         final pending = subject.dispatch(
@@ -140,12 +146,15 @@ void main() {
           ZfaContext.root(),
         );
 
-        expect(subject.state.value.submitSlice, isA<AsyncSliceLoading<void>>());
+        expect(
+          subject.state.value.approvalSlice,
+          isA<AsyncSliceLoading<void>>(),
+        );
 
         final result = await pending;
         expect(result.isOk, isTrue, reason: '${result.errorOrNull}');
-        expect(result.valueOrNull, isFalse);
-        expect(subject.state.value.submitSlice, isA<AsyncSliceReady<void>>());
+        expect(result.valueOrNull, isNull);
+        expect(subject.state.value.approvalSlice, isA<AsyncSliceReady<void>>());
       },
     );
   });

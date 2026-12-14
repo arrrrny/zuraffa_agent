@@ -2,8 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:test/test.dart';
-
-import '../../lib/src/presentation/dynamic_ui/agent_workspace_ui_codec_registry.dart';
+import 'package:zuraffa_agent/src/presentation/dynamic_ui/agent_workspace_ui_codec_registry.dart';
 
 void main() {
   group('AgentWorkspaceUi', () {
@@ -14,14 +13,14 @@ void main() {
       Object? node,
       Map<String, String> into,
     ) {
-      if (node is! Map) return into;
+      if (node is! Map<Object?, Object?>) return into;
       final contractId = node['contractId'];
       final nodeType = node['nodeType'];
       if (contractId is String && nodeType is String) {
         into[contractId] = nodeType;
       }
       for (final value in node.values) {
-        if (value is List) {
+        if (value is List<Object?>) {
           for (final item in value) {
             contractIdsByNodeType(item, into);
           }
@@ -45,14 +44,14 @@ void main() {
         AgentWorkspaceUiCodecRegistry.schemaVersion,
       );
       expect(screen['screenId'], AgentWorkspaceUiCodecRegistry.screenId);
-      expect(screen['root'], isA<Map>());
+      expect(screen['root'], isA<Map<Object?, Object?>>());
     });
 
     test('every node carries a unique contractId', () {
       final seen = <String>{};
       var count = 0;
       void walk(Object? node) {
-        if (node is! Map) return;
+        if (node is! Map<Object?, Object?>) return;
         // Opaque data maps (node properties copied verbatim) are not nodes:
         // only a map that declares a nodeType carries a contractId.
         final nodeType = node['nodeType'];
@@ -71,7 +70,7 @@ void main() {
           count++;
         }
         for (final value in node.values) {
-          if (value is List) {
+          if (value is List<Object?>) {
             for (final item in value) {
               walk(item);
             }

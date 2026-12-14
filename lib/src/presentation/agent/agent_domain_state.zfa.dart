@@ -1,6 +1,6 @@
 import 'package:zuraffa/zuraffa.dart';
 
-import 'agent_intents.dart';
+import '../../../zuraffa_agent.dart';
 
 part 'agent_domain_state.zfa.zorphy.dart';
 
@@ -14,7 +14,7 @@ abstract class $AgentSessionDocumentDomainState {
   void bindEntity(AgentSessionDocument entity) {
     featureState.put(
       entity,
-      AsyncSlice<AgentSessionDocument>.ready(data: entity, isRefreshing: false),
+      AsyncSliceReady<AgentSessionDocument>(data: entity),
     );
   }
 }

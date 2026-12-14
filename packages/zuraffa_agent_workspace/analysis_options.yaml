@@ -1,0 +1,12 @@
+# Standalone analysis for this Flutter host. It carries its own `lints`
+# dependency (the repo root's options are not visible in a federated
+# package's analyzer context).
+include: package:lints/recommended.yaml
+
+analyzer:
+  exclude:
+    - build/**
+  language:
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true
