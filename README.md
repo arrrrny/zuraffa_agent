@@ -49,7 +49,7 @@ until both have happened the URL returns 404. Pull requests gate on
 
 ```yaml
 dependencies:
-  zuraffa_agent: ^8.0.0-dev.4
+  zuraffa_agent: ^8.0.0-dev.5
 ```
 
 ```dart
@@ -83,7 +83,7 @@ installed through Dart's global package activation:
 dart pub global activate zuraffa_agent
 
 # upgrade a pinned activation to the first line that ships `zrf`
-dart pub global activate zuraffa_agent:^8.0.0-dev.4
+dart pub global activate zuraffa_agent:^8.0.0-dev.5
 
 # list / uninstall
 dart pub global list

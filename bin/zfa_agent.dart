@@ -20,7 +20,7 @@ import 'dart:io';
 import 'package:zuraffa_agent/zuraffa_agent.dart';
 
 /// The package version reported by `zrf version`.
-const String zfaAgentVersion = '8.0.0-dev.4';
+const String zfaAgentVersion = '8.0.0-dev.5';
 
 /// A usage error: the command could not run as invoked (exit code 2).
 final class ZfaAgentUsageException implements Exception {

@@ -1,3 +1,7 @@
+## 8.0.0-dev.5 - 2026-12-14
+
+8.0.0-dev.5: republish of the v8 pre-release carrying the agent-workspace visual verification work (issue #224, merged via #263) so downstream consumers locked on `arrrrny/zuraffa_agent#224` can resolve a fresh pre-release. No source change beyond the version bump — the #224 code already landed on master; this is the outstanding publish the locked consumers were waiting on.
+
 ## 8.0.0-dev.4
 
 8.0.0-dev.4: base-repair pre-release. Restores the master gate to green (stale formatted zorphy part regenerated, 7 analyzer infos cleared, THIRD_PARTY_NOTICES.txt regenerated) and continues the v8 pre-release line so the root package's dependency on pre-release zuraffa is publishable. No behavioral change.
