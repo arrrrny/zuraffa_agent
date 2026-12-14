@@ -28,11 +28,11 @@ Rules that follow from this:
 2. **Pi stays the runtime authority.** A projection can be stale or absent; pi's
    session state cannot be. Do not make runtime decisions from a projection
    when the runtime already answered.
-3. **Integration stays in `lib/src/pi/`.** These entities are plain
+3. **Integration stays in `lib/src/pi_bridge/`.** These entities are plain
    Zorphy archetypes in `lib/src/domain/`; the code that maps pi events into
    them belongs to the pi construction boundary
-   (`lib/src/pi/pi_runtime_adapter.dart`), so the upstream pi Dart port stays
-   pure.
+   (`lib/src/pi_bridge/pi_runtime_adapter.dart`), so the upstream pi Dart port
+   stays pure.
 
 Entity libraries follow the generator's folder layout
 (`lib/src/domain/entities/<name>/<name>.dart`). The policy unions stay flat

@@ -1,3 +1,15 @@
+## Unreleased
+
+- **Pi-wrapper architecture guide** (issue #226, ZAG-018): new
+  `docs/pi-wrapper-architecture.md` documents how `pi` stays pure (hosted
+  dependency, never patched; one `lib/src/pi_bridge/` seam with
+  `PiRuntimeAdapter` as the only construction boundary) and maps each Zuraffa
+  v8 capability to its implementation and pinning test - `ZfaStore`
+  projections, `ZfaContext` cancellation/deadline/cost, `ZfaSupervisor` + the
+  WAL, `zuraffa_browser_core` tools, `zuraffa_ui` screens and the extension
+  seam. README links it from Documentation. Also corrected the stale
+  pre-#236 `lib/src/pi/` paths in `docs/agent-domain-projections.md`.
+
 ## 8.0.0-dev.5 - 2026-12-14
 
 8.0.0-dev.5: republish of the v8 pre-release carrying the agent-workspace visual verification work (issue #224, merged via #263) so downstream consumers locked on `arrrrny/zuraffa_agent#224` can resolve a fresh pre-release. No source change beyond the version bump — the #224 code already landed on master; this is the outstanding publish the locked consumers were waiting on.
