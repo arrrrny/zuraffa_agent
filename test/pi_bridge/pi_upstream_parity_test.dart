@@ -7,6 +7,7 @@ import 'dart:isolate';
 
 import 'package:pi/pi.dart';
 import 'package:test/test.dart';
+import 'package:zuraffa_browser_core/testing.dart';
 
 /// 1:1 parity checks for the Dart port of TypeScript `pi` (issue #207).
 ///
@@ -388,5 +389,14 @@ void main() {
         expect(pubspec, isNot(contains('dependency_overrides:')));
       },
     );
+
+    test('zuraffa_browser_core is wired and its testing driver is usable', () {
+      // Importing package:zuraffa_browser_core/testing.dart does not resolve
+      // unless the dev dependency is wired, and MockBrowserDriver is the
+      // package's pure-Dart mock engine (no WebView, no platform channel).
+      final driver = MockBrowserDriver();
+      expect(driver.engineId, 'mock');
+      expect(driver.profileId, 'mock-profile');
+    });
   });
 }

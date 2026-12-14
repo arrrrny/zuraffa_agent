@@ -127,6 +127,55 @@ String archiveUrlFor(String hostedUrl, String name, String version) {
   return '$base/api/archives/$name-$version.tar.gz';
 }
 
+/// Resolves the archive URL for [name]@[version] from the registry's package
+/// API, falling back to the legacy pub.dev shape ([archiveUrlFor]) when the
+/// API advertises none. Registries differ: pub.dev serves
+/// `/api/archives/<name>-<version>.tar.gz`, while pub.zuzu.dev serves
+/// `/api/packages/<name>/versions/<version>.tar.gz` and advertises it as
+/// `archive_url` under `/api/packages/<name>`.
+Future<String> _resolveArchiveUrl(
+  String hostedUrl,
+  String name,
+  String version,
+) async {
+  final legacy = archiveUrlFor(hostedUrl, name, version);
+  final base = hostedUrl.endsWith('/')
+      ? hostedUrl.substring(0, hostedUrl.length - 1)
+      : hostedUrl;
+  final client = HttpClient();
+  try {
+    final request = await client.getUrl(Uri.parse('$base/api/packages/$name'));
+    final response = await request.close().timeout(const Duration(seconds: 30));
+    if (response.statusCode != 200) {
+      await response.drain<void>();
+      return legacy;
+    }
+    final body = await utf8.decoder
+        .bind(response)
+        .join()
+        .timeout(const Duration(seconds: 30));
+    final metadata = jsonDecode(body);
+    if (metadata is Map) {
+      final versions = metadata['versions'];
+      if (versions is List) {
+        for (final entry in versions) {
+          if (entry is Map && entry['version'] == version) {
+            final url = entry['archive_url'];
+            if (url is String && url.isNotEmpty) return url;
+          }
+        }
+      }
+    }
+    return legacy;
+  } catch (_) {
+    // A registry that cannot answer its API keeps the legacy URL; the
+    // archive fetch reports the real failure.
+    return legacy;
+  } finally {
+    client.close();
+  }
+}
+
 /// Extracts license files from a pub package archive (gzip-compressed tar).
 ///
 /// Handles ustar (with prefix field), GNU longname (`typeflag L`) and pax
@@ -436,7 +485,7 @@ String _repoRoot() {
 }
 
 Future<String?> _fetchLicenseText(LockedPackage package) async {
-  final url = archiveUrlFor(
+  final url = await _resolveArchiveUrl(
     package.hostedUrl ?? 'https://pub.dev',
     package.name,
     package.version,
