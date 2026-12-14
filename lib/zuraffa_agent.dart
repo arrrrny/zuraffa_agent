@@ -132,6 +132,11 @@ export 'src/mcp/mcp_adapter.dart';
 // Eval/cassette delegation to pi-evals (issue #205, FR-007).
 export 'src/eval/eval_adapter.dart';
 
+// v7 -> v1 data migration (issue #223): legacy JSONL sessions become pi trees
+// and ZfaStore projections. No v7 code or type is imported.
+export 'src/migration/legacy_session_codec.dart';
+export 'src/migration/legacy_session_migrator.dart';
+
 // pi's own types the wrapper hands back — re-exported so hosts need not depend
 // on pi directly (FR-005: the package declares pi and re-exports its types).
 export 'package:pi/pi.dart';
