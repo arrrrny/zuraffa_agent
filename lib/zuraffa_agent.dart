@@ -73,6 +73,9 @@ export 'src/domain/entities/tool_execution_record/tool_execution_record.dart';
 export 'src/domain/policies/agent_policies.dart';
 export 'src/domain/policies/compaction_policy.dart';
 
+// The wrapper's use-case template (Result-returning body, context last).
+export 'src/domain/usecases/agent_usecase.dart';
+
 // Session maintenance use cases: compaction, branching, skills (ZAG-010,
 // issue #219).
 export 'src/domain/usecases/session_maintenance_usecases.dart';

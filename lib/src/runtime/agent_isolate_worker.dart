@@ -204,17 +204,15 @@ final class AgentIsolateWorker {
   /// projector's frame scheduler (the default is a real [Timer]); tests hold
   /// frames to observe a coalesced burst.
   AgentIsolateWorker({
-    required Agent agent,
-    required ZfaStore store,
+    required this._agent,
+    required this._store,
     required this.sessionId,
     required this.workingDirectory,
     required this.modelId,
     required this.providerId,
-    PiProjectorScheduler? scheduler,
+    this._scheduler,
     this.patchWindow = defaultPatchWindow,
-  }) : _agent = agent, // ignore: prefer_initializing_formals
-       _store = store, // ignore: prefer_initializing_formals
-       _scheduler = scheduler; // ignore: prefer_initializing_formals
+  });
 
   /// The session identity every projected row is keyed by.
   final String sessionId;

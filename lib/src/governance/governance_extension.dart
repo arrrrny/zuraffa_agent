@@ -283,7 +283,7 @@ class GovernanceExtension {
         :final stopReason,
         :final usage,
       ):
-        final scrubbed = <dynamic>[];
+        final scrubbed = <Object?>[];
         for (final block in content) {
           if (block is TextBlock) {
             final text = scrubber.scrub(block.text);

@@ -46,7 +46,7 @@ final class MockToolCall extends MockChunk {
   final String name;
 
   /// Arguments as the model produced them.
-  final Map<String, dynamic> arguments;
+  final Map<String, Object?> arguments;
 
   /// Wire id; a deterministic id is generated when omitted.
   final String? id;
@@ -115,7 +115,7 @@ class MockTurn {
   /// A turn that streams one tool call.
   factory MockTurn.toolCall({
     required String name,
-    required Map<String, dynamic> arguments,
+    required Map<String, Object?> arguments,
     String? id,
     String? toolCallId,
     Usage? usage,
@@ -277,8 +277,8 @@ class MockPiProvider {
         modelId: config.model.modelId,
         provider: config.model.provider,
         toolNames: <String>[
-          for (final tool in context.tools ?? const <dynamic>[])
-            (tool as AgentTool<dynamic, dynamic>).name,
+          for (final tool in context.tools ?? const <Object?>[])
+            (tool as AgentTool<Object?, Object?>).name,
         ],
         apiKeyProvided: apiKey.isNotEmpty,
       ),
@@ -288,12 +288,12 @@ class MockPiProvider {
     // A provider-level failure: pi's own error shape, then stop.
     if (policy case FailingScenario(:final message)) {
       yield MessageStart(
-        message: AssistantMessage(id: messageId, content: const <dynamic>[]),
+        message: AssistantMessage(id: messageId, content: const <Object?>[]),
       );
       yield MessageEnd(
         message: AssistantMessage(
           id: messageId,
-          content: <dynamic>[TextBlock('LLM error: $message')],
+          content: <Object?>[TextBlock('LLM error: $message')],
           stopReason: StopReason.refused,
         ),
       );
@@ -308,11 +308,11 @@ class MockPiProvider {
     final crash = crashPolicy != null && _committedTurns >= crashPolicy.turns;
     final afterCommit = crash && crashPolicy.afterCommit;
 
-    final content = <dynamic>[];
+    final content = <Object?>[];
     yield MessageStart(
       message: AssistantMessage(
         id: turn.id ?? messageId,
-        content: const <dynamic>[],
+        content: const <Object?>[],
       ),
     );
 
@@ -333,7 +333,7 @@ class MockPiProvider {
       yield MessageUpdate(
         message: AssistantMessage(
           id: turn.id ?? messageId,
-          content: List<dynamic>.of(content),
+          content: List<Object?>.of(content),
         ),
       );
       if (crash && !afterCommit) {
@@ -359,7 +359,7 @@ class MockPiProvider {
     yield MessageEnd(
       message: AssistantMessage(
         id: turn.id ?? messageId,
-        content: List<dynamic>.of(content),
+        content: List<Object?>.of(content),
         stopReason: stopReason,
         usage: usage,
       ),
@@ -386,7 +386,7 @@ class MockPiProvider {
           id: id ?? '$messageId-tool-$chunkIndex',
           name: name,
           arguments: corruptReason != null
-              ? <String, dynamic>{
+              ? <String, Object?>{
                   '__corrupt_boundary__': corruptReason,
                   'raw': jsonEncode(arguments),
                 }
@@ -401,7 +401,7 @@ class MockPiProvider {
         return ToolCallBlock(
           id: id ?? '$messageId-tool-$chunkIndex',
           name: name,
-          arguments: <String, dynamic>{
+          arguments: <String, Object?>{
             '__corrupt_boundary__': reason,
             'raw': rawArguments,
           },

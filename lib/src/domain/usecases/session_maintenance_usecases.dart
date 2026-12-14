@@ -32,6 +32,7 @@ import '../../pi_bridge/pi_session_sync.dart';
 import '../entities/agent_session_document/agent_session_document.dart';
 import '../intents/agent_session_intent.dart';
 import '../intents/context_maintenance_intent.dart';
+import 'agent_usecase.dart';
 
 /// One discovered `AGENTS.md` instruction file.
 ///
@@ -65,7 +66,7 @@ typedef AgentSkillsCatalog = ({
 /// summary's own length is not surfaced, and the tokens compaction removed were
 /// already charged as input, so nothing is billed again at the output rate.
 final class CompactSessionUseCase
-    extends ZfaUseCase<CompactSessionIntent, AgentSessionDocument> {
+    extends AgentUseCase<CompactSessionIntent, AgentSessionDocument> {
   /// Creates the use case over one pi [conversation] and its projection.
   ///
   /// [settings] supply the pi compaction defaults; the intent's
@@ -103,7 +104,7 @@ final class CompactSessionUseCase
   summarize;
 
   @override
-  Future<AgentSessionDocument> execute(
+  Future<Result<AgentSessionDocument, AppFailure>> execute(
     CompactSessionIntent intent,
     ZfaContext ctx,
   ) async {
@@ -145,7 +146,7 @@ final class CompactSessionUseCase
         await sync.resume();
     final leafBefore = before.activeLeafEntryId;
 
-    await _patchPhase(sessionId, const AgentRunPhaseCompacting());
+    await _patchPhase(store, sessionId, const AgentRunPhaseCompacting());
 
     var compacted = false;
     var tokensBefore = 0;
@@ -162,7 +163,7 @@ final class CompactSessionUseCase
         conversation.agent.state.messages = messagesBefore;
       }
       compacted = await conversation.compact(
-        settings: _effectiveSettings(intent),
+        settings: _effectiveSettings(settings, intent),
         summarize: summarize,
       );
       final messagesAfter = (await conversation.buildContext()).messages;
@@ -198,48 +199,59 @@ final class CompactSessionUseCase
 
     if (compacted) {
       _meter(
+        cost,
         ctx,
         messageId: 'compact:$sessionId:${leafBefore ?? 'root'}',
         usage: Usage(inputTokens: tokensBefore, outputTokens: 0),
       );
     }
 
-    return store.read(AgentSessionDocument.descriptor, sessionId)!;
-  }
-
-  CompactionSettings _effectiveSettings(CompactSessionIntent intent) {
-    final target = intent.targetTokens;
-    if (target == null) return settings;
-    return CompactionSettings(
-      enabled: settings.enabled,
-      reserveTokens: settings.reserveTokens,
-      keepRecentTokens: target,
+    return Result<AgentSessionDocument, AppFailure>.ok(
+      store.read(AgentSessionDocument.descriptor, sessionId)!,
     );
   }
+}
 
-  void _meter(
-    ZfaContext ctx, {
-    required String messageId,
-    required Usage usage,
-  }) {
-    final adapter = PiContextAdapter(context: ctx, cost: cost);
-    try {
-      adapter.recordUsage(messageId, usage);
-      // Surfaces an exhausted budget as the context's typed abort, which
-      // ZfaUseCase.call turns into an Err instead of an uncaught throw.
-      adapter.checkpoint();
-    } finally {
-      adapter.dispose();
-    }
-  }
+CompactionSettings _effectiveSettings(
+  CompactionSettings settings,
+  CompactSessionIntent intent,
+) {
+  final target = intent.targetTokens;
+  if (target == null) return settings;
+  return CompactionSettings(
+    enabled: settings.enabled,
+    reserveTokens: settings.reserveTokens,
+    keepRecentTokens: target,
+  );
+}
 
-  Future<void> _patchPhase(String sessionId, AgentRunPhase phase) async {
-    store.patch(
-      AgentSessionDocument.descriptor,
-      sessionId,
-      AgentSessionDocumentPatch(runPhase: PatchValue.set(phase)),
-    );
+void _meter(
+  PiUsageCost cost,
+  ZfaContext ctx, {
+  required String messageId,
+  required Usage usage,
+}) {
+  final adapter = PiContextAdapter(context: ctx, cost: cost);
+  try {
+    adapter.recordUsage(messageId, usage);
+    // Surfaces an exhausted budget as the context's typed abort, which
+    // AgentUseCase.call turns into an Err instead of an uncaught throw.
+    adapter.checkpoint();
+  } finally {
+    adapter.dispose();
   }
+}
+
+Future<void> _patchPhase(
+  ZfaStore store,
+  String sessionId,
+  AgentRunPhase phase,
+) async {
+  store.patch(
+    AgentSessionDocument.descriptor,
+    sessionId,
+    AgentSessionDocumentPatch(runPhase: PatchValue.set(phase)),
+  );
 }
 
 /// Moves a session onto another node of pi's session tree.
@@ -247,7 +259,7 @@ final class CompactSessionUseCase
 /// pi keeps every historical entry on disk; only the leaf pointer moves, and
 /// the projection follows it ([PiSessionSync.switchBranch]).
 final class BranchSessionUseCase
-    extends ZfaUseCase<BranchSessionIntent, AgentSessionDocument> {
+    extends AgentUseCase<BranchSessionIntent, AgentSessionDocument> {
   /// Creates the use case over [sync].
   BranchSessionUseCase({required this.sync});
 
@@ -255,10 +267,12 @@ final class BranchSessionUseCase
   final PiSessionSync sync;
 
   @override
-  Future<AgentSessionDocument> execute(
+  Future<Result<AgentSessionDocument, AppFailure>> execute(
     BranchSessionIntent intent,
     ZfaContext ctx,
-  ) => sync.switchBranch(intent.parentEntryId);
+  ) async => Result<AgentSessionDocument, AppFailure>.ok(
+    await sync.switchBranch(intent.parentEntryId),
+  );
 }
 
 /// Discovers the agent's on-disk instructions and skills.
@@ -270,7 +284,7 @@ final class BranchSessionUseCase
 /// directory), deduplicated by source path and sorted so a run is
 /// deterministic.
 final class LoadAgentSkillsUseCase
-    extends ZfaUseCase<LoadAgentSkillsIntent, AgentSkillsCatalog> {
+    extends AgentUseCase<LoadAgentSkillsIntent, AgentSkillsCatalog> {
   /// Creates the use case.
   ///
   /// [followSymlinks] is handed to pi's skill loader: a skills directory is
@@ -282,7 +296,7 @@ final class LoadAgentSkillsUseCase
   final bool followSymlinks;
 
   @override
-  Future<AgentSkillsCatalog> execute(
+  Future<Result<AgentSkillsCatalog, AppFailure>> execute(
     LoadAgentSkillsIntent intent,
     ZfaContext ctx,
   ) async {
@@ -304,42 +318,45 @@ final class LoadAgentSkillsUseCase
     };
     final sorted = unique.values.toList()
       ..sort((a, b) => a.sourcePath.compareTo(b.sourcePath));
-    return (skills: sorted, instructions: instructions);
+    return Result<AgentSkillsCatalog, AppFailure>.ok((
+      skills: sorted,
+      instructions: instructions,
+    ));
+  }
+}
+
+Future<List<AgentInstructionsFile>> _discoverInstructions(
+  String workingDirectory,
+  ZfaContext ctx,
+) async {
+  final start = Directory(workingDirectory).absolute.path;
+  final chain = <String>[];
+  var current = start;
+  while (true) {
+    chain.add(current);
+    final parent = Directory(current).parent.path;
+    if (parent == current) break;
+    current = parent;
   }
 
-  Future<List<AgentInstructionsFile>> _discoverInstructions(
-    String workingDirectory,
-    ZfaContext ctx,
-  ) async {
-    final start = Directory(workingDirectory).absolute.path;
-    final chain = <String>[];
-    var current = start;
-    while (true) {
-      chain.add(current);
-      final parent = Directory(current).parent.path;
-      if (parent == current) break;
-      current = parent;
+  final seen = <String>{};
+  final found = <AgentInstructionsFile>[];
+  var examined = 0;
+  for (final directory in chain.reversed) {
+    // A checkpoint per few ancestors keeps a deep walk cancellable.
+    if (examined++ % 8 == 0) ctx.throwIfCancelled();
+    final file = File('$directory/AGENTS.md');
+    final String content;
+    try {
+      content = await file.readAsString();
+    } on FileSystemException {
+      // Missing is the normal case; a file removed or made unreadable
+      // between the walk's lookups must not lose the rest of the catalog.
+      continue;
     }
-
-    final seen = <String>{};
-    final found = <AgentInstructionsFile>[];
-    var examined = 0;
-    for (final directory in chain.reversed) {
-      // A checkpoint per few ancestors keeps a deep walk cancellable.
-      if (examined++ % 8 == 0) ctx.throwIfCancelled();
-      final file = File('$directory/AGENTS.md');
-      final String content;
-      try {
-        content = await file.readAsString();
-      } on FileSystemException {
-        // Missing is the normal case; a file removed or made unreadable
-        // between the walk's lookups must not lose the rest of the catalog.
-        continue;
-      }
-      final path = file.absolute.path;
-      if (!seen.add(path)) continue;
-      found.add((path: path, content: content));
-    }
-    return found;
+    final path = file.absolute.path;
+    if (!seen.add(path)) continue;
+    found.add((path: path, content: content));
   }
+  return found;
 }

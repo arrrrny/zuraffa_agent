@@ -85,7 +85,7 @@ String _renderToolValue(Object? value) {
 final class PiEventPatchProjector {
   /// Creates a projector writing under [sessionId] into [store].
   PiEventPatchProjector({
-    required ZfaStore store,
+    required this._store,
     required this.sessionId,
     required this.workingDirectory,
     required this.modelId,
@@ -93,8 +93,7 @@ final class PiEventPatchProjector {
     this.frameBudget = const Duration(milliseconds: 16),
     PiProjectorScheduler? scheduler,
     PiCostEstimator? costEstimator,
-  }) : _store = store, // ignore: prefer_initializing_formals
-       _scheduler = scheduler ?? _timerScheduler,
+  }) : _scheduler = scheduler ?? _timerScheduler,
        _costEstimator = costEstimator ?? _zeroCost {
     _seed();
     _session = ZfaSignal<AgentSessionDocument?>(this, _readSession());
@@ -352,7 +351,7 @@ final class PiEventPatchProjector {
   void _projectToolStart(
     String toolCallId,
     String toolName,
-    Map<String, dynamic> args,
+    Map<String, Object?> args,
   ) {
     // A replayed start must never reset a record that already carries its
     // result: if the durable row exists (a completed tool, or one whose

@@ -12,8 +12,9 @@
 ///   queue; [FollowUpAgentUseCase] queues a post-turn task; [AbortTurnUseCase]
 ///   aborts the active run.
 ///
-/// They extend the kernel's [ZfaUseCase], so each call is `(intent, ctx)` and
-/// the cooperative cancellation checkpoint runs before the work.
+/// They extend the wrapper's [AgentUseCase], so each call is `(intent, ctx)`,
+/// the cooperative cancellation checkpoint runs before the work, and the
+/// operation body answers on the [Result] channel.
 library;
 
 import 'package:pi/pi.dart';
@@ -23,13 +24,28 @@ import '../../pi_bridge/pi_context_adapter.dart';
 import '../../pi_bridge/pi_event_patch_projector.dart';
 import '../entities/agent_session_document/agent_session_document.dart';
 import '../intents/agent_turn_intent.dart';
+import 'agent_usecase.dart';
+
+/// The projected document for [sessionId].
+///
+/// Raises a typed [AppFailure.notFound] when the session was never projected:
+/// a turn command has no document to report on otherwise.
+AgentSessionDocument _readSession(ZfaStore store, String sessionId) {
+  final document = store.read(AgentSessionDocument.descriptor, sessionId);
+  if (document == null) {
+    throw AppFailure.notFound(
+      message: 'no agent session document for session "$sessionId"',
+    );
+  }
+  return document;
+}
 
 /// The shared dependencies of the turn-driving use cases.
 ///
 /// [store] holds the Zuraffa projection and [agent] is the pi runtime the
 /// intent drives.
 abstract base class TurnUseCase<I extends AgentTurnIntent>
-    extends ZfaUseCase<I, AgentSessionDocument> {
+    extends AgentUseCase<I, AgentSessionDocument> {
   /// Creates a turn use case over [store] and [agent].
   const TurnUseCase({required this.store, required this.agent});
 
@@ -38,20 +54,6 @@ abstract base class TurnUseCase<I extends AgentTurnIntent>
 
   /// The pi agent this intent drives.
   final Agent agent;
-
-  /// The projected document for [sessionId].
-  ///
-  /// Raises a typed [AppFailure.notFound] when the session was never
-  /// projected: a turn command has no document to report on otherwise.
-  AgentSessionDocument readSession(String sessionId) {
-    final document = store.read(AgentSessionDocument.descriptor, sessionId);
-    if (document == null) {
-      throw AppFailure.notFound(
-        message: 'no agent session document for session "$sessionId"',
-      );
-    }
-    return document;
-  }
 }
 
 /// Runs one prompt turn through pi and projects its events into [ZfaStore].
@@ -106,7 +108,7 @@ final class PromptAgentUseCase extends TurnUseCase<PromptAgentIntent> {
   final PiCostEstimator? costEstimator;
 
   @override
-  Future<AgentSessionDocument> execute(
+  Future<Result<AgentSessionDocument, AppFailure>> execute(
     PromptAgentIntent intent,
     ZfaContext ctx,
   ) async {
@@ -154,7 +156,9 @@ final class PromptAgentUseCase extends TurnUseCase<PromptAgentIntent> {
       if (error != null && !adapter.isAborted) {
         throw AppFailure.unexpected(message: error);
       }
-      return readSession(intent.sessionId);
+      return Result<AgentSessionDocument, AppFailure>.ok(
+        _readSession(store, intent.sessionId),
+      );
     } finally {
       detachUsage();
       detachProjection();
@@ -170,15 +174,15 @@ final class SteerAgentUseCase extends TurnUseCase<SteerAgentIntent> {
   const SteerAgentUseCase({required super.store, required super.agent});
 
   @override
-  Future<AgentSessionDocument> execute(
+  Future<Result<AgentSessionDocument, AppFailure>> execute(
     SteerAgentIntent intent,
     ZfaContext ctx,
   ) async {
     // Validate the session before mutating the agent: a missing document must
     // not leave a queued steering message behind for a retry to double.
-    final session = readSession(intent.sessionId);
+    final session = _readSession(store, intent.sessionId);
     agent.steer(UserMessage.text(intent.instruction));
-    return session;
+    return Result<AgentSessionDocument, AppFailure>.ok(session);
   }
 }
 
@@ -188,15 +192,15 @@ final class FollowUpAgentUseCase extends TurnUseCase<FollowUpAgentIntent> {
   const FollowUpAgentUseCase({required super.store, required super.agent});
 
   @override
-  Future<AgentSessionDocument> execute(
+  Future<Result<AgentSessionDocument, AppFailure>> execute(
     FollowUpAgentIntent intent,
     ZfaContext ctx,
   ) async {
     // Validate the session before mutating the agent: a missing document must
     // not leave a queued follow-up behind for a retry to double.
-    final session = readSession(intent.sessionId);
+    final session = _readSession(store, intent.sessionId);
     agent.followUp(UserMessage.text(intent.prompt));
-    return session;
+    return Result<AgentSessionDocument, AppFailure>.ok(session);
   }
 }
 
@@ -206,14 +210,14 @@ final class AbortTurnUseCase extends TurnUseCase<AbortTurnIntent> {
   const AbortTurnUseCase({required super.store, required super.agent});
 
   @override
-  Future<AgentSessionDocument> execute(
+  Future<Result<AgentSessionDocument, AppFailure>> execute(
     AbortTurnIntent intent,
     ZfaContext ctx,
   ) async {
     // Validate the session before aborting: a missing document must not end
     // the active run for a retry to then fail.
-    final session = readSession(intent.sessionId);
+    final session = _readSession(store, intent.sessionId);
     agent.abort();
-    return session;
+    return Result<AgentSessionDocument, AppFailure>.ok(session);
   }
 }

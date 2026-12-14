@@ -10,7 +10,7 @@ library;
 class AgentApprovalRequest {
   final String id;
   final String prompt;
-  final Map<String, dynamic> details;
+  final Map<String, Object?> details;
 
   const AgentApprovalRequest({
     required this.id,

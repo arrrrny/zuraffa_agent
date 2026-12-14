@@ -410,7 +410,10 @@ final class _SideEffectUseCase extends ZfaUseCase<ZorphyIntentBase, void> {
   final Map<String, _Binding> _bindings;
 
   @override
-  Future<void> execute(ZorphyIntentBase intent, ZfaContext context) {
+  Future<Result<void, AppFailure>> execute(
+    ZorphyIntentBase intent,
+    ZfaContext context,
+  ) async {
     final binding = _bindings[_intentName];
     if (binding == null) {
       throw AppFailure.unexpected(
@@ -419,6 +422,7 @@ final class _SideEffectUseCase extends ZfaUseCase<ZorphyIntentBase, void> {
             '$_intentName (${intent.runtimeType}).',
       );
     }
-    return binding.sideEffect(intent);
+    await binding.sideEffect(intent);
+    return Result<void, AppFailure>.ok(null);
   }
 }
