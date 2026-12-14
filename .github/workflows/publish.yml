@@ -64,27 +64,35 @@ jobs:
       matrix:
         include:
           # The root is pure Dart, so it keeps the literal `dart pub publish`.
+          # Its SDK pin is separate: the root `pubspec.yaml` requires
+          # `sdk: ^3.14.0`, which only Flutter 3.50.1 (Dart 3.14.0) satisfies.
           - package: .
             publisher: dart
+            flutter-version: "3.50.1"
           - package: packages/zuraffa_agent_platform_interface
             publisher: flutter
+            flutter-version: "3.47.9"
           - package: packages/zuraffa_agent_android
             publisher: flutter
+            flutter-version: "3.47.9"
           - package: packages/zuraffa_agent_ios
             publisher: flutter
+            flutter-version: "3.47.9"
           - package: packages/zuraffa_agent_macos
             publisher: flutter
+            flutter-version: "3.47.9"
     steps:
       - uses: actions/checkout@v4
       # One Flutter action replaces `setup-dart`: the members need `flutter
       # pub`, and the root's `dart pub` is the Flutter-bundled one.
-      # Pinned to the SDK the tree actually RESOLVES with, not the members'
-      # `flutter: ">=3.44.0"` floor: `dependency_overrides: xml: 7.1.0` (and
-      # analyzer 14.7.0) require Dart ^3.13.0, while 3.44.0 ships Dart 3.12.0
-      # and fails `pub get`. 3.47.9 bundles Dart 3.13.7.
+      # Each leg carries the SDK its OWN lockfile resolves with, not the
+      # members' `flutter: ">=3.44.0"` floor: `dependency_overrides: xml: 7.1.0`
+      # (and analyzer 14.7.0) require Dart ^3.13.0, while 3.44.0 ships Dart
+      # 3.12.0 and fails `pub get`. 3.47.9 bundles Dart 3.13.7, which resolves
+      # the four member lockfiles; the root lock needs Dart 3.14.0 (3.50.1).
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.47.9"
+          flutter-version: ${{ matrix.flutter-version }}
           channel: stable
           cache: true
       - name: Pub get

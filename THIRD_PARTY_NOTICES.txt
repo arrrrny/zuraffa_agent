@@ -347,7 +347,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 --------------------------------------------------------------------------------
-Package:  built_collection 5.1.2
+Package:  built_collection 6.0.0
 Source:   https://pub.dev/packages/built_collection
 License:  BSD-3-Clause — verbatim text from the package archive:
 --------------------------------------------------------------------------------
@@ -381,7 +381,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 --------------------------------------------------------------------------------
-Package:  built_value 8.13.0
+Package:  built_value 8.13.1
 Source:   https://pub.dev/packages/built_value
 License:  BSD-3-Clause — verbatim text from the package archive:
 --------------------------------------------------------------------------------
@@ -513,7 +513,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 --------------------------------------------------------------------------------
-Package:  cli_util 0.6.0
+Package:  cli_util 0.6.2
 Source:   https://pub.dev/packages/cli_util
 License:  BSD-3-Clause — verbatim text from the package archive:
 --------------------------------------------------------------------------------
@@ -886,7 +886,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 --------------------------------------------------------------------------------
-Package:  coverage 1.16.0
+Package:  coverage 1.16.2
 Source:   https://pub.dev/packages/coverage
 License:  BSD-3-Clause — verbatim text from the package archive:
 --------------------------------------------------------------------------------
@@ -1400,7 +1400,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 --------------------------------------------------------------------------------
-Package:  http 1.6.0
+Package:  http 1.7.0
 Source:   https://pub.dev/packages/http
 License:  BSD-3-Clause — verbatim text from the package archive:
 --------------------------------------------------------------------------------
@@ -1493,7 +1493,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 --------------------------------------------------------------------------------
-Package:  http_parser 4.1.2
+Package:  http_parser 4.1.3
 Source:   https://pub.dev/packages/http_parser
 License:  BSD-3-Clause — verbatim text from the package archive:
 --------------------------------------------------------------------------------
@@ -2312,7 +2312,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 --------------------------------------------------------------------------------
-Package:  package_config 2.2.0
+Package:  package_config 3.0.0
 Source:   https://pub.dev/packages/package_config
 License:  BSD-3-Clause — verbatim text from the package archive:
 --------------------------------------------------------------------------------
@@ -2939,7 +2939,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 --------------------------------------------------------------------------------
-Package:  shelf_packages_handler 3.0.2
+Package:  shelf_packages_handler 3.0.3
 Source:   https://pub.dev/packages/shelf_packages_handler
 License:  BSD-3-Clause — verbatim text from the package archive:
 --------------------------------------------------------------------------------
@@ -2972,7 +2972,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 --------------------------------------------------------------------------------
-Package:  shelf_static 1.2.0
+Package:  shelf_static 1.2.1
 Source:   https://pub.dev/packages/shelf_static
 License:  BSD-3-Clause — verbatim text from the package archive:
 --------------------------------------------------------------------------------
@@ -3818,7 +3818,7 @@ License:  Apache-2.0 — verbatim text from the package archive:
    limitations under the License.
 
 --------------------------------------------------------------------------------
-Package:  uuid 4.6.0
+Package:  uuid 4.7.0
 Source:   https://pub.dev/packages/uuid
 License:  MIT — verbatim text from the package archive:
 --------------------------------------------------------------------------------
