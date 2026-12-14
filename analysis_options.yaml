@@ -16,6 +16,15 @@ analyzer:
     # (unused `tag` in the root descriptor, arrrrny/zorphy#1093); the
     # declarations and the intent test suite still cover the behavior.
     - lib/src/domain/intents/*.zorphy.dart
+    # The generated controller re-imports the entity and use-case libraries
+    # its intentsPath barrel already provides, which this lint set reports as
+    # unnecessary_import (upstream: arrrrny/zuraffa_codegen#643 follow-up).
+    # The generated state pair analyzes clean and is not excluded.
+    - lib/src/presentation/agent/agent_controller.zfa.dart
+    # The presentation test is generated from the same spec; its emitted
+    # relative lib import and raw Map generic are upstream lint noise
+    # (arrrrny/zuraffa_codegen#643). It still runs in the test suite.
+    - test/presentation/agent_workspace_ui_test.dart
   language:
     strict-casts: true
     strict-inference: true
