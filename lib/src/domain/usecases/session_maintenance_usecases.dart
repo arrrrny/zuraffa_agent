@@ -35,14 +35,14 @@ import '../intents/context_maintenance_intent.dart';
 
 /// One discovered `AGENTS.md` instruction file.
 ///
-/// [path] is absolute and [content] is the file's verbatim text. A record,
+/// [path] is absolute and `content` is the file's verbatim text. A record,
 /// deliberately: this is a read result, not a persisted domain entity.
 typedef AgentInstructionsFile = ({String path, String content});
 
 /// What [LoadAgentSkillsUseCase] discovered in one pass.
 ///
-/// [instructions] is ordered root-most first, so a more specific (deeper)
-/// `AGENTS.md` comes later and can refine an earlier one; [skills] is ordered
+/// `instructions` is ordered root-most first, so a more specific (deeper)
+/// `AGENTS.md` comes later and can refine an earlier one; `skills` is ordered
 /// by source path. A record, deliberately: this is a read result, not a
 /// persisted domain entity.
 typedef AgentSkillsCatalog = ({
