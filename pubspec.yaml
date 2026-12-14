@@ -51,6 +51,8 @@ dev_dependencies:
   zuraffa_browser_core:
     hosted: https://pub.zuzu.dev
     version: ^1.0.0
+  # The E2E imports zuraffa_ui's pure-Dart boundary parser directly.
+  zuraffa_ui: ^8.0.0-dev.37
   lints: ^6.1.0
   mocktail: ^1.0.5
   test: ^1.25.0
