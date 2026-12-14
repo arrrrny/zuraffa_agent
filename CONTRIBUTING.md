@@ -59,7 +59,8 @@ belong in version control; everything listed as **generated** is ignored via
 | `.zfa/context.json` | **Source — commit** | Checked-in agent configuration (domain root, generated/manual zones, workflow commands). |
 | `.zfa/corpus/` | **Source — commit** | Eval-harness baseline corpus (golden inputs the evals run against). |
 | `.zfa/manifests/` | **Source — commit** | Corpus manifest describing what the eval baseline contains. |
-| `.zfa/receipts/` | **Kept — commit** | `proof.v1` receipts: reproducibility records for executed commands (command, repro, file hashes). Retained deliberately for traceability. |
+| `.zfa/receipts/` | **Kept — commit** | `proof.v2` attestations for committed generated `*.zfa.dart` artifacts (artifact path + SHA-256), written by `scripts/attest_generated_receipts.sh`. |
+| `.zfa/receipts/archive/` | **Kept — commit** | Superseded `proof.v1` receipts from the zfa 6.x TDD pipeline, retained for traceability. `zfa proof check` cannot verify them; do not move them back. |
 | `.zfa/plans/plan_<id>.json` | **Kept — commit** | Individual plan snapshots retained as records. |
 | `.zfa/plans/last_run_*` | **Generated — never commit** | Snapshot of the last executed plan per capability; rewritten on every run. |
 | `.zfa/runs/` | **Generated — never commit** | Per-run records (turns, tool invocations, usage ledger), including generated file contents. |
@@ -70,6 +71,20 @@ belong in version control; everything listed as **generated** is ignored via
 Rule of thumb: if the file is produced by an agent run or a pipeline stage
 (`zfa` run output, `scripts/pipeline.sh` state), it is generated. If a fresh
 clone needs the file for the tool, evals or config to work, it is source.
+
+### `zfa proof check` and generated artifacts
+
+`zfa proof check` requires one `proof.v2` receipt per committed generated
+`*.zfa.dart` artifact. No `zfa` command writes that receipt shape yet
+(arrrrny/zuraffa_codegen#726), so `scripts/attest_generated_receipts.sh`
+writes them from the committed artifacts, and `--check` re-verifies them
+without writing. Run it after regenerating anything under `lib/`:
+
+```bash
+./scripts/attest_generated_receipts.sh          # rewrite receipts
+./scripts/attest_generated_receipts.sh --check  # verify, exit 1 on drift
+zfa proof check
+```
 
 ### If generated artifacts end up committed anyway
 
