@@ -22,13 +22,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dart-lang/setup-dart@v1
+      - uses: subosito/flutter-action@v2
         with:
-          # Pinned to the SDK the tree was formatted with (3.13.7): the
-          # moving `stable` channel's formatter could drift and fail this
-          # gate with zero code changes. The `verify` matrix keeps riding
-          # stable/beta — testing both channels is its point.
-          sdk: 3.13.7
+          # A root dev dependency is a Flutter package (zuraffa_browser_core),
+          # so pub get needs the Flutter SDK. Pinned to the SDK the tree was
+          # formatted with (Dart 3.14.0 via Flutter 3.50.1): the moving
+          # `stable` channel's formatter could drift and fail this gate with
+          # zero code changes. The `verify` matrix keeps riding stable/beta —
+          # testing both channels is its point.
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
       # dart format reads the package config to learn the package's
       # language version (tall style); without `pub get` it falls back to
       # a lower default and disagrees with the committed formatting.
@@ -51,9 +55,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dart-lang/setup-dart@v1
+      - uses: subosito/flutter-action@v2
         with:
-          sdk: ${{ matrix.sdk }}
+          # The root dev graph needs Flutter; the matrix rides the same
+          # stable/beta channels it did with setup-dart.
+          channel: ${{ matrix.sdk }}
+          cache: true
       # setup-dart@v1 has no built-in cache input, so cache ~/.pub-cache
       # explicitly (issue #112).
       - name: Cache pub packages
@@ -206,9 +213,13 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: dart-lang/setup-dart@v1
+      - uses: subosito/flutter-action@v2
         with:
-          sdk: 3.13.7
+          # Same pin as the format gate: the notices output must not drift
+          # with a toolchain bump.
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
       - name: Pub get
         run: dart pub get --enforce-lockfile
       - name: Regenerate THIRD_PARTY_NOTICES.txt from pubspec.lock
@@ -233,19 +244,21 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - uses: dart-lang/setup-dart@v1
+      - uses: subosito/flutter-action@v2
         with:
           # Pinned like the format gate: the coverage package's VM coverage
           # output is SDK-sensitive, so the measured number should not drift
           # with the stable channel.
-          sdk: 3.13.7
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
       - name: Cache pub packages
         uses: actions/cache@v4
         with:
           path: ~/.pub-cache
-          key: pub-${{ runner.os }}-3.13.7-${{ hashFiles('**/pubspec.lock') }}
+          key: pub-${{ runner.os }}-3.14.0-${{ hashFiles('**/pubspec.lock') }}
           restore-keys: |
-            pub-${{ runner.os }}-3.13.7-
+            pub-${{ runner.os }}-3.14.0-
       - name: Pub get
         run: dart pub get --enforce-lockfile
       - name: Test with coverage (issue #113)
@@ -307,9 +320,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - uses: dart-lang/setup-dart@v1
+      - uses: subosito/flutter-action@v2
         with:
-          sdk: stable
+          channel: stable
+          cache: true
       - name: Pub get
         run: dart pub get --enforce-lockfile
       - name: Pana — pub.dev scoring parity (advisory, non-blocking)
@@ -348,9 +362,10 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - uses: dart-lang/setup-dart@v1
+      - uses: subosito/flutter-action@v2
         with:
-          sdk: stable
+          channel: stable
+          cache: true
       - name: Cache pub packages
         uses: actions/cache@v4
         with:
@@ -376,9 +391,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dart-lang/setup-dart@v1
+      - uses: subosito/flutter-action@v2
         with:
-          sdk: stable
+          channel: stable
+          cache: true
       - name: Pub get
         run: dart pub get --enforce-lockfile
       - name: Run spec pipeline
