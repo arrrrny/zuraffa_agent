@@ -9,7 +9,12 @@
 library;
 
 import 'package:zuraffa/zuraffa.dart'
-    show AppFailure, Result, ZfaContext, ZfaContextAbortedException;
+    show
+        AppFailure,
+        Result,
+        ZfaContext,
+        ZfaContextAbortedException,
+        ZorphyIntentBase;
 
 /// The async request/response use-case template.
 ///
@@ -17,7 +22,7 @@ import 'package:zuraffa/zuraffa.dart'
 /// a CLI, a test) invokes: it checks cancellation once, then delegates to
 /// [execute] and folds the typed abort or any [AppFailure] the body raises into
 /// an `Err`, so a caller never sees an uncaught typed failure.
-abstract base class AgentUseCase<I, O> {
+abstract base class AgentUseCase<I extends ZorphyIntentBase, O> {
   const AgentUseCase();
 
   Future<Result<O, AppFailure>> call(I intent, ZfaContext ctx) async {
