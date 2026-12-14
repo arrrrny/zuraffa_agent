@@ -1,5 +1,8 @@
-# Standalone analysis for this Flutter host: the repo root's options include
-# package:lints, which is not a dependency of this nested package.
+# Standalone analysis for this Flutter host. It carries its own `lints`
+# dependency (the repo root's options are not visible in a federated
+# package's analyzer context).
+include: package:lints/recommended.yaml
+
 analyzer:
   exclude:
     - build/**

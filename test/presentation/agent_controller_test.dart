@@ -115,7 +115,7 @@ void main() {
     });
 
     test(
-      'dispatch(approve) settles approvalSlice and keeps the bool outcome',
+      'dispatch(approve) settles approvalSlice with a void outcome',
       () async {
         final subject = controller();
         final pending = subject.dispatch(
@@ -138,7 +138,7 @@ void main() {
     );
 
     test(
-      'dispatch(reject) settles approvalSlice and keeps the bool outcome',
+      'dispatch(reject) settles approvalSlice with a void outcome',
       () async {
         final subject = controller();
         final pending = subject.dispatch(

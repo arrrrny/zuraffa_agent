@@ -152,6 +152,31 @@ jobs:
             echo "::warning::No attribution markers found — verify no unattributed ports landed"
           fi
 
+  workspace:
+    # The nested Flutter contract host (packages/zuraffa_agent_workspace) is
+    # a federated package: the root `dart test` in `verify` never reaches it
+    # and the root analyzer excludes `packages/**`, so without this job the
+    # document/render/dispatch contract tests gate nothing (review finding on
+    # #259).
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          # The nested pubspec floors the SDK at ^3.14.0 (petitparser 7.3.0
+          # in its lock), so this job cannot share the root jobs' 3.13.7 pin.
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
+      - name: Pub get
+        working-directory: packages/zuraffa_agent_workspace
+        run: flutter pub get --enforce-lockfile
+      - name: Test
+        working-directory: packages/zuraffa_agent_workspace
+        # Fleet guard (AGENTS.md): cap test concurrency at 2.
+        run: flutter test --concurrency=2
+
   third-party-notices:
     # Issue #139: THIRD_PARTY_NOTICES.txt is GENERATED from the committed
     # pubspec.lock by tool/generate_third_party_notices.dart (it downloads

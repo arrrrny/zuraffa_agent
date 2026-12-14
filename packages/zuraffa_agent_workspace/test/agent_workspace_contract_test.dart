@@ -20,10 +20,42 @@ import 'package:zuraffa_ui/zfa.dart';
 
 import 'package:zuraffa_agent_workspace/agent_workspace_test_support.dart';
 
+// The root package cannot be a package: dependency here: it tracks the
+// zorphy 3.8 line while zuraffa_ui pins zorphy_annotation 3.3.5, so the two
+// cannot resolve together. This relative import is the only bridge to the
+// generated registry; the document path itself is resolved from the cwd
+// (see _checkoutRoot), not from this import.
+// ignore: avoid_relative_lib_imports
 import '../../../lib/src/presentation/dynamic_ui/agent_workspace_ui_codec_registry.dart';
 
-const String _screenPath =
-    '../../lib/src/presentation/dynamic_ui/agent_workspace_screen.json';
+/// The zuraffa_agent checkout root, found by walking up from the cwd.
+///
+/// `flutter test` may be launched from this package or from the repo root,
+/// so the document path must not bake in one of them: the first ancestor
+/// whose `pubspec.yaml` names `zuraffa_agent` is the root.
+Directory _checkoutRoot() {
+  var dir = Directory.current.absolute;
+  while (true) {
+    final pubspec = File('${dir.path}/pubspec.yaml');
+    if (pubspec.existsSync() &&
+        RegExp(
+          r'^name:\s*zuraffa_agent\s*$',
+          multiLine: true,
+        ).hasMatch(pubspec.readAsStringSync())) {
+      return dir;
+    }
+    final parent = dir.parent;
+    if (parent.path == dir.path) {
+      throw StateError(
+        'zuraffa_agent checkout root not found from ${Directory.current.path}',
+      );
+    }
+    dir = parent;
+  }
+}
+
+String get _screenPath =>
+    '${_checkoutRoot().path}/lib/src/presentation/dynamic_ui/agent_workspace_screen.json';
 
 Map<String, Object?> _readScreen() =>
     jsonDecode(File(_screenPath).readAsStringSync()) as Map<String, Object?>;
@@ -284,6 +316,46 @@ void main() {
         AgentWorkspaceUiCodecRegistry.codecs.keys.toSet(),
       );
       expect(parsedIds, hasLength(parsedIds.toSet().length));
+    });
+
+    test('every store pointer resolves through the mirrored entity', () {
+      // `AgentSessionDocument` here mirrors only the fields the document
+      // binds to; the real entity lives at
+      // lib/src/domain/entities/agent_session_document/agent_session_document.dart.
+      // Resolving each pointer through this descriptor is what ties the
+      // mirror to what the document addresses, so a renamed field or
+      // pointer cannot drift silently.
+      final bindings = <String>[];
+      void walk(Object? node) {
+        if (node is Map) {
+          final bind = node['bind'];
+          if (bind is String && bind.startsWith('store:')) bindings.add(bind);
+          for (final value in node.values) {
+            walk(value);
+          }
+        } else if (node is List) {
+          for (final value in node) {
+            walk(value);
+          }
+        }
+      }
+
+      walk(wire['root']);
+      expect(bindings, isNotEmpty);
+      final pointerPattern = RegExp(r'^([A-Za-z0-9_]+)/\{[^}]+\}(/.*)$');
+      for (final binding in bindings) {
+        final match = pointerPattern.firstMatch(
+          binding.substring('store:'.length),
+        );
+        expect(match, isNotNull, reason: 'unparsable store binding: $binding');
+        expect(match!.group(1), 'AgentSessionDocument');
+        final pointer = match.group(2)!;
+        expect(
+          AgentSessionDocument.descriptor.fieldByPath(pointer),
+          isNotNull,
+          reason: 'store binding "$binding" does not resolve on the mirror',
+        );
+      }
     });
   });
 
