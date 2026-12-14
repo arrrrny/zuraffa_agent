@@ -144,7 +144,7 @@ final class PiWireTool {
   /// `PiWireTool.mountable(name: t.name, ..., intent: t.intent, invoke: t.invoke)`
   /// while this wrapper stays free of any browser import (FR-012). [invoke]
   /// receives an unmodifiable copy of the argument map AFTER the bridge's
-  /// [fromWire] check and its undeclared-key rejection, so it never sees an
+  /// `fromWire` check and its undeclared-key rejection, so it never sees an
   /// extra LLM-supplied field.
   static PiWireTool mountable<T extends ZorphyIntentBase>({
     required String name,
@@ -187,7 +187,7 @@ final class PiWireTool {
 
   /// Runs the decoded intent under the child context.
   ///
-  /// [arguments] is the bridge-validated argument wrapper (undeclared keys
+  /// `arguments` is the bridge-validated argument wrapper (undeclared keys
   /// were rejected before decode); it exists only for the neutral-tool seam,
   /// which takes a map by contract. A use-case executor receives the decoded
   /// intent alone.
