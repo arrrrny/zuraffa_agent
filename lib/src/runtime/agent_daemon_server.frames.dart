@@ -68,11 +68,3 @@ bool _constantTimeEquals(String a, String b) {
   }
   return diff == 0;
 }
-
-/// A client-side attach handle that reads patch frames through
-/// [SocketZfaLink].
-///
-/// The daemon writes raw patch wire frames; [SocketZfaLink] decodes them with
-/// the same `<Entity>Patch.fromWire` decoder the isolate split uses. The
-/// `welcome`/`error` control frames share the socket, so the decoder wrapper
-/// records them and yields an empty patch instead of failing the link.

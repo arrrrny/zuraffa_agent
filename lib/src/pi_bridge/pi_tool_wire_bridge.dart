@@ -45,6 +45,8 @@ part 'pi_tool_wire_bridge.tool.dart';
 part 'pi_tool_wire_bridge.approval.dart';
 part 'pi_tool_wire_bridge.results.dart';
 
+/// The bridge: a registry of [PiWireTool]s plus the approval and recording
+/// seams.
 final class PiToolWireBridge {
   /// Creates a bridge over [tools].
   ///

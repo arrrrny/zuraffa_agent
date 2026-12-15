@@ -1,5 +1,5 @@
-// The daemon's client half: a versioned hello handshake and a
-// SocketZfaLink patch stream (ZAG-015, issue #221).
+// The daemon's client half: a versioned hello handshake and a patch stream
+// (ZAG-015, issue #221).
 library;
 
 import 'dart:async';
@@ -14,54 +14,36 @@ import '../domain/entities/tool_execution_record/tool_execution_record.dart';
 import 'agent_daemon_protocol.dart';
 import 'agent_isolate_worker.dart';
 
+/// A client-side attach handle that reads patch frames through a socket.
+///
+/// The daemon writes raw patch wire frames; the decoder supplied to
+/// [connect] is the same `<Entity>Patch.fromWire` decoder the isolate split
+/// uses. The `welcome`/`error` control frames share the socket, so they are
+/// handled here and never surface as patches.
+///
+/// A peer that closes the connection is reported through [ready] (when the
+/// handshake has not completed yet) and ends [patches], so neither a caller
+/// attaching nor one streaming can wait forever on a dead daemon.
 final class AgentDaemonClient<T> {
-  AgentDaemonClient._({
-    required Socket socket,
+  AgentDaemonClient._(
+    this._socket,
+    this._decoder, {
     required this.entity,
-    required ZfaPatchDecoder<T> decoder,
     required this.emptyPatch,
-  }) : _socket = socket {
-    _link = SocketZfaLink<T>(
-      socket: socket,
-      decoder: (wire) {
-        final type = wire['type'];
-        if (type == 'welcome') {
-          _protocol = wire['protocol'] as int?;
-          _serverId = wire['serverId'] as String?;
-          if (!_welcome.isCompleted) _welcome.complete();
-          return emptyPatch();
-        }
-        if (type == 'error') {
-          final error = AgentDaemonException(
-            wire['code'] as String? ?? 'error',
-            wire['detail'] as String?,
-          );
-          _error = error;
-          if (!_welcome.isCompleted) _welcome.completeError(error);
-          return emptyPatch();
-        }
-        if (type == 'bye') {
-          // The daemon is stopping: end the patch stream so an attached
-          // consumer sees done instead of a silently dead socket.
-          unawaited(_patches.close());
-          return emptyPatch();
-        }
-        return decoder(wire);
-      },
-    );
-    _subscription = _link.patches.listen(
-      (patch) {
-        if (patch.isEmpty) return;
-        _patches.add(patch);
-      },
-      onError: (Object error, StackTrace stackTrace) {
-        _patches.addError(error, stackTrace);
-      },
-    );
+  }) {
+    _subscription = _socket
+        .cast<List<int>>()
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .listen(_onLine, onError: _onSocketError, onDone: _onSocketDone);
+    // A caller may never await [ready]: mark the handshake future as handled
+    // so a socket that dies before the welcome frame is not reported as an
+    // unhandled async error. Awaiting it later still receives the error.
+    _welcome.future.ignore();
   }
 
   /// Connects to a daemon, performs the versioned hello and starts reading the
-  /// [entity] patch stream over [SocketZfaLink].
+  /// [entity] patch stream over the socket.
   ///
   /// [clientId] lets a client reconnect as itself; [protocol] is overridable
   /// only so a test can prove the daemon refuses a mismatch.
@@ -78,9 +60,9 @@ final class AgentDaemonClient<T> {
   }) async {
     final socket = await Socket.connect(host, port, timeout: timeout);
     final client = AgentDaemonClient<T>._(
-      socket: socket,
+      socket,
+      decoder,
       entity: entity,
-      decoder: decoder,
       emptyPatch: emptyPatch,
     );
     client._send(<String, Object?>{
@@ -134,14 +116,14 @@ final class AgentDaemonClient<T> {
   );
 
   final Socket _socket;
+  final ZfaPatchDecoder<T> _decoder;
 
   /// Builds an empty patch for control frames the link must not surface.
   final ZorphyPatch<T> Function() emptyPatch;
   final Completer<void> _welcome = Completer<void>();
   final StreamController<ZorphyPatch<T>> _patches =
       StreamController<ZorphyPatch<T>>();
-  late final SocketZfaLink<T> _link;
-  late final StreamSubscription<ZorphyPatch<T>> _subscription;
+  late final StreamSubscription<String> _subscription;
   AgentDaemonException? _error;
   int? _protocol;
   String? _serverId;
@@ -149,7 +131,8 @@ final class AgentDaemonClient<T> {
   /// What this client subscribed to.
   final AgentDaemonEntity entity;
 
-  /// Completes once the daemon's welcome frame arrives.
+  /// Completes once the daemon's welcome frame arrives, and fails when the
+  /// daemon refuses the client or the connection dies before the welcome.
   Future<void> get ready => _welcome.future;
 
   /// The negotiated protocol version (after [ready]).
@@ -163,6 +146,88 @@ final class AgentDaemonClient<T> {
 
   /// The decoded non-empty patch stream.
   Stream<ZorphyPatch<T>> get patches => _patches.stream;
+
+  /// Handles one newline-delimited frame from the daemon.
+  void _onLine(String line) {
+    if (line.trim().isEmpty) return;
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(line);
+    } on FormatException catch (error, stackTrace) {
+      _emitError(error, stackTrace);
+      return;
+    }
+    if (decoded is! Map) {
+      _emitError(
+        AgentDaemonException(
+          'malformed_frame',
+          'A frame must be a JSON object.',
+        ),
+        StackTrace.current,
+      );
+      return;
+    }
+    final wire = decoded.cast<String, Object?>();
+    final type = wire['type'];
+    if (type == 'welcome') {
+      _protocol = wire['protocol'] as int?;
+      _serverId = wire['serverId'] as String?;
+      if (!_welcome.isCompleted) _welcome.complete();
+      return;
+    }
+    if (type == 'error') {
+      final error = AgentDaemonException(
+        wire['code'] as String? ?? 'error',
+        wire['detail'] as String?,
+      );
+      _error = error;
+      if (!_welcome.isCompleted) _welcome.completeError(error);
+      return;
+    }
+    if (type == 'bye') {
+      // The daemon is stopping: end the patch stream so an attached
+      // consumer sees done instead of a silently dead socket.
+      unawaited(_patches.close());
+      return;
+    }
+    try {
+      final patch = _decoder(wire);
+      if (patch.isNotEmpty) _emit(patch);
+    } on Object catch (error, stackTrace) {
+      _emitError(error, stackTrace);
+    }
+  }
+
+  /// The connection died: fail an unfinished handshake and end the stream.
+  void _onSocketDone() {
+    _fail(
+      AgentDaemonException(
+        'connection_closed',
+        'The daemon closed the connection.',
+      ),
+    );
+    unawaited(_patches.close());
+  }
+
+  void _onSocketError(Object error, StackTrace stackTrace) {
+    _emitError(error, stackTrace);
+    _fail(AgentDaemonException('connection_error', '$error'));
+    unawaited(_patches.close());
+  }
+
+  void _fail(AgentDaemonException error) {
+    if (_welcome.isCompleted) return;
+    _error = error;
+    _welcome.completeError(error);
+  }
+
+  void _emit(ZorphyPatch<T> patch) {
+    if (!_patches.isClosed) _patches.add(patch);
+  }
+
+  void _emitError(Object error, StackTrace stackTrace) {
+    if (!_patches.isClosed) _patches.addError(error, stackTrace);
+  }
 
   /// Sends one control frame to the daemon.
   void _send(Map<String, Object?> frame) {
@@ -185,11 +250,10 @@ final class AgentDaemonClient<T> {
   void abort([Object? reason]) =>
       _send(<String, Object?>{'type': 'abort', 'reason': reason});
 
-  /// Closes the link and the socket. Idempotent.
+  /// Closes the connection and the patch stream. Idempotent.
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
-    await _link.close();
     await _subscription.cancel();
     _socket.destroy();
     // A single-subscription controller with no listener never drains its done

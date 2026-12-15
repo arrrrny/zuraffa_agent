@@ -530,6 +530,58 @@ void main() {
         await socket.close();
       },
     );
+
+    test(
+      'attach fails when the daemon dies before the welcome frame',
+      () async {
+        // A peer that accepts and then drops the connection without answering
+        // must not leave `ready` (or the patch stream) pending forever.
+        final raw = await ServerSocket.bind('127.0.0.1', 0);
+        addTearDown(raw.close);
+        raw.listen((socket) => socket.destroy());
+        final client = await AgentDaemonClient.attachSession(
+          host: '127.0.0.1',
+          port: raw.port,
+          token: _token,
+        );
+        addTearDown(client.close);
+        await expectLater(
+          client.ready,
+          throwsA(
+            isA<AgentDaemonException>().having(
+              (error) => error.code,
+              'code',
+              'connection_closed',
+            ),
+          ),
+        );
+        await expectLater(client.patches, emitsDone);
+      },
+    );
+
+    test(
+      'the patch stream ends when the daemon drops the connection',
+      () async {
+        final raw = await ServerSocket.bind('127.0.0.1', 0);
+        addTearDown(raw.close);
+        raw.listen((socket) async {
+          socket.write(
+            '{"type":"welcome","protocol":$agentDaemonProtocolVersion,'
+            '"serverId":"raw"}\n',
+          );
+          await socket.flush();
+          socket.destroy();
+        });
+        final client = await AgentDaemonClient.attachSession(
+          host: '127.0.0.1',
+          port: raw.port,
+          token: _token,
+        );
+        addTearDown(client.close);
+        await client.ready;
+        await expectLater(client.patches, emitsDone);
+      },
+    );
   });
 
   group('session lock', () {
