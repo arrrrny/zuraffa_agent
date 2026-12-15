@@ -118,5 +118,11 @@ void main() {
       expect(PolicyResolver().isDenied(merged, 'unknown'), isTrue);
       expect(PolicyResolver().isDenied(merged, 't1'), isFalse);
     });
+
+    test('the oversized threshold falls back to 256 KiB', () {
+      final merged = PolicyResolver().merge(const []);
+      expect(merged.oversizedResultThreshold, isNull);
+      expect(PolicyResolver().oversizedThreshold(merged), 262144);
+    });
   });
 }
