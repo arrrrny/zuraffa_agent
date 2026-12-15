@@ -30,7 +30,7 @@ extension ContractIdWidgetTester on WidgetTester {
     try {
       await tap(finder);
       _emit(contractId, 'tap');
-    } catch (error) {
+    } on Object catch (error) {
       _emit(contractId, 'tap', status: 'failed', detail: error.toString());
       rethrow;
     }
@@ -42,7 +42,7 @@ extension ContractIdWidgetTester on WidgetTester {
     try {
       await enterText(finder, text);
       _emit(contractId, 'enterText');
-    } catch (error) {
+    } on Object catch (error) {
       _emit(contractId, 'enterText', status: 'failed', detail: error.toString());
       rethrow;
     }
@@ -64,7 +64,7 @@ extension ContractIdWidgetTester on WidgetTester {
         reason: 'contract id "$contractId" renders $rendered, not "$text"',
       );
       _emit(contractId, 'expectText', detail: text);
-    } catch (error) {
+    } on Object catch (error) {
       _emit(
         contractId,
         'expectText',
@@ -97,7 +97,7 @@ extension ContractIdWidgetTester on WidgetTester {
         reason: 'contract id "$contractId" is rendered but has no size',
       );
       _emit(contractId, 'expectVisible');
-    } catch (error) {
+    } on Object catch (error) {
       _emit(
         contractId,
         'expectVisible',
