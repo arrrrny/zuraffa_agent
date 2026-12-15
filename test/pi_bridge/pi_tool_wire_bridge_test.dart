@@ -13,7 +13,8 @@
 //  * a successful call propagates a child context and records the execution.
 import 'package:test/test.dart';
 import 'package:zorphy_annotation/zorphy_annotation.dart';
-import 'package:zuraffa/zuraffa.dart' show AppFailure, Result, ZfaContext;
+import 'package:zuraffa_core/zuraffa_core.dart'
+    show AppFailure, Result, ZfaContext;
 import 'package:zuraffa_agent/zuraffa_agent.dart';
 
 /// A stand-in for a generated `@ZorphyIntent` leaf.

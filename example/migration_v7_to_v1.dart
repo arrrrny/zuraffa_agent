@@ -10,7 +10,7 @@
 //   dart run example/migration_v7_to_v1.dart <legacy.jsonl> <pi-tree.jsonl>
 import 'dart:io';
 
-import 'package:zuraffa/zuraffa.dart';
+import 'package:zuraffa_core/zuraffa_core.dart';
 import 'package:zuraffa_agent/zuraffa_agent.dart';
 
 Future<void> main(List<String> args) async {

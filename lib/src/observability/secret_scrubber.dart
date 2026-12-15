@@ -115,7 +115,7 @@ class SecretScrubber {
         out = out.replaceAllMapped(pattern, (_) => rule.replacement);
       }
       return out;
-    } catch (e) {
+    } on Object catch (e) {
       throw SecretScrubberError('scrub failed', cause: e);
     }
   }

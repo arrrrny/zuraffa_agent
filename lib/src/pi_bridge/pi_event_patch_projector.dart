@@ -19,7 +19,7 @@ import 'dart:async';
 import 'dart:convert' as convert;
 
 import 'package:pi/pi.dart';
-import 'package:zuraffa/zuraffa.dart';
+import 'package:zuraffa_core/zuraffa_core.dart';
 
 import '../domain/entities/agent_session_document/agent_session_document.dart';
 import '../domain/entities/tool_execution_record/tool_execution_record.dart';

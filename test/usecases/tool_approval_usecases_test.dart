@@ -8,8 +8,8 @@
 // later calls of the same tool skip the gate (approve) or are denied
 // outright (reject).
 import 'package:test/test.dart';
-import 'package:zorphy_annotation/zorphy_annotation.dart';
-import 'package:zuraffa/zuraffa.dart' show AppFailure, Result, ZfaContext;
+import 'package:zuraffa_core/zuraffa_core.dart'
+    show AppFailure, Result, ZfaContext;
 import 'package:zuraffa_agent/zuraffa_agent.dart';
 
 final class _CommandIntent implements ZorphyIntentBase {

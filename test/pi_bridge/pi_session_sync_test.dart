@@ -4,8 +4,7 @@ library;
 import 'dart:io';
 
 import 'package:test/test.dart';
-import 'package:zorphy_annotation/zorphy_annotation.dart';
-import 'package:zuraffa/zuraffa.dart';
+import 'package:zuraffa_core/zuraffa_core.dart';
 import 'package:zuraffa_agent/zuraffa_agent.dart';
 
 /// Behaviour of the pi JSONL tree -> ZfaStore projection (issue #211).

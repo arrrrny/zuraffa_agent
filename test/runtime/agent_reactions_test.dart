@@ -8,7 +8,7 @@
 library;
 
 import 'package:test/test.dart';
-import 'package:zuraffa/zuraffa.dart';
+import 'package:zuraffa_core/zuraffa_core.dart';
 import 'package:zuraffa_agent/zuraffa_agent.dart';
 
 /// Records every intent the bus dispatches and answers each hop with a

@@ -6,7 +6,7 @@ library;
 // context into Err, so a subclass never has to hand-roll the try/catch.
 
 import 'package:test/test.dart';
-import 'package:zuraffa/zuraffa.dart';
+import 'package:zuraffa_core/zuraffa_core.dart';
 import 'package:zuraffa_agent/zuraffa_agent.dart';
 
 final class _TestIntent implements ZorphyIntentBase {}

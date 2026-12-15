@@ -63,7 +63,7 @@ class AgentRuntimeFactory {
       final conversation = await _adapter.open(config, ports, hooks);
       await ports.lifecycle.onOpened();
       return conversation;
-    } catch (error) {
+    } on Object {
       // A failed open yields `closed` with the pi error surfaced as-is
       // (data-model.md state transitions); no wrapper-authored outcome type.
       await ports.lifecycle.onClosed();

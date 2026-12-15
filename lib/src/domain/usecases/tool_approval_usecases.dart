@@ -17,7 +17,8 @@
 /// already produced.
 library;
 
-import 'package:zuraffa/zuraffa.dart' show AppFailure, Result, ZfaContext;
+import 'package:zuraffa_core/zuraffa_core.dart'
+    show AppFailure, Result, ZfaContext;
 
 import '../../pi_bridge/pi_tool_wire_bridge.dart';
 import '../intents/tool_approval_intent.dart';

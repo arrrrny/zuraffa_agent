@@ -42,6 +42,28 @@ import 'package:zuraffa_ui/src/boundary/ui_screen_boundary_parser.dart';
 
 const _sessionId = 'e2e-session';
 
+/// The zuraffa_agent checkout root, found by walking up from the cwd: the
+/// verification workspace lives under it, and `flutter test` may be launched
+/// from either directory.
+Directory _checkoutRoot() {
+  var dir = Directory.current.absolute;
+  while (true) {
+    final pubspec = File('${dir.path}/pubspec.yaml');
+    if (pubspec.existsSync() &&
+        RegExp(
+          r'^name:\s*zuraffa_agent\s*$',
+          multiLine: true,
+        ).hasMatch(pubspec.readAsStringSync())) {
+      return dir;
+    }
+    final parent = dir.parent;
+    if (parent.path == dir.path) {
+      throw StateError('zuraffa_agent checkout root not found');
+    }
+    dir = parent;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // zuraffa v8 durable-kernel fixtures
 // ---------------------------------------------------------------------------
@@ -514,8 +536,10 @@ void main() {
 
   group('full stack: zuraffa_ui live-progress document', () {
     Map<String, Object?> readWorkspace() => (jsonDecode(
-      File('lib/src/presentation/dynamic_ui/agent_workspace_screen.json')
-          .readAsStringSync(),
+      File(
+        '${_checkoutRoot().path}/lib/src/presentation/dynamic_ui/'
+        'agent_workspace_screen.json',
+      ).readAsStringSync(),
     ) as Map<String, Object?>);
 
     Map<String, Object?> timeline(Map<String, Object?> wire) {

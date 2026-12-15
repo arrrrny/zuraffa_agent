@@ -25,7 +25,7 @@ import 'dart:io';
 
 import 'package:pi/pi.dart';
 import 'package:zorphy_annotation/zorphy_annotation.dart';
-import 'package:zuraffa/zuraffa.dart';
+import 'package:zuraffa_core/zuraffa_core.dart';
 
 import '../../pi_bridge/pi_context_adapter.dart';
 import '../../pi_bridge/pi_session_sync.dart';
@@ -168,7 +168,7 @@ final class CompactSessionUseCase
       );
       final messagesAfter = (await conversation.buildContext()).messages;
       tokensAfter = estimateContextTokens(messagesAfter);
-    } catch (error, stackTrace) {
+    } on Object catch (error, stackTrace) {
       failure = error;
       failureStack = stackTrace;
     }
@@ -189,7 +189,7 @@ final class CompactSessionUseCase
               : PatchValue.set(tokensAfter),
         ),
       );
-    } catch (error, stackTrace) {
+    } on Object catch (error, stackTrace) {
       failure ??= error;
       failureStack ??= stackTrace;
     }

@@ -1,0 +1,29 @@
+name: zuraffa_agent_verification
+description: >-
+  Isolated Flutter verification workspace for zuraffa_agent's browser/UI
+  integration tests (issue #278): the root package stays pure Dart, and the
+  tests that need zuraffa_browser_core and zuraffa_ui run here.
+publish_to: none
+version: 8.0.0-dev.5
+
+environment:
+  sdk: ^3.14.0
+  flutter: ">=3.47.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  zuraffa_agent:
+    path: ../..
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  lints: ^6.1.0
+  test: ^1.25.0
+  zorphy_annotation: ^3.8.3
+  zuraffa: ^8.0.0-dev.38
+  zuraffa_browser_core:
+    hosted: https://pub.zuzu.dev
+    version: ^1.0.0
+  zuraffa_ui: ^8.0.0-dev.37

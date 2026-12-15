@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:zuraffa/zuraffa.dart';
+import 'package:zuraffa_core/zuraffa_core.dart';
 import 'package:zuraffa_agent/src/presentation/agent/agent_controller.zfa.dart';
 import 'package:zuraffa_agent/src/presentation/agent/agent_ui_state.zfa.dart';
 import 'package:zuraffa_agent/zuraffa_agent.dart';

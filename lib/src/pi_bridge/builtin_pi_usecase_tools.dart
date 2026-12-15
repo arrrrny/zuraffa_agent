@@ -9,7 +9,8 @@
 library;
 
 import 'package:zorphy_annotation/zorphy_annotation.dart';
-import 'package:zuraffa/zuraffa.dart' show AppFailure, Result, ZfaContext;
+import 'package:zuraffa_core/zuraffa_core.dart'
+    show AppFailure, Result, ZfaContext;
 
 import '../domain/policies/agent_policies.dart';
 import '../governance/entities/risk_tier.dart';

@@ -7,7 +7,6 @@ import 'dart:isolate';
 
 import 'package:pi/pi.dart';
 import 'package:test/test.dart';
-import 'package:zuraffa_browser_core/testing.dart';
 
 /// 1:1 parity checks for the Dart port of TypeScript `pi` (issue #207).
 ///
@@ -363,40 +362,37 @@ void main() {
   });
 
   group('workspace wiring', () {
-    test(
-      'zuraffa_agent resolves pi, Zuraffa v8 and Zorphy v3 from hosted',
-      () async {
-        final selfUri = await Isolate.resolvePackageUri(
-          Uri.parse('package:zuraffa_agent/zuraffa_agent.dart'),
-        );
-        expect(selfUri, isNotNull, reason: 'package:zuraffa_agent resolves');
-        final pubspec = await File(
-          '${File.fromUri(selfUri!).parent.parent.path}/pubspec.yaml',
-        ).readAsString();
+    test('zuraffa_agent resolves pi, zuraffa_core and zorphy_annotation from '
+        'hosted', () async {
+      final selfUri = await Isolate.resolvePackageUri(
+        Uri.parse('package:zuraffa_agent/zuraffa_agent.dart'),
+      );
+      expect(selfUri, isNotNull, reason: 'package:zuraffa_agent resolves');
+      final pubspec = await File(
+        '${File.fromUri(selfUri!).parent.parent.path}/pubspec.yaml',
+      ).readAsString();
 
-        expect(
-          pubspec,
-          contains(RegExp(r'^\s+pi:\s+\^0\.2\.0', multiLine: true)),
-        );
-        expect(
-          pubspec,
-          contains(RegExp(r'^\s+zuraffa:\s+\^8\.0\.0', multiLine: true)),
-        );
-        expect(
-          pubspec,
-          contains(RegExp(r'^\s+zorphy:\s+\^3\.', multiLine: true)),
-        );
-        expect(pubspec, isNot(contains('dependency_overrides:')));
-      },
-    );
-
-    test('zuraffa_browser_core is wired and its testing driver is usable', () {
-      // Importing package:zuraffa_browser_core/testing.dart does not resolve
-      // unless the dev dependency is wired, and MockBrowserDriver is the
-      // package's pure-Dart mock engine (no WebView, no platform channel).
-      final driver = MockBrowserDriver();
-      expect(driver.engineId, 'mock');
-      expect(driver.profileId, 'mock-profile');
+      expect(
+        pubspec,
+        contains(RegExp(r'^\s+pi:\s+\^0\.2\.0', multiLine: true)),
+      );
+      expect(
+        pubspec,
+        contains(RegExp(r'^\s+zuraffa_core:\s+\^8\.0\.0', multiLine: true)),
+      );
+      expect(
+        pubspec,
+        contains(RegExp(r'^\s+zorphy_annotation:\s+\^3\.', multiLine: true)),
+      );
+      // Build-time only: the runtime imports zorphy_annotation alone
+      // (issue #278).
+      expect(
+        pubspec,
+        contains(RegExp(r'^\s+zorphy:\s+\^3\.', multiLine: true)),
+      );
+      expect(pubspec, isNot(contains('zuraffa_browser_core')));
+      expect(pubspec, isNot(contains('pub.zuzu.dev')));
+      expect(pubspec, isNot(contains('dependency_overrides:')));
     });
   });
 }

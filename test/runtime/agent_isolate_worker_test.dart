@@ -11,7 +11,7 @@ import 'dart:async';
 import 'dart:isolate';
 
 import 'package:test/test.dart';
-import 'package:zuraffa/zuraffa.dart';
+import 'package:zuraffa_core/zuraffa_core.dart';
 import 'package:zuraffa_agent/zuraffa_agent.dart';
 
 const _sessionId = 's1';

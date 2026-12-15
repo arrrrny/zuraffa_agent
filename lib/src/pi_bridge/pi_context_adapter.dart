@@ -35,7 +35,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:pi/pi.dart' show AssistantMessage, Usage;
-import 'package:zuraffa/zuraffa.dart'
+import 'package:zuraffa_core/zuraffa_core.dart'
     show AppFailure, ZfaContext, ZfaContextAbortedException, ZfaCostLedger;
 
 /// Per-token USD rates that price pi [Usage].
@@ -138,11 +138,15 @@ class PiContextAdapter {
     if (_context.cancellation.isCancelled) {
       abort();
     } else {
-      unawaited(
-        _context.cancellation.onCancel.then((_) {
-          if (!_disposed) abort();
-        }),
-      );
+      // onCancel cannot be withdrawn from the token; register weakly so a
+      // short-lived adapter sharing a session/root context is not pinned in
+      // memory (with its messages and ledger) until the parent cancels.
+      //
+      // The registration lives in a static helper on purpose: a closure
+      // shares the enclosing function's context, and this constructor's
+      // context also holds `this` for the deadline timer closure below. The
+      // helper's context holds only the weak reference.
+      _watchCancellation(_context, WeakReference<PiContextAdapter>(this));
     }
 
     final deadline = _context.deadline;
@@ -327,6 +331,22 @@ class PiContextAdapter {
     _disposed = true;
     _deadlineHandle?.cancel();
     _deadlineHandle = null;
+  }
+
+  /// Registers the cancellation abort holding only a weak adapter reference.
+  ///
+  /// Kept out of the constructor so the closure's context never shares the
+  /// constructor's `this` capture (see the call site).
+  static void _watchCancellation(
+    ZfaContext context,
+    WeakReference<PiContextAdapter> weakAdapter,
+  ) {
+    unawaited(
+      context.cancellation.onCancel.then((_) {
+        final adapter = weakAdapter.target;
+        if (adapter != null && !adapter._disposed) adapter.abort();
+      }),
+    );
   }
 
   void _abort(AppFailure? failure) {

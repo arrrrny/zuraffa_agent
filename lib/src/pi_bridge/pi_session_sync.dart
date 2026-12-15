@@ -13,7 +13,7 @@ library;
 
 import 'package:pi/pi.dart';
 import 'package:zorphy_annotation/zorphy_annotation.dart';
-import 'package:zuraffa/zuraffa.dart';
+import 'package:zuraffa_core/zuraffa_core.dart';
 
 import '../domain/entities/agent_session_document/agent_session_document.dart';
 import '../domain/entities/agent_turn_record/agent_turn_record.dart';
