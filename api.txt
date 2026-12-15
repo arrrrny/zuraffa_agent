@@ -2752,8 +2752,12 @@ package:zuraffa_agent/zuraffa_agent.dart:
     as (static method: T? Function<T>(Object?, String, List<FieldViolation>, {bool nullable = false}))
     asDateTime (static method: DateTime? Function(Object?, String, List<FieldViolation>))
     asDouble (static method: double? Function(Object?, String, List<FieldViolation>))
+    asDuration (static method: Duration? Function(Object?, String, List<FieldViolation>))
     asNum (static method: num? Function(Object?, String, List<FieldViolation>))
     asObject (static method: Map<String, Object?>? Function(Object?, String, List<FieldViolation>))
+    asUint8List (static method: Uint8List? Function(Object?, String, List<FieldViolation>))
+    asUri (static method: Uri? Function(Object?, String, List<FieldViolation>))
+    base64Of (static method: String? Function(List<int>?))
     describe (static method: String Function(Object?))
     entityTypeOf (static method: String? Function(Map<String, Object?>))
     enumByName (static method: E? Function<E extends Enum>(List<E>, Object?, String, List<FieldViolation>))
@@ -2761,6 +2765,8 @@ package:zuraffa_agent/zuraffa_agent.dart:
     listDelta (static method: ListPatchDelta<E>? Function<E>(Object?, String, List<FieldViolation>, E? Function(Object?, String, List<FieldViolation>)))
     listValue (static method: List<E>? Function<E>(Object?, String, List<FieldViolation>, E? Function(Object?, String, List<FieldViolation>)))
     mapDelta (static method: MapPatchDelta<K, V>? Function<K, V>(Object?, String, List<FieldViolation>, {required K? Function(Object?, String, List<FieldViolation>) decodeKey, required V? Function(Object?, String, List<FieldViolation>) decodeValue}))
+    mapKey (static method: K? Function<K>(Object?, String, List<FieldViolation>, {List<K>? enumValues}))
+    mapKeyOf (static method: String Function<K>(K))
     mapValue (static method: Map<K, V>? Function<K, V>(Object?, String, List<FieldViolation>, {required K? Function(Object?, String, List<FieldViolation>) decodeKey, required V? Function(Object?, String, List<FieldViolation>) decodeValue}))
     opsOf (static method: Map<String, Object?>? Function(Map<String, Object?>, String, List<FieldViolation>))
     opsPathOf (static method: String Function(Map<String, Object?>))
@@ -3103,6 +3109,7 @@ dart:core:
   StackTrace (referenced)
   String (referenced)
   Type (referenced)
+  Uri (referenced)
   bool (referenced)
   double (referenced)
   int (referenced)
@@ -3112,6 +3119,8 @@ dart:io:
 dart:isolate:
   Isolate (referenced)
   SendPort (referenced)
+dart:typed_data:
+  Uint8List (referenced)
 package:pi/src/agent.dart (^0.2.0):
   Agent (see above)
   AgentOptions (see above)
