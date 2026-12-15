@@ -108,7 +108,7 @@ jobs:
           # stable/beta channels it did with setup-dart.
           channel: ${{ matrix.sdk }}
           cache: true
-      # setup-dart@v1 has no built-in cache input, so cache ~/.pub-cache
+      # flutter-action caches the SDK, not ~/.pub-cache: cache it
       # explicitly (issue #112).
       - name: Cache pub packages
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0

@@ -4,8 +4,8 @@
 // Flutter host is where the committed `agent_workspace_screen.json` is driven
 // through the real v8 boundary parser, the contract-id testing surface and the
 // renderer. The entity below mirrors only the fields the document binds to;
-// the root package cannot be imported here because `zuraffa_ui` pins
-// `zorphy_annotation` 3.3.5 while the root package tracks the 3.8 line.
+// the mirror stays local because the root package is pure Dart while
+// `zuraffa_ui` is Flutter-only.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'contract_id_test_surface.dart';
@@ -13,11 +13,10 @@ import 'package:zuraffa_ui/zfa.dart';
 
 import 'package:zuraffa_agent_workspace/agent_workspace_test_support.dart';
 
-// The root package cannot be a package: dependency here: it tracks the
-// zorphy 3.8 line while zuraffa_ui pins zorphy_annotation 3.3.5, so the two
-// cannot resolve together. This relative import is the only bridge to the
-// generated registry; the document path itself is resolved from the cwd
-// (see checkoutRoot in the harness), not from this import.
+// The root package is pure Dart while this host exists for the Flutter-only
+// `zuraffa_ui` surface, so the mirror stays local. This relative import is the
+// only bridge to the generated registry; the document path itself is resolved
+// from the cwd (see checkoutRoot in the harness), not from this import.
 // ignore: avoid_relative_lib_imports
 import '../../../lib/src/presentation/dynamic_ui/agent_workspace_ui_codec_registry.dart';
 import 'agent_workspace_test_harness.dart';
