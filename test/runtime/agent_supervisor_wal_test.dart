@@ -74,11 +74,11 @@ int _crashCount(ZfaStore store) => store
     .read(AgentSessionDocument.descriptor, _sessionId)!
     .supervisorCrashCount;
 
-Map<String, Object?> _steerPayload() => <String, Object?>{
-  'sessionId': _sessionId,
-  'turnIndex': 1,
-  'instruction': 'keep going',
-};
+Map<String, Object?> _steerPayload() => SteerAgentIntent(
+  sessionId: _sessionId,
+  turnIndex: 1,
+  instruction: 'keep going',
+).toWire();
 
 ZorphyIntentBase _decodeSteer(Map<String, Object?> wire) =>
     SteerAgentIntent.fromWire(wire).getOrThrow();
@@ -293,7 +293,10 @@ void main() {
     );
     final abort = runner.supervise(
       intentName: 'abort_turn',
-      wirePayload: <String, Object?>{'sessionId': _sessionId, 'turnIndex': 1},
+      wirePayload: AbortTurnIntent(
+        sessionId: _sessionId,
+        turnIndex: 1,
+      ).toWire(),
       decodeIntent: _decodeAbort,
       sideEffect: (intent) async {
         log.add('abort');
