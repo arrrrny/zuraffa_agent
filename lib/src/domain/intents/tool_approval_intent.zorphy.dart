@@ -160,6 +160,16 @@ class ApproveToolIntent
         ],
       );
     }
+    final Object? tag = rawMap['kind'];
+    if (tag != 'approve_tool_intent') {
+      violations.add(
+        FieldViolation(
+          path: '/kind',
+          expected: 'approve_tool_intent',
+          actual: _boundaryDescribe(tag),
+        ),
+      );
+    }
     if (mode == ZorphyWireMode.strict) {
       for (final key in rawMap.keys) {
         if (!<String>{'toolCallId', 'kind'}.contains(key)) {
@@ -270,6 +280,16 @@ class RejectToolIntent
         ],
       );
     }
+    final Object? tag = rawMap['kind'];
+    if (tag != 'reject_tool_intent') {
+      violations.add(
+        FieldViolation(
+          path: '/kind',
+          expected: 'reject_tool_intent',
+          actual: _boundaryDescribe(tag),
+        ),
+      );
+    }
     if (mode == ZorphyWireMode.strict) {
       for (final key in rawMap.keys) {
         if (!<String>{'reason', 'toolCallId', 'kind'}.contains(key)) {
@@ -348,7 +368,6 @@ class _ToolApprovalIntentDescriptor
     Map<String, Object?> raw,
     Map<Type, Object? Function(Object?)> decoders,
   ) {
-    final Object? tag = raw['kind'];
     return ToolApprovalIntent.fromWire(raw);
   }
 }
