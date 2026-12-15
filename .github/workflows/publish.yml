@@ -82,7 +82,7 @@ jobs:
             publisher: flutter
             flutter-version: "3.47.9"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # One Flutter action replaces `setup-dart`: the members need `flutter
       # pub`, and the root's `dart pub` is the Flutter-bundled one.
       # Each leg carries the SDK its OWN lockfile resolves with, not the
@@ -90,7 +90,7 @@ jobs:
       # (and analyzer 14.7.0) require Dart ^3.13.0, while 3.44.0 ships Dart
       # 3.12.0 and fails `pub get`. 3.47.9 bundles Dart 3.13.7, which resolves
       # the four member lockfiles; the root lock needs Dart 3.14.0 (3.50.1).
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version: ${{ matrix.flutter-version }}
           channel: stable
@@ -133,8 +133,8 @@ jobs:
       TAG_VERSION: ${{ github.ref_name }}
       RESUME_FROM: ${{ inputs.resume_from }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           # Same pin as the PR gate, and for the same reason: the tag job must
           # resolve the tree it is about to publish. See the dry-run job.

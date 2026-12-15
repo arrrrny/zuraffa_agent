@@ -181,6 +181,16 @@ class StartSessionIntent
         ],
       );
     }
+    final Object? tag = rawMap['kind'];
+    if (tag != 'start_session_intent') {
+      violations.add(
+        FieldViolation(
+          path: '/kind',
+          expected: 'start_session_intent',
+          actual: _boundaryDescribe(tag),
+        ),
+      );
+    }
     if (mode == ZorphyWireMode.strict) {
       for (final key in rawMap.keys) {
         if (!<String>{
@@ -317,6 +327,16 @@ class ResumeSessionIntent
         ],
       );
     }
+    final Object? tag = rawMap['kind'];
+    if (tag != 'resume_session_intent') {
+      violations.add(
+        FieldViolation(
+          path: '/kind',
+          expected: 'resume_session_intent',
+          actual: _boundaryDescribe(tag),
+        ),
+      );
+    }
     if (mode == ZorphyWireMode.strict) {
       for (final key in rawMap.keys) {
         if (!<String>{'leafEntryId', 'sessionId', 'kind'}.contains(key)) {
@@ -436,6 +456,16 @@ class BranchSessionIntent
         ],
       );
     }
+    final Object? tag = rawMap['kind'];
+    if (tag != 'branch_session_intent') {
+      violations.add(
+        FieldViolation(
+          path: '/kind',
+          expected: 'branch_session_intent',
+          actual: _boundaryDescribe(tag),
+        ),
+      );
+    }
     if (mode == ZorphyWireMode.strict) {
       for (final key in rawMap.keys) {
         if (!<String>{'parentEntryId', 'sessionId', 'kind'}.contains(key)) {
@@ -517,7 +547,6 @@ class _AgentSessionIntentDescriptor
     Map<String, Object?> raw,
     Map<Type, Object? Function(Object?)> decoders,
   ) {
-    final Object? tag = raw['kind'];
     return AgentSessionIntent.fromWire(raw);
   }
 }

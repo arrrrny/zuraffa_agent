@@ -106,6 +106,16 @@ class AgentContextThreshold
         ],
       );
     }
+    final Object? tag = rawMap['kind'];
+    if (tag != 'agent_context_threshold') {
+      violations.add(
+        FieldViolation(
+          path: '/kind',
+          expected: 'agent_context_threshold',
+          actual: _boundaryDescribe(tag),
+        ),
+      );
+    }
     if (mode == ZorphyWireMode.strict) {
       for (final key in rawMap.keys) {
         if (!<String>{
@@ -260,6 +270,16 @@ class AgentUiPatch
         ],
       );
     }
+    final Object? tag = rawMap['kind'];
+    if (tag != 'agent_ui_patch') {
+      violations.add(
+        FieldViolation(
+          path: '/kind',
+          expected: 'agent_ui_patch',
+          actual: _boundaryDescribe(tag),
+        ),
+      );
+    }
     if (mode == ZorphyWireMode.strict) {
       for (final key in rawMap.keys) {
         if (!<String>{'sessionId', 'contractIds', 'kind'}.contains(key)) {
@@ -398,6 +418,16 @@ class CaptureDomSnapshotIntent
             code: 'max_depth_exceeded',
           ),
         ],
+      );
+    }
+    final Object? tag = rawMap['kind'];
+    if (tag != 'capture_dom_snapshot_intent') {
+      violations.add(
+        FieldViolation(
+          path: '/kind',
+          expected: 'capture_dom_snapshot_intent',
+          actual: _boundaryDescribe(tag),
+        ),
       );
     }
     if (mode == ZorphyWireMode.strict) {

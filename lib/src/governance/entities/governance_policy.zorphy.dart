@@ -1078,6 +1078,11 @@ class GovernancePolicyMockData {
   GovernancePolicyMockData._();
 
   static GovernancePolicy single({int seed = 0, int depth = 0}) {
+    if (depth > 8) {
+      throw UnsupportedError(
+        'GovernancePolicyMockData cannot seed a cyclic contract graph: the nested chain is deeper than 8 levels',
+      );
+    }
     return GovernancePolicy.fromTrusted(
       id: 'id-${seed}',
       toolAllowList: ['toolallowlist-${seed}'],
@@ -1085,7 +1090,9 @@ class GovernancePolicyMockData {
       riskTiers: {
         'risktiers-${seed}': RiskTier.values[seed % RiskTier.values.length],
       },
-      redactionRules: [],
+      redactionRules: [
+        ?RedactionRuleMockData.maybeSingle(seed: seed, depth: depth + 1),
+      ],
       requireApprovalForTiers: [RiskTier.values[seed % RiskTier.values.length]],
       oversizedResultThreshold: seed % 97 + 7,
     );
@@ -1114,7 +1121,9 @@ class GovernancePolicyMockData {
     patch = patch.withRiskTiers({
       'risktiers-${0}': RiskTier.values[0 % RiskTier.values.length],
     });
-    patch = patch.withRedactionRules([]);
+    patch = patch.withRedactionRules([
+      ?RedactionRuleMockData.maybeSingle(seed: 0, depth: 1),
+    ]);
     patch = patch.withRequireApprovalForTiers([
       RiskTier.values[0 % RiskTier.values.length],
     ]);

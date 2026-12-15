@@ -185,6 +185,16 @@ class CompactSessionIntent
         ],
       );
     }
+    final Object? tag = rawMap['kind'];
+    if (tag != 'compact_session_intent') {
+      violations.add(
+        FieldViolation(
+          path: '/kind',
+          expected: 'compact_session_intent',
+          actual: _boundaryDescribe(tag),
+        ),
+      );
+    }
     if (mode == ZorphyWireMode.strict) {
       for (final key in rawMap.keys) {
         if (!<String>{
@@ -336,6 +346,16 @@ class LoadAgentSkillsIntent
         ],
       );
     }
+    final Object? tag = rawMap['kind'];
+    if (tag != 'load_agent_skills_intent') {
+      violations.add(
+        FieldViolation(
+          path: '/kind',
+          expected: 'load_agent_skills_intent',
+          actual: _boundaryDescribe(tag),
+        ),
+      );
+    }
     if (mode == ZorphyWireMode.strict) {
       for (final key in rawMap.keys) {
         if (!<String>{
@@ -449,7 +469,6 @@ class _ContextMaintenanceIntentDescriptor
     Map<String, Object?> raw,
     Map<Type, Object? Function(Object?)> decoders,
   ) {
-    final Object? tag = raw['kind'];
     return ContextMaintenanceIntent.fromWire(raw);
   }
 }

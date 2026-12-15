@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  mutation-scope.xml — the mutation gate's sweep config.
+
+  The scope is the hand-written governance resolver: pure policy arithmetic
+  with a focused unit suite. Generated `*.zorphy.dart` parts are excluded by
+  the gate itself (a survivor there is a generator defect, covered by the
+  entity contract suites instead).
+-->
+<mutations version="1.2">
+  <files>
+    <file>lib/src/governance/policy_resolver.dart</file>
+  </files>
+  <commands>
+    <command group="test" expected-return="0" working-directory="." timeout="300">dart test -j 2 test/governance/policy_resolver_test.dart</command>
+  </commands>
+</mutations>
