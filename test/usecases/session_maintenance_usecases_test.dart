@@ -4,7 +4,7 @@ library;
 import 'dart:io';
 
 import 'package:test/test.dart';
-import 'package:zuraffa/zuraffa.dart';
+import 'package:zuraffa_core/zuraffa_core.dart';
 import 'package:zuraffa_agent/zuraffa_agent.dart';
 
 /// Behaviour of the session-maintenance use cases (ZAG-010, issue #219):

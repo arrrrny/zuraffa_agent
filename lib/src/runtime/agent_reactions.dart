@@ -13,7 +13,7 @@
 /// pi or a browser package, so the upstream pi Dart port remains pure.
 library;
 
-import 'package:zuraffa/zuraffa.dart';
+import 'package:zuraffa_core/zuraffa_core.dart';
 
 import '../domain/intents/agent_reaction_intent.dart';
 import '../domain/intents/context_maintenance_intent.dart';

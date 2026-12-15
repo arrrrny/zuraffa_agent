@@ -1,8 +1,5 @@
 environment:
-  flutter: >=3.47.0
   sdk: ^3.14.0
-dependencies:
-  zuraffa: ^8.0.0-dev.38
 executables:
   zrf: zfa_agent
 package:zuraffa_agent/zuraffa_agent.dart:
@@ -656,11 +653,12 @@ package:zuraffa_agent/zuraffa_agent.dart:
   AgentIsolateCommand (class extends Object, sealed (immediate subtypes: AgentAbortCommand, AgentFollowUpCommand, AgentPatchAck, AgentPromptCommand, AgentShutdownCommand, AgentSteerCommand))
   AgentIsolateEvent (class extends Object, sealed (immediate subtypes: AgentIsolateReady, AgentRunAborted, AgentRunCompleted, AgentRunFailed, AgentRunStarted, AgentWorkerStopped))
   AgentIsolateHost (class extends Object, final):
-    spawn (static method: Future<AgentIsolateHost> Function({required ZfaContext context, required void Function(AgentIsolateBootstrap) entryPoint, required String modelId, required String providerId, required String sessionId, Future<Isolate?> Function(void Function(AgentIsolateBootstrap), AgentIsolateBootstrap) spawner, required ZfaStore store, required String workingDirectory}))
+    spawn (static method: Future<AgentIsolateHost> Function({required ZfaContext context, required void Function(AgentIsolateBootstrap) entryPoint, required String modelId, required String providerId, required String sessionId, Duration shutdownTimeout = Duration(seconds: 30), Future<Isolate?> Function(void Function(AgentIsolateBootstrap), AgentIsolateBootstrap) spawner, required ZfaStore store, required String workingDirectory}))
     context (getter: ZfaContext)
     modelId (getter: String)
     providerId (getter: String)
     sessionId (getter: String)
+    shutdownTimeout (getter: Duration)
     store (getter: ZfaStore)
     workingDirectory (getter: String)
     abort (method: void Function({Object? reason}))
@@ -2722,8 +2720,28 @@ package:zuraffa_agent/zuraffa_agent.dart:
     sessionLock (static const getter: int = 4)
     success (static const getter: int = 0)
     usage (static const getter: int = 2)
+  ZorphyBoundaryResult (class<T> extends Object, sealed (immediate subtypes: BoundaryErr, BoundaryOk)):
+    isOk (getter: bool)
+    valueOrNull (getter: T?)
+    fold (method: R Function<R>(R Function(T), R Function(BoundaryErr<T>)))
+    getOrThrow (method: T Function())
   ZorphyBoundedWireEncodable (class extends Object implements ZorphyWireEncodable, abstract, interface):
     toWire (method: Map<String, Object?> Function({int depth = 0, int maxDepth = 64}))
+  ZorphyIntentBase (class extends Object implements ZorphyPolymorphicBase, abstract, interface)
+  ZorphyLens (class<S, V> extends Object, final):
+    new (const constructor: ZorphyLens<S, V> Function({required V Function(S) get, required String path, required S Function(S, V) set}))
+    get (getter: V Function(S))
+    path (getter: String)
+    set (getter: S Function(S, V))
+    then (method: ZorphyLens<S, Sub> Function<Sub>(ZorphyLens<V, Sub>))
+  ZorphyPatch (class<T> extends Object implements ZorphyWireEncodable, abstract, interface):
+    changedPaths (getter: Set<String>)
+    isEmpty (getter: bool)
+    isNotEmpty (getter: bool)
+    apply (method: T Function(T))
+    compose (method: ZorphyPatch<T> Function(ZorphyPatch<T>))
+    invert (method: ZorphyPatch<T> Function(T))
+    toWire (method: Map<String, Object?> Function())
   ZorphyPatchWire (class extends Object, abstract, final):
     entityTypeKey (static const getter: String = 'entityType')
     opsKey (static const getter: String = 'ops')
@@ -2752,7 +2770,15 @@ package:zuraffa_agent/zuraffa_agent.dart:
     principalKeyOf (static method: Object? Function(Map<String, Object?>))
     requireMember (static method: bool Function(Map<String, Object?>, String, String, List<FieldViolation>))
     stringKey (static method: String? Function(Object?, String, List<FieldViolation>))
+  ZorphyState (class extends Object, final):
+    new (const constructor: ZorphyState Function({String discriminator = 'kind', List<Type> explicitSubTypes = []}))
+    discriminator (getter: String)
+    explicitSubTypes (getter: List<Type>)
   ZorphyStateBase (class extends Object implements ZorphyPolymorphicBase, abstract, interface)
+  ZorphyWireMode (enum):
+    strict (enum constant: ZorphyWireMode)
+    tolerant (enum constant: ZorphyWireMode)
+    values (static const getter: List<ZorphyWireMode>)
   ZuraffaAgent (class extends Object):
     new (constructor: ZuraffaAgent Function({PiRuntimeAdapter? adapter, required AgentRuntimeConfig config, required AgentPortRegistry ports}))
     open (method: Future<Conversation> Function({List<ZuraffaExtension> extensions = []}))
@@ -3076,6 +3102,7 @@ dart:core:
   Set (referenced)
   StackTrace (referenced)
   String (referenced)
+  Type (referenced)
   bool (referenced)
   double (referenced)
   int (referenced)
@@ -3220,25 +3247,27 @@ package:pi/src/types.dart (^0.2.0):
 package:zorphy_annotation/src/archetype_bases.dart (^3.9.1):
   ZorphyBoundedWireEncodable (see above)
   ZorphyEntityBase (referenced)
-  ZorphyIntentBase (referenced)
+  ZorphyIntentBase (see above)
   ZorphyIntentDigestible (referenced)
   ZorphyPolymorphicBase (referenced)
   ZorphyStateBase (see above)
   ZorphyUnionBase (referenced)
   ZorphyValueBase (referenced)
   ZorphyWireEncodable (referenced)
+package:zorphy_annotation/src/archetypes.dart (^3.9.1):
+  ZorphyState (see above)
 package:zorphy_annotation/src/boundary.dart (^3.9.1):
   BoundaryErr (see above)
   BoundaryOk (see above)
   FieldViolation (referenced)
-  ZorphyBoundaryResult (referenced)
+  ZorphyBoundaryResult (see above)
 package:zorphy_annotation/src/lens.dart (^3.9.1):
-  ZorphyLens (referenced)
+  ZorphyLens (see above)
 package:zorphy_annotation/src/patch.dart (^3.9.1):
   ListPatchDelta (referenced)
   MapPatchDelta (referenced)
   PatchValue (see above)
-  ZorphyPatch (referenced)
+  ZorphyPatch (see above)
 package:zorphy_annotation/src/patch_wire.dart (^3.9.1):
   ZorphyPatchWire (see above)
 package:zorphy_annotation/src/zorphy_entity_descriptor.dart (^3.9.1):
@@ -3252,26 +3281,26 @@ package:zorphy_annotation/src/zorphy_query_predicates.dart (^3.9.1):
   ZorphyFilter (referenced)
   ZorphyKeySort (referenced)
 package:zorphy_annotation/src/zorphy_wire_mode.dart (^3.9.1):
-  ZorphyWireMode (referenced)
-package:zuraffa_core/src/durable/module/zfa_module.dart:
+  ZorphyWireMode (see above)
+package:zuraffa_core/src/durable/module/zfa_module.dart (^8.0.0-dev.40):
   ZfaBootstrapBuilder (referenced)
   ZfaModule (referenced)
-package:zuraffa_core/src/durable/store/zfa_store.dart:
+package:zuraffa_core/src/durable/store/zfa_store.dart (^8.0.0-dev.40):
   ZfaStore (referenced)
-package:zuraffa_core/src/durable/store/zfa_type_registry.dart:
+package:zuraffa_core/src/durable/store/zfa_type_registry.dart (^8.0.0-dev.40):
   ZfaTypeRegistry (referenced)
-package:zuraffa_core/src/durable/supervisor/zfa_supervisor.dart:
+package:zuraffa_core/src/durable/supervisor/zfa_supervisor.dart (^8.0.0-dev.40):
   ZfaSupervisor (referenced)
-package:zuraffa_core/src/durable/wal/zfa_wal_journal.dart:
+package:zuraffa_core/src/durable/wal/zfa_wal_journal.dart (^8.0.0-dev.40):
   ZfaJournalStorage (referenced)
   ZfaWalJournal (referenced)
-package:zuraffa_core/src/runtime/context/zfa_context.dart:
+package:zuraffa_core/src/runtime/context/zfa_context.dart (^8.0.0-dev.40):
   ZfaContext (referenced)
-package:zuraffa_core/src/runtime/failure/app_failure.dart:
+package:zuraffa_core/src/runtime/failure/app_failure.dart (^8.0.0-dev.40):
   AppFailure (referenced)
-package:zuraffa_core/src/runtime/failure/result.dart:
+package:zuraffa_core/src/runtime/failure/result.dart (^8.0.0-dev.40):
   Result (referenced)
-package:zuraffa_core/src/runtime/pipeline/zfa_reaction_bus.dart:
+package:zuraffa_core/src/runtime/pipeline/zfa_reaction_bus.dart (^8.0.0-dev.40):
   ZfaReactionBus (referenced)
-package:zuraffa_core/src/runtime/signals/zfa_signals.dart:
+package:zuraffa_core/src/runtime/signals/zfa_signals.dart (^8.0.0-dev.40):
   ZfaSignal (referenced)

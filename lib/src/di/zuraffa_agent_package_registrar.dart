@@ -3,7 +3,7 @@
 // The package registrar is the standalone registration unit a consuming
 // app merges into its type registry via the package module —
 // registration is strictly import-scoped (FR-005).
-import 'package:zuraffa/zuraffa.dart';
+import 'package:zuraffa_core/zuraffa_core.dart';
 
 /// Registers every entity descriptor contributed by the `zuraffa_agent`
 /// package into the consuming app's [ZfaTypeRegistry].

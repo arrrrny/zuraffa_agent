@@ -30,18 +30,18 @@ executables:
   zrf: zfa_agent
 
 environment:
-  # 3.14 is the floor the resolved lock records (zuraffa_browser_core 1.0.1
-  # pulls a Flutter closure); the Flutter floor comes from the same resolution.
+  # Pure Dart: the browser/UI integration tests moved to the Flutter
+  # verification workspace, so no Flutter SDK constraint is forced on
+  # consumers (issue #278).
   sdk: ^3.14.0
-  flutter: ">=3.47.0"
 
 dependencies:
   # pi owns the agent runtime this package wraps (issue #204, FR-004/FR-005).
   pi: ^0.2.0
-  # Zuraffa v8 / Zorphy v3 are the next-major line this wrapper targets
-  # (issue #207): both resolve from the hosted registry, no path override.
-  zuraffa: ^8.0.0-dev.38
-  zorphy: ^3.9.1
+  # The Layer-1/2 kernel this wrapper targets (issue #278): zuraffa_core, not
+  # the Layer-3 `zuraffa` umbrella, so consumers get the runtime without the
+  # presentation stack.
+  zuraffa_core: ^8.0.0-dev.40
   zorphy_annotation: ^3.9.1
 
 dev_dependencies:
@@ -49,13 +49,10 @@ dev_dependencies:
   zuraffa_mutation_gate: ^0.11.1
   mutation_test: ^1.8.1
   build_runner: ^2.16.0
-  # Browser automation core (issue #253): the published v1 line from the
-  # private registry, consumed as a hosted dependency (no path/git source).
-  zuraffa_browser_core:
-    hosted: https://pub.zuzu.dev
-    version: ^1.0.0
-  # The E2E imports zuraffa_ui's pure-Dart boundary parser directly.
-  zuraffa_ui: ^8.0.0-dev.37
+  # Build-time only: the .zorphy.dart emitters need zorphy, the runtime does
+  # not (it imports zorphy_annotation alone), so it stays out of consumers'
+  # dependency graphs (issue #278).
+  zorphy: ^3.9.1
   lints: ^6.1.0
   mocktail: ^1.0.5
   test: ^1.25.0

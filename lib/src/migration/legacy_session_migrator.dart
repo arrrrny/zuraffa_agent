@@ -13,7 +13,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:pi/pi.dart';
-import 'package:zuraffa/zuraffa.dart';
+import 'package:zuraffa_core/zuraffa_core.dart';
 
 import '../domain/entities/agent_session_document/agent_session_document.dart';
 import '../pi_bridge/pi_session_sync.dart';

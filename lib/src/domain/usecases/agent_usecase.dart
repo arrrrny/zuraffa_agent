@@ -8,13 +8,9 @@
 /// rule holds for every method of a `*UseCase` class.
 library;
 
-import 'package:zuraffa/zuraffa.dart'
-    show
-        AppFailure,
-        Result,
-        ZfaContext,
-        ZfaContextAbortedException,
-        ZorphyIntentBase;
+import 'package:zorphy_annotation/zorphy_annotation.dart';
+import 'package:zuraffa_core/zuraffa_core.dart'
+    show AppFailure, Result, ZfaContext, ZfaContextAbortedException;
 
 /// The async request/response use-case template.
 ///

@@ -43,12 +43,12 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
-          # A root dev dependency is a Flutter package (zuraffa_browser_core),
-          # so pub get needs the Flutter SDK. Pinned to the SDK the tree is
-          # documented with (Dart 3.14.0 via Flutter 3.50.1): dartdoc ships
-          # inside the SDK, so riding a moving channel could flip this gate
-          # on zero-code changes (same rationale as the format job in
-          # pipeline.yml).
+          # The root is pure Dart now (issue #278), so pub get no longer
+          # needs the Flutter SDK; the pin remains the deterministic Dart
+          # toolchain (Dart 3.14.0 via Flutter 3.50.1) shared with the
+          # workspace job. dartdoc ships inside the SDK, so riding a moving
+          # channel could flip this gate on zero-code changes (same
+          # rationale as the format job in pipeline.yml).
           flutter-version: "3.50.1"
           channel: stable
           cache: true
@@ -93,8 +93,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
-          # Same Flutter SDK pin as docs-dry-run: the root dev graph needs
-          # Flutter to resolve the committed lockfile.
+          # Same SDK pin as docs-dry-run: the reference must render with
+          # the same dartdoc version the PR gate validated it against.
           flutter-version: "3.50.1"
           channel: stable
           cache: true

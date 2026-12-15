@@ -18,7 +18,7 @@
 library;
 
 import 'package:pi/pi.dart';
-import 'package:zuraffa/zuraffa.dart';
+import 'package:zuraffa_core/zuraffa_core.dart';
 
 import '../../pi_bridge/pi_context_adapter.dart';
 import '../../pi_bridge/pi_event_patch_projector.dart';

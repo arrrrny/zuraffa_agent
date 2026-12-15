@@ -16,7 +16,8 @@ import 'dart:async';
 import 'dart:isolate';
 
 import 'package:pi/pi.dart';
-import 'package:zuraffa/zuraffa.dart';
+import 'package:zuraffa_core/zuraffa_core.dart';
+import 'package:zorphy_annotation/zorphy_annotation.dart';
 
 import '../domain/entities/agent_session_document/agent_session_document.dart';
 import '../domain/entities/tool_execution_record/tool_execution_record.dart';
@@ -35,7 +36,11 @@ typedef AgentIsolateSpawner = Future<Isolate?> Function(
 Future<Isolate?> _spawnIsolate(
   void Function(AgentIsolateBootstrap) entryPoint,
   AgentIsolateBootstrap bootstrap,
-) => Isolate.spawn(entryPoint, bootstrap);
+) =>
+    // Paused until the host has registered its exit/error listeners: an
+    // isolate that exits first never delivers its exit event, and the
+    // handshake would await a worker that is already gone.
+    Isolate.spawn(entryPoint, bootstrap, paused: true);
 
 /// Drives the worker isolate from the main isolate.
 final class AgentIsolateHost {
@@ -46,6 +51,7 @@ final class AgentIsolateHost {
     required this.workingDirectory,
     required this.modelId,
     required this.providerId,
+    required this.shutdownTimeout,
   });
 
   /// The UI isolate's projection store the worker's patches are applied to.
@@ -66,6 +72,10 @@ final class AgentIsolateHost {
   /// The provider identity stamped onto the seeded session document.
   final String providerId;
 
+  /// How long [close] waits for the worker to report stopped before it kills
+  /// the isolate. Bounds a close() against a worker stuck inside a pi turn.
+  final Duration shutdownTimeout;
+
   ReceivePort? _control;
   ReceivePort? _sessionIn;
   ReceivePort? _toolIn;
@@ -77,6 +87,9 @@ final class AgentIsolateHost {
   StreamSubscription<AgentIsolateEvent>? _controlSub;
   ReceivePort? _exitPort;
   ReceivePort? _errorPort;
+  StreamSubscription<Object?>? _exitSub;
+  StreamSubscription<Object?>? _errorSub;
+  Isolate? _isolate;
 
   final Completer<AgentIsolateReady> _ready = Completer<AgentIsolateReady>();
   final Completer<void> _stopped = Completer<void>();
@@ -108,6 +121,7 @@ final class AgentIsolateHost {
     required String providerId,
     required void Function(AgentIsolateBootstrap) entryPoint,
     AgentIsolateSpawner spawner = _spawnIsolate,
+    Duration shutdownTimeout = const Duration(seconds: 30),
   }) async {
     final host = AgentIsolateHost._(
       store: store,
@@ -116,6 +130,7 @@ final class AgentIsolateHost {
       workingDirectory: workingDirectory,
       modelId: modelId,
       providerId: providerId,
+      shutdownTimeout: shutdownTimeout,
     );
     await host._connect(entryPoint, spawner);
     return host;
@@ -170,6 +185,11 @@ final class AgentIsolateHost {
   }
 
   /// Shuts the worker down and releases every port and subscription.
+  ///
+  /// Bounded: a worker that never reports stopped (a pi turn stuck inside the
+  /// isolate) is killed after [shutdownTimeout] instead of hanging the caller
+  /// forever, and a close() issued before the handshake completes unwinds the
+  /// pending spawn instead of waiting on a worker that never started.
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
@@ -179,15 +199,49 @@ final class AgentIsolateHost {
     _failRun(
       AppFailure.cancelled(message: _abortReason?.toString() ?? 'host closed'),
     );
-    // The worker closes its links before it reports stopped, so waiting for
-    // the event guarantees no patch is lost on the way out. A dead isolate
-    // also completes it through the control port's done event.
-    await _stopped.future;
+    if (!_ready.isCompleted) {
+      // No worker ever handed over: fail the pending handshake so a _connect
+      // still awaiting it unwinds. The ignore() keeps the error from being
+      // reported as unhandled when nothing is awaiting it.
+      _ready.future.ignore();
+      _ready.completeError(
+        AppFailure.cancelled(message: 'host closed before ready'),
+      );
+      if (!_stopped.isCompleted) _stopped.complete();
+    }
+    try {
+      // The worker closes its links before it reports stopped, so waiting for
+      // the event guarantees no patch is lost on the way out. A dead isolate
+      // also completes it through the control port's done event.
+      await _stopped.future.timeout(shutdownTimeout);
+    } on TimeoutException {
+      // The worker never answered the shutdown: kill it hard and stop
+      // waiting. The teardown below releases its ports either way.
+      _isolate?.kill(priority: Isolate.immediate);
+    }
+    await _teardown();
+  }
+
+  /// Releases every port and subscription the host opened.
+  ///
+  /// Idempotent: each field is cleared as it is released, so the close() path
+  /// and a failed [_connect] cannot double-release, and a port is always
+  /// closed exactly once.
+  Future<void> _teardown() async {
+    await _exitSub?.cancel();
+    _exitSub = null;
+    await _errorSub?.cancel();
+    _errorSub = null;
     await _sessionSub?.cancel();
+    _sessionSub = null;
     await _toolSub?.cancel();
+    _toolSub = null;
     await _controlSub?.cancel();
+    _controlSub = null;
     await _sessionLink?.close();
+    _sessionLink = null;
     await _toolLink?.close();
+    _toolLink = null;
     // The links only cancel their incoming subscription; the ports themselves
     // belong to this isolate and keep it alive until they are closed.
     _sessionIn?.close();
@@ -195,8 +249,11 @@ final class AgentIsolateHost {
     _toolIn?.close();
     _toolIn = null;
     _control?.close();
+    _control = null;
     _exitPort?.close();
+    _exitPort = null;
     _errorPort?.close();
+    _errorPort = null;
   }
 
   Future<void> _connect(
@@ -214,83 +271,103 @@ final class AgentIsolateHost {
     _sessionIn = sessionIn;
     _toolIn = toolIn;
 
-    _controlSub = control.cast<AgentIsolateEvent>().listen(
-      _onControlEvent,
-      onDone: _onControlDone,
-    );
+    try {
+      _controlSub = control.cast<AgentIsolateEvent>().listen(
+        _onControlEvent,
+        onDone: _onControlDone,
+      );
 
-    final isolate = await spawner(
-      entryPoint,
-      AgentIsolateBootstrap(
-        control: control.sendPort,
-        sessionPatches: sessionIn.sendPort,
-        toolPatches: toolIn.sendPort,
-      ),
-    );
+      final isolate = await spawner(
+        entryPoint,
+        AgentIsolateBootstrap(
+          control: control.sendPort,
+          sessionPatches: sessionIn.sendPort,
+          toolPatches: toolIn.sendPort,
+        ),
+      );
+      _isolate = isolate;
 
-    if (isolate != null) {
-      final exitPort = ReceivePort();
-      final errorPort = ReceivePort();
-      _exitPort = exitPort;
-      _errorPort = errorPort;
-      isolate.addOnExitListener(exitPort.sendPort);
-      isolate.addErrorListener(errorPort.sendPort);
-      exitPort.listen((_) => _onWorkerGone('worker isolate exited'));
-      errorPort.listen((Object? message) => _onWorkerGone('$message'));
+      if (isolate != null) {
+        final exitPort = ReceivePort();
+        final errorPort = ReceivePort();
+        _exitPort = exitPort;
+        _errorPort = errorPort;
+        isolate.addOnExitListener(exitPort.sendPort);
+        isolate.addErrorListener(errorPort.sendPort);
+        _exitSub = exitPort.listen(
+          (_) => _onWorkerGone('worker isolate exited'),
+        );
+        _errorSub = errorPort.listen(
+          (Object? message) => _onWorkerGone('$message'),
+        );
+        // The default spawner starts the worker paused so it cannot exit
+        // between spawn and the listeners above; let it run now.
+        final pauseCapability = isolate.pauseCapability;
+        if (pauseCapability != null) isolate.resume(pauseCapability);
+      }
+
+      final ready = await _ready.future;
+      if (_closed) {
+        throw AppFailure.cancelled(message: 'host closed before ready');
+      }
+      _commandsOut = ready.commands;
+      // An abort requested before the handshake had no port to reach; replay
+      // it now so pi's own abort is not lost.
+      if (_abortRequested) {
+        _commandsOut!.send(AgentAbortCommand(_abortReason));
+      }
+      _sessionLink = IsolateZfaLink<AgentSessionDocument>(
+        outgoing: ready.sessionPatches,
+        incoming: sessionIn,
+        decoder: decodeAgentSessionPatch,
+      );
+      _toolLink = IsolateZfaLink<ToolExecutionRecord>(
+        outgoing: ready.toolPatches,
+        incoming: toolIn,
+        decoder: decodeToolExecutionPatch,
+      );
+      _sessionSub = _sessionLink!.patches.listen(
+        (patch) {
+          _applySessionPatch(patch);
+          _acknowledgePatch();
+        },
+        // A malformed frame or decoder failure arrives as an error on the
+        // link; without a handler it becomes an unhandled async error and the
+        // active run never settles.
+        onError: (Object error, StackTrace stackTrace) {
+          _failRun(AppFailure.from(error, stackTrace));
+        },
+      );
+      _toolSub = _toolLink!.patches.listen(
+        (patch) {
+          _applyToolPatch(patch);
+          _acknowledgePatch();
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          _failRun(AppFailure.from(error, stackTrace));
+        },
+      );
+
+      _watchContext();
+    } on Object {
+      // A throwing spawner or a worker that exits before the handshake must
+      // not leak the ports and subscriptions this attempt opened.
+      await _teardown();
+      rethrow;
     }
-
-    final ready = await _ready.future;
-    _commandsOut = ready.commands;
-    // An abort requested before the handshake had no port to reach; replay it
-    // now so pi's own abort is not lost.
-    if (_abortRequested) {
-      _commandsOut!.send(AgentAbortCommand(_abortReason));
-    }
-    _sessionLink = IsolateZfaLink<AgentSessionDocument>(
-      outgoing: ready.sessionPatches,
-      incoming: sessionIn,
-      decoder: decodeAgentSessionPatch,
-    );
-    _toolLink = IsolateZfaLink<ToolExecutionRecord>(
-      outgoing: ready.toolPatches,
-      incoming: toolIn,
-      decoder: decodeToolExecutionPatch,
-    );
-    _sessionSub = _sessionLink!.patches.listen(
-      (patch) {
-        _applySessionPatch(patch);
-        _acknowledgePatch();
-      },
-      // A malformed frame or decoder failure arrives as an error on the link;
-      // without a handler it becomes an unhandled async error and the active
-      // run never settles.
-      onError: (Object error, StackTrace stackTrace) {
-        _failRun(AppFailure.from(error, stackTrace));
-      },
-    );
-    _toolSub = _toolLink!.patches.listen(
-      (patch) {
-        _applyToolPatch(patch);
-        _acknowledgePatch();
-      },
-      onError: (Object error, StackTrace stackTrace) {
-        _failRun(AppFailure.from(error, stackTrace));
-      },
-    );
-
-    _watchContext();
   }
 
   void _watchContext() {
-    if (context.cancellation.isCancelled) {
-      abort(reason: context.cancellation.reason);
+    final cancellation = context.cancellation;
+    if (cancellation.isCancelled) {
+      abort(reason: cancellation.reason);
     } else {
-      unawaited(
-        context.cancellation.onCancel.then((_) {
-          if (_closed) return;
-          abort(reason: context.cancellation.reason);
-        }),
-      );
+      // onCancel cannot be withdrawn, so the registration must not strongly
+      // capture this host: a short-lived run sharing a session/root context
+      // would otherwise be pinned in memory until the parent cancels. The
+      // closure holds only a weak reference, so a collected host is simply
+      // skipped when cancellation finally arrives.
+      _watchCancellation(context, WeakReference<AgentIsolateHost>(this));
     }
     final deadline = context.deadline;
     if (deadline != null) {
@@ -300,6 +377,24 @@ final class AgentIsolateHost {
         () => abort(reason: 'deadline exceeded'),
       );
     }
+  }
+
+  /// Registers the cancellation abort holding only a weak host reference.
+  ///
+  /// Kept out of [_watchContext] on purpose: a closure shares its enclosing
+  /// function's context, and that context also holds `this` for the deadline
+  /// timer closure. Here the context holds only [weakHost].
+  static void _watchCancellation(
+    ZfaContext context,
+    WeakReference<AgentIsolateHost> weakHost,
+  ) {
+    unawaited(
+      context.cancellation.onCancel.then((_) {
+        final host = weakHost.target;
+        if (host == null || host._closed) return;
+        host.abort(reason: host.context.cancellation.reason);
+      }),
+    );
   }
 
   void _onControlEvent(AgentIsolateEvent event) {

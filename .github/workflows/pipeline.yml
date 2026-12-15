@@ -27,12 +27,12 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
-          # A root dev dependency is a Flutter package (zuraffa_browser_core),
-          # so pub get needs the Flutter SDK. Pinned to the SDK the tree was
-          # formatted with (Dart 3.14.0 via Flutter 3.50.1): the moving
-          # `stable` channel's formatter could drift and fail this gate with
-          # zero code changes. The `verify` matrix keeps riding stable/beta —
-          # testing both channels is its point.
+          # The root is pure Dart now (issue #278), but the pinned Flutter SDK
+          # remains the deterministic Dart toolchain (Dart 3.14.0 via Flutter
+          # 3.50.1) shared with the workspace job: the moving `stable`
+          # channel's formatter could drift and fail this gate with zero code
+          # changes. The `verify` matrix keeps riding stable/beta — testing
+          # both channels is its point.
           flutter-version: "3.50.1"
           channel: stable
           cache: true
@@ -104,8 +104,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
-          # The root dev graph needs Flutter; the matrix rides the same
-          # stable/beta channels it did with setup-dart.
+          # The root graph is pure Dart now (issue #278); the matrix keeps
+          # riding the same stable/beta channels it did with setup-dart,
+          # which supply each channel's Dart SDK.
           channel: ${{ matrix.sdk }}
           cache: true
       # flutter-action caches the SDK, not ~/.pub-cache: cache it
@@ -201,6 +202,13 @@ jobs:
           # session-lock file; every protocol/decoding helper around it stays
           # pure. Same adapter shape as the other allowlisted I/O adapters.
           lib/src/runtime/agent_daemon_server.dart
+          # AgentDaemonClient / AgentSessionLock: the client half of that same
+          # socket boundary (Socket.connect, frame reads) and the daemon's
+          # session-lock file adapter, split out of agent_daemon_server.dart by
+          # the daemon decomposition (issue #278). Pure protocol/decoding
+          # helpers stay out of them; same adapter shape as the server file.
+          lib/src/runtime/agent_daemon_client.dart
+          lib/src/runtime/agent_session_lock.dart
           # LegacySessionMigrator: the v7 data-migration adapter reads the
           # legacy session files and writes the migrated JSONL atomically
           # (temp file + rename), so it owns file I/O by shape like the other
@@ -224,19 +232,21 @@ jobs:
           fi
 
   workspace:
-    # The nested Flutter contract host (packages/zuraffa_agent_workspace) is
-    # a federated package: the root `dart test` in `verify` never reaches it
-    # and the root analyzer excludes `packages/**`, so without this job the
-    # document/render/dispatch contract tests gate nothing (review finding on
-    # #259).
+    # The nested Flutter workspaces are federated: the root `dart test` in
+    # `verify` never reaches them and the root analyzer excludes
+    # `packages/**`, so without this job their tests gate nothing (review
+    # finding on #259). `zuraffa_agent_workspace` hosts the document/render/
+    # dispatch contract tests; `zuraffa_agent_verification` hosts the
+    # browser/UI E2E suite moved out of the pure-Dart root (issue #278).
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           # The nested pubspec floors the SDK at ^3.14.0 (petitparser 7.3.0
-          # in its lock), so this job cannot share the root jobs' 3.13.7 pin.
+          # in its lock); the root jobs pin the same Dart 3.14.0 through
+          # Flutter 3.50.1.
           flutter-version: "3.50.1"
           channel: stable
           cache: true
@@ -245,6 +255,16 @@ jobs:
         run: flutter pub get --enforce-lockfile
       - name: Test
         working-directory: packages/zuraffa_agent_workspace
+        # Fleet guard (AGENTS.md): cap test concurrency at 2.
+        run: flutter test --concurrency=2
+      # The browser/UI E2E suite moved out of the root (pure Dart, issue
+      # #278) into its own Flutter workspace; without these steps it would be
+      # gated by nothing.
+      - name: Verification pub get
+        working-directory: packages/zuraffa_agent_verification
+        run: flutter pub get --enforce-lockfile
+      - name: Verification tests
+        working-directory: packages/zuraffa_agent_verification
         # Fleet guard (AGENTS.md): cap test concurrency at 2.
         run: flutter test --concurrency=2
 

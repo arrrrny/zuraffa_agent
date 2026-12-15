@@ -1,4 +1,4 @@
-import 'package:zuraffa/zuraffa.dart';
+import 'package:zuraffa_core/zuraffa_core.dart';
 
 import '../../../zuraffa_agent.dart';
 import '../../domain/entities/agent_session_document/agent_session_document.dart';

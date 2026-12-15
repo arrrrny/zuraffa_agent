@@ -31,7 +31,8 @@ library;
 
 import 'dart:async';
 
-import 'package:zuraffa/zuraffa.dart';
+import 'package:zuraffa_core/zuraffa_core.dart';
+import 'package:zorphy_annotation/zorphy_annotation.dart';
 
 import '../domain/entities/agent_session_document/agent_session_document.dart';
 import '../domain/intents/agent_turn_intent.dart';
