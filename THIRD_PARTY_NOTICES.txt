@@ -4238,7 +4238,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 --------------------------------------------------------------------------------
-Package:  zorphy 3.8.5
+Package:  zorphy 3.9.1
 Source:   https://pub.dev/packages/zorphy
 License:  MIT — verbatim text from the package archive:
 --------------------------------------------------------------------------------
@@ -4265,7 +4265,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 --------------------------------------------------------------------------------
-Package:  zorphy_annotation 3.8.5
+Package:  zorphy_annotation 3.9.1
 Source:   https://pub.dev/packages/zorphy_annotation
 License:  MIT — verbatim text from the package archive:
 --------------------------------------------------------------------------------
@@ -4319,7 +4319,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 --------------------------------------------------------------------------------
-Package:  zuraffa_browser_core 1.0.1
+Package:  zuraffa_browser_core 1.0.2
 Source:   https://pub.zuzu.dev/packages/zuraffa_browser_core
 License:  MIT — verbatim text from the package archive:
 --------------------------------------------------------------------------------
@@ -4346,7 +4346,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 --------------------------------------------------------------------------------
-Package:  zuraffa_core 8.0.0-dev.38
+Package:  zuraffa_core 8.0.0-dev.40
 Source:   https://pub.dev/packages/zuraffa_core
 License:  MIT — verbatim text from the package archive:
 --------------------------------------------------------------------------------
