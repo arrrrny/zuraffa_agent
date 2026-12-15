@@ -557,10 +557,10 @@ packages:
     dependency: transitive
     description:
       name: xml
-      sha256: "67f0aff7be013d107995e9b75bf4e7f2c3ef2dfdb2c8e68024bba0a7fd5756a4"
+      sha256: e50aca797a31e0cc84de6fad87088c28adc6ea9f0cc41528c4218024e2253f59
       url: "https://pub.dev"
     source: hosted
-    version: "7.0.1"
+    version: "7.2.0"
   yaml:
     dependency: transitive
     description:
@@ -581,18 +581,18 @@ packages:
     dependency: "direct dev"
     description:
       name: zorphy
-      sha256: b1bec91002fa8578ecce2e7bfd83bf64132fd7cae2923af36a165d855b7e272a
+      sha256: "27e4ff720b8f9ada83fbdef4b1ba46ac84c9753c1e3105de814ae4d900e39f69"
       url: "https://pub.dev"
     source: hosted
-    version: "3.9.1"
+    version: "3.9.2"
   zorphy_annotation:
     dependency: "direct main"
     description:
       name: zorphy_annotation
-      sha256: "59465eb6d47e2f27535f20e750ffa9ee44094162fdf80a2901510d56db89a39c"
+      sha256: "2763d0b280a67d7ea87b3ebfab8012e6b538f49e7bdc2bde91e35c885657bf8d"
       url: "https://pub.dev"
     source: hosted
-    version: "3.9.1"
+    version: "3.9.2"
   zuraffa_core:
     dependency: "direct main"
     description:
