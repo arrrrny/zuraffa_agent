@@ -120,13 +120,17 @@ final class AgentSupervisorRunner {
   /// failure when the sweep stops.
   Future<void> run(Object input) {
     _turnIndex++;
+    // The journaled payload is the intent's OWN wire map: zorphy 3.9's
+    // boundary verifies the discriminator on a concrete intent, so a
+    // hand-assembled map without `kind` no longer rehydrates.
+    final intent = PromptAgentIntent(
+      sessionId: _sessionId,
+      turnIndex: _turnIndex,
+      prompt: input is String ? input : '$input',
+    );
     return supervise(
       intentName: 'prompt_agent',
-      wirePayload: <String, Object?>{
-        'sessionId': _sessionId,
-        'turnIndex': _turnIndex,
-        'prompt': input is String ? input : '$input',
-      },
+      wirePayload: intent.toWire(),
       decodeIntent: (wire) => PromptAgentIntent.fromWire(wire).getOrThrow(),
       // The original input is preserved for the live run; the wire payload is
       // only what recovery would rehydrate (and an unsafe intent never does).

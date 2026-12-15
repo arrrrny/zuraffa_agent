@@ -3,7 +3,8 @@ part of 'agent_session_document.dart';
 
 // ignore_for_file: UNNECESSARY_CAST
 // ignore_for_file: type=lint
-final class AgentSessionDocument implements ZorphyEntityBase<String> {
+final class AgentSessionDocument
+    implements ZorphyEntityBase<String>, ZorphyBoundedWireEncodable {
   const AgentSessionDocument.fromTrusted({
     required this.id,
     required this.totalCostUsd,
@@ -225,6 +226,26 @@ final class AgentSessionDocumentPatch
   }
 
   @override
+  Set<String> get changedPaths {
+    final paths = <String>{};
+    for (final pointer in this.id.changedPaths) {
+      paths.add(
+        pointer.isEmpty
+            ? AgentSessionDocument.idPointer
+            : '${AgentSessionDocument.idPointer}$pointer',
+      );
+    }
+    for (final pointer in this.totalCostUsd.changedPaths) {
+      paths.add(
+        pointer.isEmpty
+            ? AgentSessionDocument.totalCostUsdPointer
+            : '${AgentSessionDocument.totalCostUsdPointer}$pointer',
+      );
+    }
+    return paths;
+  }
+
+  @override
   AgentSessionDocument apply(covariant AgentSessionDocument target) {
     if (isEmpty) return target;
     return target.copyWith(
@@ -289,11 +310,16 @@ final class AgentSessionDocumentPatch
     AgentSessionDocument next,
   ) {
     if (identical(previous, next)) return AgentSessionDocumentPatch();
-    var changes = AgentSessionDocumentPatch();
-    if (previous.id != next.id) changes = changes.withId(next.id);
-    if (previous.totalCostUsd != next.totalCostUsd)
-      changes = changes.withTotalCostUsd(next.totalCostUsd);
-    return changes;
+    final patch_id = previous.id != next.id
+        ? PatchValue<String>.set(next.id)
+        : const PatchValue<String>.unchanged();
+    final patch_totalCostUsd = previous.totalCostUsd != next.totalCostUsd
+        ? PatchValue<double>.set(next.totalCostUsd)
+        : const PatchValue<double>.unchanged();
+    return AgentSessionDocumentPatch(
+      id: patch_id,
+      totalCostUsd: patch_totalCostUsd,
+    );
   }
 
   static ZorphyBoundaryResult<AgentSessionDocumentPatch> fromWire(
@@ -579,6 +605,28 @@ final class _AgentSessionDocumentDescriptor
     return null;
   }
 
+  ZorphyBoundaryResult<String> decodeKey(Map<String, Object?> key) {
+    final violations = <FieldViolation>[];
+    final c0 = key['id'];
+    if (c0 is! String) {
+      violations.add(
+        FieldViolation(
+          path: AgentSessionDocument.idPointer,
+          expected: 'String',
+          actual: c0 == null ? 'null' : c0.runtimeType.toString(),
+          code: c0 == null ? 'missing_principal_key' : 'invalid_principal_key',
+        ),
+      );
+    }
+    if (violations.isNotEmpty) {
+      return BoundaryErr(
+        targetType: 'AgentSessionDocument',
+        violations: List<FieldViolation>.unmodifiable(violations),
+      );
+    }
+    return BoundaryOk(c0 as String);
+  }
+
   List<Field<AgentSessionDocument, Object?>> get fields {
     return [
       Field<AgentSessionDocument, Object?>(
@@ -592,6 +640,10 @@ final class _AgentSessionDocumentDescriptor
         (entity, value) => entity.copyWith(totalCostUsd: value as double),
       ),
     ];
+  }
+
+  List<ZorphyIndex<AgentSessionDocument>> get indexes {
+    return const <ZorphyIndex<AgentSessionDocument>>[];
   }
 
   ZorphyPatch<AgentSessionDocument> diff(

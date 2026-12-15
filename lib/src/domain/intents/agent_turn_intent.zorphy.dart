@@ -199,6 +199,16 @@ class PromptAgentIntent
         ],
       );
     }
+    final Object? tag = rawMap['kind'];
+    if (tag != 'prompt_agent_intent') {
+      violations.add(
+        FieldViolation(
+          path: '/kind',
+          expected: 'prompt_agent_intent',
+          actual: _boundaryDescribe(tag),
+        ),
+      );
+    }
     if (mode == ZorphyWireMode.strict) {
       for (final key in rawMap.keys) {
         if (!<String>{
@@ -339,6 +349,16 @@ class SteerAgentIntent
             code: 'max_depth_exceeded',
           ),
         ],
+      );
+    }
+    final Object? tag = rawMap['kind'];
+    if (tag != 'steer_agent_intent') {
+      violations.add(
+        FieldViolation(
+          path: '/kind',
+          expected: 'steer_agent_intent',
+          actual: _boundaryDescribe(tag),
+        ),
       );
     }
     if (mode == ZorphyWireMode.strict) {
@@ -483,6 +503,16 @@ class FollowUpAgentIntent
         ],
       );
     }
+    final Object? tag = rawMap['kind'];
+    if (tag != 'follow_up_agent_intent') {
+      violations.add(
+        FieldViolation(
+          path: '/kind',
+          expected: 'follow_up_agent_intent',
+          actual: _boundaryDescribe(tag),
+        ),
+      );
+    }
     if (mode == ZorphyWireMode.strict) {
       for (final key in rawMap.keys) {
         if (!<String>{
@@ -619,6 +649,16 @@ class AbortTurnIntent
         ],
       );
     }
+    final Object? tag = rawMap['kind'];
+    if (tag != 'abort_turn_intent') {
+      violations.add(
+        FieldViolation(
+          path: '/kind',
+          expected: 'abort_turn_intent',
+          actual: _boundaryDescribe(tag),
+        ),
+      );
+    }
     if (mode == ZorphyWireMode.strict) {
       for (final key in rawMap.keys) {
         if (!<String>{'sessionId', 'turnIndex', 'kind'}.contains(key)) {
@@ -697,7 +737,6 @@ class _AgentTurnIntentDescriptor
     Map<String, Object?> raw,
     Map<Type, Object? Function(Object?)> decoders,
   ) {
-    final Object? tag = raw['kind'];
     return AgentTurnIntent.fromWire(raw);
   }
 }

@@ -141,11 +141,11 @@ final class _FileJournalSegment implements ZfaJournalSegment {
 JsonlJournalStorage _journal(File wal) =>
     JsonlJournalStorage(_FileJournalSegment(wal));
 
-Map<String, Object?> _steerPayload() => <String, Object?>{
-  'sessionId': _sessionId,
-  'turnIndex': 1,
-  'instruction': 'keep going',
-};
+Map<String, Object?> _steerPayload() => SteerAgentIntent(
+  sessionId: _sessionId,
+  turnIndex: 1,
+  instruction: 'keep going',
+).toWire();
 
 ZorphyIntentBase _decodeSteer(Map<String, Object?> wire) =>
     SteerAgentIntent.fromWire(wire).getOrThrow();
