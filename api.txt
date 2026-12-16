@@ -5,6 +5,11 @@ executables:
   zrf: zfa_agent
 package:zuraffa_agent/zuraffa_agent.dart:
   agentDaemonProtocolVersion (static const getter: int = 1)
+  agentXrayEventRetention (static const getter: int = 256)
+  agentXrayExtensionNamespace (static const getter: String = 'ext.zuraffa.agent')
+  agentXrayMarker (static const getter: String = 'zfa-agent-xray')
+  agentXrayRequestParam (static const getter: String = 'request')
+  agentXrayRetention (static const getter: int = 64)
   defaultCompactionInstructions (static const getter: String = 'Summarize the following conversation. Preserve the key facts, decisions, file paths, and open questions needed to continue the work. Be concise.')
   defaultCompactionSettings (static const getter: CompactionSettings = CompactionSettings())
   defaultMaxBytes (static const getter: int = 51200)
@@ -32,6 +37,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
   formatSize (function: String Function(int))
   formatSkillInvocation (function: String Function(Skill))
   formatSkillsForSystemPrompt (function: String Function(List<Skill>))
+  handleAgentXrayExtension (function: String? Function(String, Map<String, String>))
   jsonEncode (function: String Function(dynamic))
   loadPromptTemplates (function: Future<List<PromptTemplate>> Function(List<String>))
   loadSkills (function: Future<List<Skill>> Function(List<String>, {bool followSymlinks = true}))
@@ -41,6 +47,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
   parseSSE (function: Stream<Map<String, String>> Function(Stream<List<int>>))
   prepareCompaction (function: CompactionPreparation Function(List<SessionTreeEntry>, int, {String? previousSummary}))
   projectMigratedSession (function: Future<AgentSessionDocument> Function({String modelId = 'unknown', required String piSessionPath, String providerId = 'unknown', required String sessionId, required ZfaStore store, required String workingDirectory}))
+  registerAgentXrayExtensions (function: bool Function())
   registerDefaultAgentReactions (function: void Function(ZfaReactionBus, {bool captureBrowserSnapshotOnUiPatch = false, double compactAtRatio = 0.85}))
   registerResumeSessionDurableDurableTask (function: void Function(ZfaTaskRegistry, ResumeSessionDurableUseCase))
   registerZuraffaAgentPackage (function: void Function(ZfaTypeRegistry))
@@ -1393,6 +1400,23 @@ package:zuraffa_agent/zuraffa_agent.dart:
     validMap (static method: Map<String, Object?> Function({int seed = 0}))
   AgentWorkerStopped (class extends AgentIsolateEvent, final):
     new (const constructor: AgentWorkerStopped Function())
+  AgentXray (class extends Object, final):
+    active (static getter: AgentXray?)
+    enabled (static const getter: bool = true)
+    attach (static method: AgentXray? Function({String? sessionId}))
+    detach (static method: void Function())
+    noteAbort (static method: void Function([Object?]))
+    noteApprovalRequested (static method: String? Function({Map<String, Object?> args = {}, required Duration deadline, required String tier, required String toolName}))
+    noteApprovalResolved (static method: void Function(String?, String))
+    noteCost (static method: void Function(ZfaCostLedger?))
+    noteSession (static method: void Function(AgentSessionDocument))
+    noteTool (static method: void Function(ToolExecutionRecord))
+    sessionId (getter: String?)
+    cancelStream (method: bool Function(String))
+    describe (method: Map<String, Object?> Function())
+    openStream (method: Map<String, Object?> Function())
+    pollStream (method: Map<String, Object?> Function(String))
+    query (method: Map<String, Object?> Function(String, {int? limit}))
   ApprovalDecision (enum):
     approved (enum constant: ApprovalDecision)
     denied (enum constant: ApprovalDecision)
@@ -3148,6 +3172,19 @@ package:zuraffa_agent/testing.dart:
     list (static method: List<NominalScenario> Function({int count = 10}))
     maybeSingle (static method: NominalScenario? Function({int depth = 0, int seed = 0}))
     single (static method: NominalScenario Function({int depth = 0, int seed = 0}))
+  XrayTestClient (class extends Object, final):
+    inProcess (constructor: XrayTestClient Function())
+    abort (method: Map<String, Object?>? Function())
+    approvalHistory (method: List<Map<String, Object?>> Function())
+    approvals (method: List<Map<String, Object?>> Function())
+    cancelStream (method: bool Function(String))
+    cost (method: Map<String, Object?>? Function())
+    describe (method: Map<String, Object?> Function())
+    events (method: List<Map<String, Object?>> Function({int? limit}))
+    openStream (method: String Function())
+    pollStream (method: List<Map<String, Object?>> Function(String))
+    sessions (method: List<Map<String, Object?>> Function({int? limit}))
+    tools (method: List<Map<String, Object?>> Function({int? limit}))
   CorruptBoundaryScenarioMorphing (extension on CorruptBoundaryScenario):
     changeToCrashAfterScenario (method: CrashAfterScenario Function({required bool afterCommit, required int turns}))
     changeToFailingScenario (method: FailingScenario Function({required String message}))
@@ -3386,6 +3423,8 @@ package:zuraffa_core/src/durable/task/zfa_task_runner.dart (^8.0.0-dev.40):
 package:zuraffa_core/src/durable/wal/zfa_wal_journal.dart (^8.0.0-dev.40):
   ZfaJournalStorage (referenced)
   ZfaWalJournal (referenced)
+package:zuraffa_core/src/runtime/context/cost_ledger.dart (^8.0.0-dev.40):
+  ZfaCostLedger (referenced)
 package:zuraffa_core/src/runtime/context/zfa_clock.dart (^8.0.0-dev.40):
   ZfaClock (referenced)
 package:zuraffa_core/src/runtime/context/zfa_context.dart (^8.0.0-dev.40):

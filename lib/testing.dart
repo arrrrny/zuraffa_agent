@@ -7,3 +7,4 @@ library;
 
 export 'src/testing/mock_pi_provider.dart';
 export 'src/testing/mock_scenario_policy.dart';
+export 'src/testing/xray_test_client.dart';

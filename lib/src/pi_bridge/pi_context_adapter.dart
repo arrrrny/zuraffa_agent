@@ -44,6 +44,7 @@ import 'package:zuraffa_core/zuraffa_core.dart'
         ZfaMarketContext;
 
 import '../runtime/market_context.dart';
+import '../observability/agent_xray.dart';
 
 /// Per-token USD rates that price pi [Usage].
 ///
@@ -325,6 +326,7 @@ class PiContextAdapter {
       final failure = ledger
           .recordCost(tokens: deltaTokens, usd: deltaUsd, requests: requests)
           .errorOrNull;
+      AgentXray.noteCost(ledger);
       if (failure != null) _abort(failure);
     }
 
@@ -385,6 +387,7 @@ class PiContextAdapter {
     _aborted = true;
     _abortFailure = failure;
     _deadlineHandle?.cancel();
+    AgentXray.noteAbort(failure);
     _onAbort?.call();
   }
 

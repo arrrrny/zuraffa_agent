@@ -26,6 +26,7 @@ import 'package:zuraffa_core/zuraffa_core.dart';
 
 import '../domain/entities/agent_session_document/agent_session_document.dart';
 import '../domain/entities/tool_execution_record/tool_execution_record.dart';
+import '../observability/agent_xray.dart';
 import '../pi_bridge/pi_event_patch_projector.dart';
 
 /// A command the host isolate sends to [AgentIsolateWorker].
@@ -348,6 +349,7 @@ final class AgentIsolateWorker {
   void abort([Object? reason]) {
     _abortRequested = true;
     _abortReason = reason;
+    AgentXray.noteAbort(reason);
     _agent.abort();
   }
 
