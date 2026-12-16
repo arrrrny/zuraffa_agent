@@ -2422,7 +2422,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 --------------------------------------------------------------------------------
-Package:  zuraffa_core 8.0.0-dev.40
+Package:  zuraffa_core 8.0.0-dev.41
 Source:   https://pub.dev/packages/zuraffa_core
 License:  MIT — verbatim text from the package archive:
 --------------------------------------------------------------------------------

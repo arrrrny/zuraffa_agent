@@ -136,6 +136,28 @@ final class _FileJournalSegment implements ZfaJournalSegment {
     await temporary.writeAsBytes(bytes, flush: true);
     await temporary.rename(file.path);
   }
+
+  @override
+  Future<void> appendBytes(List<int> bytes) async {
+    await file.writeAsBytes(bytes, mode: FileMode.append, flush: true);
+  }
+
+  @override
+  Future<void> fsync() async {
+    if (!file.existsSync()) return;
+    final handle = await file.open(mode: FileMode.append);
+    try {
+      await handle.flush();
+    } finally {
+      await handle.close();
+    }
+  }
+
+  @override
+  Future<void> close() async {
+    // No handle is kept open between calls: every operation opens and closes
+    // its own, so there is nothing to release.
+  }
 }
 
 JsonlJournalStorage _journal(File wal) =>

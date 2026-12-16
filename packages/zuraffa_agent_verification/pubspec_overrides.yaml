@@ -1,0 +1,12 @@
+# The root path-dependency needs zuraffa_core 8.0.0-dev.41 (what the root's
+# own pubspec.lock resolves), but zuraffa_browser_core 1.0.2 pins the
+# zuraffa/zuraffa_flutter 8.0.0-dev.38 stack, which was built against
+# zuraffa_core 8.0.0-dev.40 and does not compile against dev.41. Overriding
+# the coupled trio to the latest published versions keeps this verification
+# host resolvable against the root's kernel; drop them once
+# zuraffa_browser_core ships a release on the newer stack.
+dependency_overrides:
+  zuraffa_core: 8.0.0-dev.41
+  zuraffa: 8.0.0-dev.44
+  zuraffa_flutter: 8.0.0-dev.44
+  zuraffa_ui: 8.0.0-dev.41

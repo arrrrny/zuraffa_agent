@@ -1,4 +1,5 @@
 import 'package:zorphy_annotation/zorphy_annotation.dart';
+import 'package:zuraffa_core/zuraffa_core.dart';
 
 part 'agent_session_intent.zorphy.dart';
 
@@ -19,11 +20,13 @@ abstract class $StartSessionIntent implements $AgentSessionIntent {
 }
 
 @ZorphyIntent(replaySafe: true, name: 'resume_session')
-abstract class $ResumeSessionIntent implements $AgentSessionIntent {
+abstract class $ResumeSessionIntent
+    implements $AgentSessionIntent, ZfaReplayDeclaringIntent {
   String get leafEntryId;
 }
 
 @ZorphyIntent(replaySafe: true, name: 'branch_session')
-abstract class $BranchSessionIntent implements $AgentSessionIntent {
+abstract class $BranchSessionIntent
+    implements $AgentSessionIntent, ZfaReplayDeclaringIntent {
   String get parentEntryId;
 }
