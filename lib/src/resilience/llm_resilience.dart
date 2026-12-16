@@ -15,7 +15,6 @@
 library;
 
 import 'dart:async';
-import 'dart:io';
 
 import 'package:zuraffa_core/zuraffa_core.dart';
 
@@ -123,14 +122,56 @@ Duration? _retryAfter(String? header) {
   final trimmed = header.trim();
   final seconds = int.tryParse(trimmed);
   if (seconds != null) return Duration(seconds: seconds);
-  try {
-    final at = HttpDate.parse(trimmed);
-    final wait = at.difference(DateTime.now());
-    return wait.isNegative ? Duration.zero : wait;
-  } on Object {
+  final at = _parseHttpDate(trimmed);
+  if (at == null) return null;
+  final wait = at.difference(DateTime.now());
+  return wait.isNegative ? Duration.zero : wait;
+}
+
+/// Parses an HTTP-date (`Retry-After` allows one), or answers `null`.
+///
+/// IMF-fixdate (`Sun, 06 Nov 1994 08:49:37 GMT`) is the format RFC 9110
+/// requires senders to use; the obsolete RFC 850 and asctime forms are not
+/// worth carrying for a retry hint, and an unreadable header degrades to
+/// "no wait" exactly like a malformed one does.
+DateTime? _parseHttpDate(String value) {
+  final match = _httpDatePattern.firstMatch(value);
+  if (match == null) return null;
+  final month = _httpMonths[match.group(2)!.toLowerCase()];
+  if (month == null) return null;
+  final day = int.parse(match.group(1)!);
+  final year = int.parse(match.group(3)!);
+  final hour = int.parse(match.group(4)!);
+  final minute = int.parse(match.group(5)!);
+  final second = int.parse(match.group(6)!);
+  if (day < 1 || day > 31 || hour > 23 || minute > 59 || second > 60) {
     return null;
   }
+  final at = DateTime.utc(year, month, day, hour, minute, second);
+  // DateTime normalizes overflow (31 Feb becomes 3 Mar); reject it instead.
+  if (at.day != day || at.month != month) return null;
+  return at;
 }
+
+final RegExp _httpDatePattern = RegExp(
+  r'^[A-Za-z]{3}, (\d{2}) ([A-Za-z]{3}) (\d{4}) '
+  r'(\d{2}):(\d{2}):(\d{2}) GMT$',
+);
+
+const Map<String, int> _httpMonths = {
+  'jan': 1,
+  'feb': 2,
+  'mar': 3,
+  'apr': 4,
+  'may': 5,
+  'jun': 6,
+  'jul': 7,
+  'aug': 8,
+  'sep': 9,
+  'oct': 10,
+  'nov': 11,
+  'dec': 12,
+};
 
 /// Whether the provider named a context-window overflow.
 bool _isContextWindow(LlmHttpStatusError error) {
@@ -157,8 +198,9 @@ const List<String> _contextWindowMarkers = [
 AppFailure? _classifyTransport(Object error, StackTrace? stackTrace) {
   final message = error.toString();
   final lower = message.toLowerCase();
+  final transport = _transportKind(error);
 
-  if (error is HandshakeException || error is TlsException) {
+  if (transport == _TransportKind.tls) {
     return AppFailure.network(
       message: message,
       reason: NetworkFailureReason.tls,
@@ -172,14 +214,14 @@ AppFailure? _classifyTransport(Object error, StackTrace? stackTrace) {
       vendorCode: 'sse_disconnect',
     );
   }
-  if (error is SocketException) {
+  if (transport == _TransportKind.socket) {
     return AppFailure.network(
       message: message,
       reason: _socketReason(lower),
       vendorCode: 'socket',
     );
   }
-  if (error is HttpException) {
+  if (transport == _TransportKind.http) {
     return AppFailure.network(
       message: message,
       reason: lower.contains('closed') || lower.contains('reset')
@@ -197,6 +239,29 @@ AppFailure? _classifyTransport(Object error, StackTrace? stackTrace) {
   }
   return null;
 }
+
+/// The transport family of a provider error.
+///
+/// `dart:io` cannot be imported here: the engine stays platform-independent
+/// and the runtime purity gate (`.github/workflows/pipeline.yml`) confines
+/// `dart:io` to the allowlisted I/O adapters (Constitution VII). The families
+/// are recognized by runtime type name instead, the same way
+/// [_isSseDisconnect] already reads stream error names.
+_TransportKind _transportKind(Object error) {
+  switch (error.runtimeType.toString()) {
+    case 'HandshakeException':
+    case 'TlsException':
+      return _TransportKind.tls;
+    case 'SocketException':
+      return _TransportKind.socket;
+    case 'HttpException':
+      return _TransportKind.http;
+    default:
+      return _TransportKind.none;
+  }
+}
+
+enum _TransportKind { tls, socket, http, none }
 
 bool _isSseDisconnect(String lower, Object error) {
   final name = error.runtimeType.toString().toLowerCase();

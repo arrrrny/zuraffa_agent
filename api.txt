@@ -63,7 +63,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
   truncateTail (function: String Function(String, {int? maxBytes, int? maxLines}))
   turnLoop (function: Stream<AgentEvent> Function(AgentContext, AgentLoopConfig, {Completer<void>? abortSignal, Stream<AgentEvent> Function({required Completer<void>? abortSignal, required String apiKey, required AgentLoopConfig config, required AgentContext context})? streamFn}))
   validateParameters (function: List<String>? Function(Map<String, dynamic>, Map<String, dynamic>))
-  $AbortTurnIntent (class extends Object implements $AgentTurnIntent, abstract):
+  $AbortTurnIntent (class extends Object implements $AgentTurnIntent, ZfaReplayDeclaringIntent, abstract):
     new (constructor: $AbortTurnIntent Function())
   $AgentArtifactDescriptor (class extends Object, abstract):
     new (constructor: $AgentArtifactDescriptor Function())
@@ -79,7 +79,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
     phase (getter: String)
     redacted (getter: bool)
     unredactedOptIn (getter: bool)
-  $AgentContextThreshold (class extends Object, abstract):
+  $AgentContextThreshold (class extends Object implements ZfaReplayDeclaringIntent, abstract):
     new (constructor: $AgentContextThreshold Function())
     contextBudget (getter: int)
     inputTokens (getter: int)
@@ -162,21 +162,21 @@ package:zuraffa_agent/zuraffa_agent.dart:
     sessionId (getter: String)
     stopReason (getter: String?)
     turnIndex (getter: int)
-  $AgentUiPatch (class extends Object, abstract):
+  $AgentUiPatch (class extends Object implements ZfaReplayDeclaringIntent, abstract):
     new (constructor: $AgentUiPatch Function())
     contractIds (getter: List<String>)
     sessionId (getter: String)
   $ApproveToolIntent (class extends Object implements $ToolApprovalIntent, abstract):
     new (constructor: $ApproveToolIntent Function())
-  $BranchSessionIntent (class extends Object implements $AgentSessionIntent, abstract):
+  $BranchSessionIntent (class extends Object implements $AgentSessionIntent, ZfaReplayDeclaringIntent, abstract):
     new (constructor: $BranchSessionIntent Function())
     parentEntryId (getter: String)
-  $CaptureDomSnapshotIntent (class extends Object, abstract):
+  $CaptureDomSnapshotIntent (class extends Object implements ZfaReplayDeclaringIntent, abstract):
     new (constructor: $CaptureDomSnapshotIntent Function())
     contractIds (getter: List<String>)
     reason (getter: String?)
     sessionId (getter: String)
-  $CompactSessionIntent (class extends Object implements $ContextMaintenanceIntent, abstract):
+  $CompactSessionIntent (class extends Object implements $ContextMaintenanceIntent, ZfaReplayDeclaringIntent, abstract):
     new (constructor: $CompactSessionIntent Function())
     strategy (getter: String)
     targetTokens (getter: int?)
@@ -191,7 +191,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
     new (constructor: $CompactionThreshold Function())
     keepRecentTurns (getter: int)
     maxInputTokens (getter: int)
-  $ContextMaintenanceIntent (class extends Object, abstract):
+  $ContextMaintenanceIntent (class extends Object implements ZfaReplayDeclaringIntent, abstract):
     new (constructor: $ContextMaintenanceIntent Function())
     sessionId (getter: String)
   $FollowUpAgentIntent (class extends Object implements $AgentTurnIntent, abstract):
@@ -206,7 +206,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
     riskTiers (getter: Map<String, RiskTier>)
     toolAllowList (getter: List<String>)
     toolDenyList (getter: List<String>)
-  $LoadAgentSkillsIntent (class extends Object implements $ContextMaintenanceIntent, abstract):
+  $LoadAgentSkillsIntent (class extends Object implements $ContextMaintenanceIntent, ZfaReplayDeclaringIntent, abstract):
     new (constructor: $LoadAgentSkillsIntent Function())
     skillDirectories (getter: List<String>)
     workingDirectory (getter: String)
@@ -218,17 +218,17 @@ package:zuraffa_agent/zuraffa_agent.dart:
     name (getter: String)
     pattern (getter: String)
     replacement (getter: String)
-  $RejectToolIntent (class extends Object implements $ToolApprovalIntent, abstract):
+  $RejectToolIntent (class extends Object implements $ToolApprovalIntent, ZfaReplayDeclaringIntent, abstract):
     new (constructor: $RejectToolIntent Function())
     reason (getter: String)
-  $ResumeSessionIntent (class extends Object implements $AgentSessionIntent, abstract):
+  $ResumeSessionIntent (class extends Object implements $AgentSessionIntent, ZfaReplayDeclaringIntent, abstract):
     new (constructor: $ResumeSessionIntent Function())
     leafEntryId (getter: String)
   $StartSessionIntent (class extends Object implements $AgentSessionIntent, abstract):
     new (constructor: $StartSessionIntent Function())
     modelId (getter: String)
     workingDirectory (getter: String)
-  $SteerAgentIntent (class extends Object implements $AgentTurnIntent, abstract):
+  $SteerAgentIntent (class extends Object implements $AgentTurnIntent, ZfaReplayDeclaringIntent, abstract):
     new (constructor: $SteerAgentIntent Function())
     instruction (getter: String)
   $ToolApprovalAsk (class extends Object implements $ToolApprovalPolicy, abstract):
@@ -253,16 +253,29 @@ package:zuraffa_agent/zuraffa_agent.dart:
     toolCallId (getter: String)
     toolName (getter: String)
     turnIndex (getter: int)
-  AbortTurnIntent (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible, AgentTurnIntent):
+  AbortTurnIntent (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible, AgentTurnIntent, ZfaReplayDeclaringIntent, final):
     descriptor (static const getter: ZorphyIntentDescriptor<AbortTurnIntent>)
+    lenses (static const getter: AbortTurnIntentLenses = AbortTurnIntentLenses())
+    sessionIdPointer (static const getter: String = '/sessionId')
+    turnIndexPointer (static const getter: String = '/turnIndex')
     fromWire (static method: ZorphyBoundaryResult<AbortTurnIntent> Function(Map<String, Object?>, {int depth = 0, int maxDepth = 64, ZorphyWireMode mode = ZorphyWireMode.tolerant}))
+    resolvePath (static method: ZorphyLens<AbortTurnIntent, Object?>? Function(String))
     new (constructor: AbortTurnIntent Function({required String sessionId, required int turnIndex}))
+    copyWith (getter: AbortTurnIntentCopyWith)
+    hashCode (getter: int)
     intentName (getter: String)
     replaySafe (getter: bool)
     sessionId (getter: String)
     turnIndex (getter: int)
+    == (method: bool Function(Object))
     intentDigest (method: String Function())
     toWire (method: Map<String, Object?> Function({int depth = 0, int maxDepth = 64}))
+  AbortTurnIntentCopyWith (class extends Object, abstract, interface):
+    call (method: AbortTurnIntent Function({String? sessionId, int? turnIndex}))
+  AbortTurnIntentLenses (class extends Object, final):
+    new (const constructor: AbortTurnIntentLenses Function())
+    sessionId (getter: ZorphyLens<AbortTurnIntent, String>)
+    turnIndex (getter: ZorphyLens<AbortTurnIntent, int>)
   AbortTurnIntentMockData (class extends Object):
     list (static method: List<AbortTurnIntent> Function({int count = 10}))
     maybeSingle (static method: AbortTurnIntent? Function({int depth = 0, int seed = 0}))
@@ -477,18 +490,35 @@ package:zuraffa_agent/zuraffa_agent.dart:
     messages (getter: List<AgentMessage>)
     systemPrompt (getter: String)
     tools (getter: List<dynamic>?)
-  AgentContextThreshold (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible):
+  AgentContextThreshold (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible, ZfaReplayDeclaringIntent, final):
+    contextBudgetPointer (static const getter: String = '/contextBudget')
     descriptor (static const getter: ZorphyIntentDescriptor<AgentContextThreshold>)
+    inputTokensPointer (static const getter: String = '/inputTokens')
+    lenses (static const getter: AgentContextThresholdLenses = AgentContextThresholdLenses())
+    sessionIdPointer (static const getter: String = '/sessionId')
+    targetTokensPointer (static const getter: String = '/targetTokens')
     fromWire (static method: ZorphyBoundaryResult<AgentContextThreshold> Function(Map<String, Object?>, {int depth = 0, int maxDepth = 64, ZorphyWireMode mode = ZorphyWireMode.tolerant}))
+    resolvePath (static method: ZorphyLens<AgentContextThreshold, Object?>? Function(String))
     new (constructor: AgentContextThreshold Function({required int contextBudget, required int inputTokens, required String sessionId, int? targetTokens}))
     contextBudget (getter: int)
+    copyWith (getter: AgentContextThresholdCopyWith)
+    hashCode (getter: int)
     inputTokens (getter: int)
     intentName (getter: String)
     replaySafe (getter: bool)
     sessionId (getter: String)
     targetTokens (getter: int?)
+    == (method: bool Function(Object))
     intentDigest (method: String Function())
     toWire (method: Map<String, Object?> Function({int depth = 0, int maxDepth = 64}))
+  AgentContextThresholdCopyWith (class extends Object, abstract, interface):
+    call (method: AgentContextThreshold Function({int? contextBudget, int? inputTokens, String? sessionId, int? targetTokens}))
+  AgentContextThresholdLenses (class extends Object, final):
+    new (const constructor: AgentContextThresholdLenses Function())
+    contextBudget (getter: ZorphyLens<AgentContextThreshold, int>)
+    inputTokens (getter: ZorphyLens<AgentContextThreshold, int>)
+    sessionId (getter: ZorphyLens<AgentContextThreshold, String>)
+    targetTokens (getter: ZorphyLens<AgentContextThreshold, int?>)
   AgentContextThresholdMockData (class extends Object):
     list (static method: List<AgentContextThreshold> Function({int count = 10}))
     maybeSingle (static method: AgentContextThreshold? Function({int depth = 0, int seed = 0}))
@@ -1180,7 +1210,13 @@ package:zuraffa_agent/zuraffa_agent.dart:
     validMap (static method: Map<String, Object?> Function({int seed = 0}))
   AgentSessionIntent (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible, sealed (immediate subtypes: BranchSessionIntent, ResumeSessionIntent, StartSessionIntent)):
     descriptor (static const getter: ZorphyIntentDescriptor<AgentSessionIntent>)
+    leafEntryIdPointer (static const getter: String = '/leafEntryId')
+    modelIdPointer (static const getter: String = '/modelId')
+    parentEntryIdPointer (static const getter: String = '/parentEntryId')
+    sessionIdPointer (static const getter: String = '/sessionId')
+    workingDirectoryPointer (static const getter: String = '/workingDirectory')
     fromWire (static method: ZorphyBoundaryResult<AgentSessionIntent> Function(Map<String, Object?>, {int depth = 0, int maxDepth = 64, ZorphyWireMode mode = ZorphyWireMode.tolerant}))
+    resolvePath (static method: ZorphyLens<AgentSessionIntent, Object?>? Function(String))
     intentName (getter: String)
     replaySafe (getter: bool)
     sessionId (getter: String)
@@ -1284,7 +1320,12 @@ package:zuraffa_agent/zuraffa_agent.dart:
     terminate (getter: bool)
   AgentTurnIntent (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible, sealed (immediate subtypes: AbortTurnIntent, FollowUpAgentIntent, PromptAgentIntent, SteerAgentIntent)):
     descriptor (static const getter: ZorphyIntentDescriptor<AgentTurnIntent>)
+    instructionPointer (static const getter: String = '/instruction')
+    promptPointer (static const getter: String = '/prompt')
+    sessionIdPointer (static const getter: String = '/sessionId')
+    turnIndexPointer (static const getter: String = '/turnIndex')
     fromWire (static method: ZorphyBoundaryResult<AgentTurnIntent> Function(Map<String, Object?>, {int depth = 0, int maxDepth = 64, ZorphyWireMode mode = ZorphyWireMode.tolerant}))
+    resolvePath (static method: ZorphyLens<AgentTurnIntent, Object?>? Function(String))
     intentName (getter: String)
     replaySafe (getter: bool)
     sessionId (getter: String)
@@ -1381,16 +1422,29 @@ package:zuraffa_agent/zuraffa_agent.dart:
   AgentTurnRecordWireFixtures (class extends Object):
     corruptMaps (static method: List<Map<String, Object?>> Function())
     validMap (static method: Map<String, Object?> Function({int seed = 0}))
-  AgentUiPatch (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible):
+  AgentUiPatch (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible, ZfaReplayDeclaringIntent, final):
+    contractIdsPointer (static const getter: String = '/contractIds')
     descriptor (static const getter: ZorphyIntentDescriptor<AgentUiPatch>)
+    lenses (static const getter: AgentUiPatchLenses = AgentUiPatchLenses())
+    sessionIdPointer (static const getter: String = '/sessionId')
     fromWire (static method: ZorphyBoundaryResult<AgentUiPatch> Function(Map<String, Object?>, {int depth = 0, int maxDepth = 64, ZorphyWireMode mode = ZorphyWireMode.tolerant}))
+    resolvePath (static method: ZorphyLens<AgentUiPatch, Object?>? Function(String))
     new (constructor: AgentUiPatch Function({required List<String> contractIds, required String sessionId}))
     contractIds (getter: List<String>)
+    copyWith (getter: AgentUiPatchCopyWith)
+    hashCode (getter: int)
     intentName (getter: String)
     replaySafe (getter: bool)
     sessionId (getter: String)
+    == (method: bool Function(Object))
     intentDigest (method: String Function())
     toWire (method: Map<String, Object?> Function({int depth = 0, int maxDepth = 64}))
+  AgentUiPatchCopyWith (class extends Object, abstract, interface):
+    call (method: AgentUiPatch Function({List<String>? contractIds, String? sessionId}))
+  AgentUiPatchLenses (class extends Object, final):
+    new (const constructor: AgentUiPatchLenses Function())
+    contractIds (getter: ZorphyLens<AgentUiPatch, List<String>>)
+    sessionId (getter: ZorphyLens<AgentUiPatch, String>)
   AgentUiPatchMockData (class extends Object):
     list (static method: List<AgentUiPatch> Function({int count = 10}))
     maybeSingle (static method: AgentUiPatch? Function({int depth = 0, int seed = 0}))
@@ -1438,15 +1492,26 @@ package:zuraffa_agent/zuraffa_agent.dart:
     deadline (getter: Duration)
     tier (getter: RiskTier)
     toolName (getter: String)
-  ApproveToolIntent (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible, ToolApprovalIntent):
+  ApproveToolIntent (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible, ToolApprovalIntent, final):
     descriptor (static const getter: ZorphyIntentDescriptor<ApproveToolIntent>)
+    lenses (static const getter: ApproveToolIntentLenses = ApproveToolIntentLenses())
+    toolCallIdPointer (static const getter: String = '/toolCallId')
     fromWire (static method: ZorphyBoundaryResult<ApproveToolIntent> Function(Map<String, Object?>, {int depth = 0, int maxDepth = 64, ZorphyWireMode mode = ZorphyWireMode.tolerant}))
+    resolvePath (static method: ZorphyLens<ApproveToolIntent, Object?>? Function(String))
     new (constructor: ApproveToolIntent Function({required String toolCallId}))
+    copyWith (getter: ApproveToolIntentCopyWith)
+    hashCode (getter: int)
     intentName (getter: String)
     replaySafe (getter: bool)
     toolCallId (getter: String)
+    == (method: bool Function(Object))
     intentDigest (method: String Function())
     toWire (method: Map<String, Object?> Function({int depth = 0, int maxDepth = 64}))
+  ApproveToolIntentCopyWith (class extends Object, abstract, interface):
+    call (method: ApproveToolIntent Function({String? toolCallId}))
+  ApproveToolIntentLenses (class extends Object, final):
+    new (const constructor: ApproveToolIntentLenses Function())
+    toolCallId (getter: ZorphyLens<ApproveToolIntent, String>)
   ApproveToolIntentMockData (class extends Object):
     list (static method: List<ApproveToolIntent> Function({int count = 10}))
     maybeSingle (static method: ApproveToolIntent? Function({int depth = 0, int seed = 0}))
@@ -1501,16 +1566,29 @@ package:zuraffa_agent/zuraffa_agent.dart:
     hashCode (getter: int)
     value (getter: T)
     == (method: bool Function(Object))
-  BranchSessionIntent (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible, AgentSessionIntent):
+  BranchSessionIntent (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible, AgentSessionIntent, ZfaReplayDeclaringIntent, final):
     descriptor (static const getter: ZorphyIntentDescriptor<BranchSessionIntent>)
+    lenses (static const getter: BranchSessionIntentLenses = BranchSessionIntentLenses())
+    parentEntryIdPointer (static const getter: String = '/parentEntryId')
+    sessionIdPointer (static const getter: String = '/sessionId')
     fromWire (static method: ZorphyBoundaryResult<BranchSessionIntent> Function(Map<String, Object?>, {int depth = 0, int maxDepth = 64, ZorphyWireMode mode = ZorphyWireMode.tolerant}))
+    resolvePath (static method: ZorphyLens<BranchSessionIntent, Object?>? Function(String))
     new (constructor: BranchSessionIntent Function({required String parentEntryId, required String sessionId}))
+    copyWith (getter: BranchSessionIntentCopyWith)
+    hashCode (getter: int)
     intentName (getter: String)
     parentEntryId (getter: String)
     replaySafe (getter: bool)
     sessionId (getter: String)
+    == (method: bool Function(Object))
     intentDigest (method: String Function())
     toWire (method: Map<String, Object?> Function({int depth = 0, int maxDepth = 64}))
+  BranchSessionIntentCopyWith (class extends Object, abstract, interface):
+    call (method: BranchSessionIntent Function({String? parentEntryId, String? sessionId}))
+  BranchSessionIntentLenses (class extends Object, final):
+    new (const constructor: BranchSessionIntentLenses Function())
+    parentEntryId (getter: ZorphyLens<BranchSessionIntent, String>)
+    sessionId (getter: ZorphyLens<BranchSessionIntent, String>)
   BranchSessionIntentMockData (class extends Object):
     list (static method: List<BranchSessionIntent> Function({int count = 10}))
     maybeSingle (static method: BranchSessionIntent? Function({int depth = 0, int seed = 0}))
@@ -1531,17 +1609,32 @@ package:zuraffa_agent/zuraffa_agent.dart:
     read (static const getter: String = 'read')
     write (static const getter: String = 'write')
     all (static method: List<PiWireTool> Function({required Future<Result<Object?, AppFailure>> Function(String, Map<String, Object?>, ZfaContext) execute}))
-  CaptureDomSnapshotIntent (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible):
+  CaptureDomSnapshotIntent (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible, ZfaReplayDeclaringIntent, final):
+    contractIdsPointer (static const getter: String = '/contractIds')
     descriptor (static const getter: ZorphyIntentDescriptor<CaptureDomSnapshotIntent>)
+    lenses (static const getter: CaptureDomSnapshotIntentLenses = CaptureDomSnapshotIntentLenses())
+    reasonPointer (static const getter: String = '/reason')
+    sessionIdPointer (static const getter: String = '/sessionId')
     fromWire (static method: ZorphyBoundaryResult<CaptureDomSnapshotIntent> Function(Map<String, Object?>, {int depth = 0, int maxDepth = 64, ZorphyWireMode mode = ZorphyWireMode.tolerant}))
+    resolvePath (static method: ZorphyLens<CaptureDomSnapshotIntent, Object?>? Function(String))
     new (constructor: CaptureDomSnapshotIntent Function({required List<String> contractIds, String? reason, required String sessionId}))
     contractIds (getter: List<String>)
+    copyWith (getter: CaptureDomSnapshotIntentCopyWith)
+    hashCode (getter: int)
     intentName (getter: String)
     reason (getter: String?)
     replaySafe (getter: bool)
     sessionId (getter: String)
+    == (method: bool Function(Object))
     intentDigest (method: String Function())
     toWire (method: Map<String, Object?> Function({int depth = 0, int maxDepth = 64}))
+  CaptureDomSnapshotIntentCopyWith (class extends Object, abstract, interface):
+    call (method: CaptureDomSnapshotIntent Function({List<String>? contractIds, String? reason, String? sessionId}))
+  CaptureDomSnapshotIntentLenses (class extends Object, final):
+    new (const constructor: CaptureDomSnapshotIntentLenses Function())
+    contractIds (getter: ZorphyLens<CaptureDomSnapshotIntent, List<String>>)
+    reason (getter: ZorphyLens<CaptureDomSnapshotIntent, String?>)
+    sessionId (getter: ZorphyLens<CaptureDomSnapshotIntent, String>)
   CaptureDomSnapshotIntentMockData (class extends Object):
     list (static method: List<CaptureDomSnapshotIntent> Function({int count = 10}))
     maybeSingle (static method: CaptureDomSnapshotIntent? Function({int depth = 0, int seed = 0}))
@@ -1553,17 +1646,32 @@ package:zuraffa_agent/zuraffa_agent.dart:
     new (const constructor: CassetteException Function(String))
     message (getter: String)
     toString (method: String Function())
-  CompactSessionIntent (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible, ContextMaintenanceIntent):
+  CompactSessionIntent (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible, ContextMaintenanceIntent, ZfaReplayDeclaringIntent, final):
     descriptor (static const getter: ZorphyIntentDescriptor<CompactSessionIntent>)
+    lenses (static const getter: CompactSessionIntentLenses = CompactSessionIntentLenses())
+    sessionIdPointer (static const getter: String = '/sessionId')
+    strategyPointer (static const getter: String = '/strategy')
+    targetTokensPointer (static const getter: String = '/targetTokens')
     fromWire (static method: ZorphyBoundaryResult<CompactSessionIntent> Function(Map<String, Object?>, {int depth = 0, int maxDepth = 64, ZorphyWireMode mode = ZorphyWireMode.tolerant}))
+    resolvePath (static method: ZorphyLens<CompactSessionIntent, Object?>? Function(String))
     new (constructor: CompactSessionIntent Function({required String sessionId, required String strategy, int? targetTokens}))
+    copyWith (getter: CompactSessionIntentCopyWith)
+    hashCode (getter: int)
     intentName (getter: String)
     replaySafe (getter: bool)
     sessionId (getter: String)
     strategy (getter: String)
     targetTokens (getter: int?)
+    == (method: bool Function(Object))
     intentDigest (method: String Function())
     toWire (method: Map<String, Object?> Function({int depth = 0, int maxDepth = 64}))
+  CompactSessionIntentCopyWith (class extends Object, abstract, interface):
+    call (method: CompactSessionIntent Function({String? sessionId, String? strategy, int? targetTokens}))
+  CompactSessionIntentLenses (class extends Object, final):
+    new (const constructor: CompactSessionIntentLenses Function())
+    sessionId (getter: ZorphyLens<CompactSessionIntent, String>)
+    strategy (getter: ZorphyLens<CompactSessionIntent, String>)
+    targetTokens (getter: ZorphyLens<CompactSessionIntent, int?>)
   CompactSessionIntentMockData (class extends Object):
     list (static method: List<CompactSessionIntent> Function({int count = 10}))
     maybeSingle (static method: CompactSessionIntent? Function({int depth = 0, int seed = 0}))
@@ -1691,9 +1799,15 @@ package:zuraffa_agent/zuraffa_agent.dart:
     maybeSingle (static method: CompactionThreshold? Function({int depth = 0, int seed = 0}))
     single (static method: CompactionThreshold Function({int depth = 0, int seed = 0}))
   ContentBlock (class extends Object, sealed (immediate subtypes: ImageBlock, TextBlock))
-  ContextMaintenanceIntent (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible, sealed (immediate subtypes: CompactSessionIntent, LoadAgentSkillsIntent)):
+  ContextMaintenanceIntent (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible, ZfaReplayDeclaringIntent, sealed (immediate subtypes: CompactSessionIntent, LoadAgentSkillsIntent)):
     descriptor (static const getter: ZorphyIntentDescriptor<ContextMaintenanceIntent>)
+    sessionIdPointer (static const getter: String = '/sessionId')
+    skillDirectoriesPointer (static const getter: String = '/skillDirectories')
+    strategyPointer (static const getter: String = '/strategy')
+    targetTokensPointer (static const getter: String = '/targetTokens')
+    workingDirectoryPointer (static const getter: String = '/workingDirectory')
     fromWire (static method: ZorphyBoundaryResult<ContextMaintenanceIntent> Function(Map<String, Object?>, {int depth = 0, int maxDepth = 64, ZorphyWireMode mode = ZorphyWireMode.tolerant}))
+    resolvePath (static method: ZorphyLens<ContextMaintenanceIntent, Object?>? Function(String))
     intentName (getter: String)
     replaySafe (getter: bool)
     sessionId (getter: String)
@@ -1805,17 +1919,32 @@ package:zuraffa_agent/zuraffa_agent.dart:
     new (const constructor: FileOperation Function({required String path, required String type}))
     path (getter: String)
     type (getter: String)
-  FollowUpAgentIntent (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible, AgentTurnIntent):
+  FollowUpAgentIntent (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible, AgentTurnIntent, final):
     descriptor (static const getter: ZorphyIntentDescriptor<FollowUpAgentIntent>)
+    lenses (static const getter: FollowUpAgentIntentLenses = FollowUpAgentIntentLenses())
+    promptPointer (static const getter: String = '/prompt')
+    sessionIdPointer (static const getter: String = '/sessionId')
+    turnIndexPointer (static const getter: String = '/turnIndex')
     fromWire (static method: ZorphyBoundaryResult<FollowUpAgentIntent> Function(Map<String, Object?>, {int depth = 0, int maxDepth = 64, ZorphyWireMode mode = ZorphyWireMode.tolerant}))
+    resolvePath (static method: ZorphyLens<FollowUpAgentIntent, Object?>? Function(String))
     new (constructor: FollowUpAgentIntent Function({required String prompt, required String sessionId, required int turnIndex}))
+    copyWith (getter: FollowUpAgentIntentCopyWith)
+    hashCode (getter: int)
     intentName (getter: String)
     prompt (getter: String)
     replaySafe (getter: bool)
     sessionId (getter: String)
     turnIndex (getter: int)
+    == (method: bool Function(Object))
     intentDigest (method: String Function())
     toWire (method: Map<String, Object?> Function({int depth = 0, int maxDepth = 64}))
+  FollowUpAgentIntentCopyWith (class extends Object, abstract, interface):
+    call (method: FollowUpAgentIntent Function({String? prompt, String? sessionId, int? turnIndex}))
+  FollowUpAgentIntentLenses (class extends Object, final):
+    new (const constructor: FollowUpAgentIntentLenses Function())
+    prompt (getter: ZorphyLens<FollowUpAgentIntent, String>)
+    sessionId (getter: ZorphyLens<FollowUpAgentIntent, String>)
+    turnIndex (getter: ZorphyLens<FollowUpAgentIntent, int>)
   FollowUpAgentIntentMockData (class extends Object):
     list (static method: List<FollowUpAgentIntent> Function({int count = 10}))
     maybeSingle (static method: FollowUpAgentIntent? Function({int depth = 0, int seed = 0}))
@@ -2061,17 +2190,32 @@ package:zuraffa_agent/zuraffa_agent.dart:
     statusCode (getter: int)
     vendorCode (getter: String?)
     toString (method: String Function())
-  LoadAgentSkillsIntent (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible, ContextMaintenanceIntent):
+  LoadAgentSkillsIntent (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible, ContextMaintenanceIntent, ZfaReplayDeclaringIntent, final):
     descriptor (static const getter: ZorphyIntentDescriptor<LoadAgentSkillsIntent>)
+    lenses (static const getter: LoadAgentSkillsIntentLenses = LoadAgentSkillsIntentLenses())
+    sessionIdPointer (static const getter: String = '/sessionId')
+    skillDirectoriesPointer (static const getter: String = '/skillDirectories')
+    workingDirectoryPointer (static const getter: String = '/workingDirectory')
     fromWire (static method: ZorphyBoundaryResult<LoadAgentSkillsIntent> Function(Map<String, Object?>, {int depth = 0, int maxDepth = 64, ZorphyWireMode mode = ZorphyWireMode.tolerant}))
+    resolvePath (static method: ZorphyLens<LoadAgentSkillsIntent, Object?>? Function(String))
     new (constructor: LoadAgentSkillsIntent Function({required String sessionId, required List<String> skillDirectories, required String workingDirectory}))
+    copyWith (getter: LoadAgentSkillsIntentCopyWith)
+    hashCode (getter: int)
     intentName (getter: String)
     replaySafe (getter: bool)
     sessionId (getter: String)
     skillDirectories (getter: List<String>)
     workingDirectory (getter: String)
+    == (method: bool Function(Object))
     intentDigest (method: String Function())
     toWire (method: Map<String, Object?> Function({int depth = 0, int maxDepth = 64}))
+  LoadAgentSkillsIntentCopyWith (class extends Object, abstract, interface):
+    call (method: LoadAgentSkillsIntent Function({String? sessionId, List<String>? skillDirectories, String? workingDirectory}))
+  LoadAgentSkillsIntentLenses (class extends Object, final):
+    new (const constructor: LoadAgentSkillsIntentLenses Function())
+    sessionId (getter: ZorphyLens<LoadAgentSkillsIntent, String>)
+    skillDirectories (getter: ZorphyLens<LoadAgentSkillsIntent, List<String>>)
+    workingDirectory (getter: ZorphyLens<LoadAgentSkillsIntent, String>)
   LoadAgentSkillsIntentMockData (class extends Object):
     list (static method: List<LoadAgentSkillsIntent> Function({int count = 10}))
     maybeSingle (static method: LoadAgentSkillsIntent? Function({int depth = 0, int seed = 0}))
@@ -2269,17 +2413,32 @@ package:zuraffa_agent/zuraffa_agent.dart:
     oversizedThreshold (method: int Function(GovernancePolicy))
     requiresApproval (method: bool Function(GovernancePolicy, String))
     tierOf (method: RiskTier Function(GovernancePolicy, String))
-  PromptAgentIntent (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible, AgentTurnIntent):
+  PromptAgentIntent (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible, AgentTurnIntent, final):
     descriptor (static const getter: ZorphyIntentDescriptor<PromptAgentIntent>)
+    lenses (static const getter: PromptAgentIntentLenses = PromptAgentIntentLenses())
+    promptPointer (static const getter: String = '/prompt')
+    sessionIdPointer (static const getter: String = '/sessionId')
+    turnIndexPointer (static const getter: String = '/turnIndex')
     fromWire (static method: ZorphyBoundaryResult<PromptAgentIntent> Function(Map<String, Object?>, {int depth = 0, int maxDepth = 64, ZorphyWireMode mode = ZorphyWireMode.tolerant}))
+    resolvePath (static method: ZorphyLens<PromptAgentIntent, Object?>? Function(String))
     new (constructor: PromptAgentIntent Function({required String prompt, required String sessionId, required int turnIndex}))
+    copyWith (getter: PromptAgentIntentCopyWith)
+    hashCode (getter: int)
     intentName (getter: String)
     prompt (getter: String)
     replaySafe (getter: bool)
     sessionId (getter: String)
     turnIndex (getter: int)
+    == (method: bool Function(Object))
     intentDigest (method: String Function())
     toWire (method: Map<String, Object?> Function({int depth = 0, int maxDepth = 64}))
+  PromptAgentIntentCopyWith (class extends Object, abstract, interface):
+    call (method: PromptAgentIntent Function({String? prompt, String? sessionId, int? turnIndex}))
+  PromptAgentIntentLenses (class extends Object, final):
+    new (const constructor: PromptAgentIntentLenses Function())
+    prompt (getter: ZorphyLens<PromptAgentIntent, String>)
+    sessionId (getter: ZorphyLens<PromptAgentIntent, String>)
+    turnIndex (getter: ZorphyLens<PromptAgentIntent, int>)
   PromptAgentIntentMockData (class extends Object):
     list (static method: List<PromptAgentIntent> Function({int count = 10}))
     maybeSingle (static method: PromptAgentIntent? Function({int depth = 0, int seed = 0}))
@@ -2341,16 +2500,29 @@ package:zuraffa_agent/zuraffa_agent.dart:
     list (static method: List<RedactionRule> Function({int count = 10}))
     maybeSingle (static method: RedactionRule? Function({int depth = 0, int seed = 0}))
     single (static method: RedactionRule Function({int depth = 0, int seed = 0}))
-  RejectToolIntent (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible, ToolApprovalIntent):
+  RejectToolIntent (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible, ToolApprovalIntent, ZfaReplayDeclaringIntent, final):
     descriptor (static const getter: ZorphyIntentDescriptor<RejectToolIntent>)
+    lenses (static const getter: RejectToolIntentLenses = RejectToolIntentLenses())
+    reasonPointer (static const getter: String = '/reason')
+    toolCallIdPointer (static const getter: String = '/toolCallId')
     fromWire (static method: ZorphyBoundaryResult<RejectToolIntent> Function(Map<String, Object?>, {int depth = 0, int maxDepth = 64, ZorphyWireMode mode = ZorphyWireMode.tolerant}))
+    resolvePath (static method: ZorphyLens<RejectToolIntent, Object?>? Function(String))
     new (constructor: RejectToolIntent Function({required String reason, required String toolCallId}))
+    copyWith (getter: RejectToolIntentCopyWith)
+    hashCode (getter: int)
     intentName (getter: String)
     reason (getter: String)
     replaySafe (getter: bool)
     toolCallId (getter: String)
+    == (method: bool Function(Object))
     intentDigest (method: String Function())
     toWire (method: Map<String, Object?> Function({int depth = 0, int maxDepth = 64}))
+  RejectToolIntentCopyWith (class extends Object, abstract, interface):
+    call (method: RejectToolIntent Function({String? reason, String? toolCallId}))
+  RejectToolIntentLenses (class extends Object, final):
+    new (const constructor: RejectToolIntentLenses Function())
+    reason (getter: ZorphyLens<RejectToolIntent, String>)
+    toolCallId (getter: ZorphyLens<RejectToolIntent, String>)
   RejectToolIntentMockData (class extends Object):
     list (static method: List<RejectToolIntent> Function({int count = 10}))
     maybeSingle (static method: RejectToolIntent? Function({int depth = 0, int seed = 0}))
@@ -2377,16 +2549,29 @@ package:zuraffa_agent/zuraffa_agent.dart:
   ResumeSessionDurableUseCase (class extends ZfaDurableUseCase<ResumeSessionIntent, AgentSessionDocument>, final):
     new (constructor: ResumeSessionDurableUseCase Function(ZfaTaskRunner, PiSessionSync))
     buildTask (method: ZfaTask<ResumeSessionIntent, AgentSessionDocument> Function(ResumeSessionIntent))
-  ResumeSessionIntent (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible, AgentSessionIntent):
+  ResumeSessionIntent (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible, AgentSessionIntent, ZfaReplayDeclaringIntent, final):
     descriptor (static const getter: ZorphyIntentDescriptor<ResumeSessionIntent>)
+    leafEntryIdPointer (static const getter: String = '/leafEntryId')
+    lenses (static const getter: ResumeSessionIntentLenses = ResumeSessionIntentLenses())
+    sessionIdPointer (static const getter: String = '/sessionId')
     fromWire (static method: ZorphyBoundaryResult<ResumeSessionIntent> Function(Map<String, Object?>, {int depth = 0, int maxDepth = 64, ZorphyWireMode mode = ZorphyWireMode.tolerant}))
+    resolvePath (static method: ZorphyLens<ResumeSessionIntent, Object?>? Function(String))
     new (constructor: ResumeSessionIntent Function({required String leafEntryId, required String sessionId}))
+    copyWith (getter: ResumeSessionIntentCopyWith)
+    hashCode (getter: int)
     intentName (getter: String)
     leafEntryId (getter: String)
     replaySafe (getter: bool)
     sessionId (getter: String)
+    == (method: bool Function(Object))
     intentDigest (method: String Function())
     toWire (method: Map<String, Object?> Function({int depth = 0, int maxDepth = 64}))
+  ResumeSessionIntentCopyWith (class extends Object, abstract, interface):
+    call (method: ResumeSessionIntent Function({String? leafEntryId, String? sessionId}))
+  ResumeSessionIntentLenses (class extends Object, final):
+    new (const constructor: ResumeSessionIntentLenses Function())
+    leafEntryId (getter: ZorphyLens<ResumeSessionIntent, String>)
+    sessionId (getter: ZorphyLens<ResumeSessionIntent, String>)
   ResumeSessionIntentMockData (class extends Object):
     list (static method: List<ResumeSessionIntent> Function({int count = 10}))
     maybeSingle (static method: ResumeSessionIntent? Function({int depth = 0, int seed = 0}))
@@ -2485,17 +2670,32 @@ package:zuraffa_agent/zuraffa_agent.dart:
     error (enum constant: SkillDiagnosticLevel)
     values (static const getter: List<SkillDiagnosticLevel>)
     warning (enum constant: SkillDiagnosticLevel)
-  StartSessionIntent (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible, AgentSessionIntent):
+  StartSessionIntent (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible, AgentSessionIntent, final):
     descriptor (static const getter: ZorphyIntentDescriptor<StartSessionIntent>)
+    lenses (static const getter: StartSessionIntentLenses = StartSessionIntentLenses())
+    modelIdPointer (static const getter: String = '/modelId')
+    sessionIdPointer (static const getter: String = '/sessionId')
+    workingDirectoryPointer (static const getter: String = '/workingDirectory')
     fromWire (static method: ZorphyBoundaryResult<StartSessionIntent> Function(Map<String, Object?>, {int depth = 0, int maxDepth = 64, ZorphyWireMode mode = ZorphyWireMode.tolerant}))
+    resolvePath (static method: ZorphyLens<StartSessionIntent, Object?>? Function(String))
     new (constructor: StartSessionIntent Function({required String modelId, required String sessionId, required String workingDirectory}))
+    copyWith (getter: StartSessionIntentCopyWith)
+    hashCode (getter: int)
     intentName (getter: String)
     modelId (getter: String)
     replaySafe (getter: bool)
     sessionId (getter: String)
     workingDirectory (getter: String)
+    == (method: bool Function(Object))
     intentDigest (method: String Function())
     toWire (method: Map<String, Object?> Function({int depth = 0, int maxDepth = 64}))
+  StartSessionIntentCopyWith (class extends Object, abstract, interface):
+    call (method: StartSessionIntent Function({String? modelId, String? sessionId, String? workingDirectory}))
+  StartSessionIntentLenses (class extends Object, final):
+    new (const constructor: StartSessionIntentLenses Function())
+    modelId (getter: ZorphyLens<StartSessionIntent, String>)
+    sessionId (getter: ZorphyLens<StartSessionIntent, String>)
+    workingDirectory (getter: ZorphyLens<StartSessionIntent, String>)
   StartSessionIntentMockData (class extends Object):
     list (static method: List<StartSessionIntent> Function({int count = 10}))
     maybeSingle (static method: StartSessionIntent? Function({int depth = 0, int seed = 0}))
@@ -2503,17 +2703,32 @@ package:zuraffa_agent/zuraffa_agent.dart:
   StartSessionIntentWireFixtures (class extends Object):
     corruptMaps (static method: List<Map<String, Object?>> Function())
     validMap (static method: Map<String, Object?> Function({int seed = 0}))
-  SteerAgentIntent (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible, AgentTurnIntent):
+  SteerAgentIntent (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible, AgentTurnIntent, ZfaReplayDeclaringIntent, final):
     descriptor (static const getter: ZorphyIntentDescriptor<SteerAgentIntent>)
+    instructionPointer (static const getter: String = '/instruction')
+    lenses (static const getter: SteerAgentIntentLenses = SteerAgentIntentLenses())
+    sessionIdPointer (static const getter: String = '/sessionId')
+    turnIndexPointer (static const getter: String = '/turnIndex')
     fromWire (static method: ZorphyBoundaryResult<SteerAgentIntent> Function(Map<String, Object?>, {int depth = 0, int maxDepth = 64, ZorphyWireMode mode = ZorphyWireMode.tolerant}))
+    resolvePath (static method: ZorphyLens<SteerAgentIntent, Object?>? Function(String))
     new (constructor: SteerAgentIntent Function({required String instruction, required String sessionId, required int turnIndex}))
+    copyWith (getter: SteerAgentIntentCopyWith)
+    hashCode (getter: int)
     instruction (getter: String)
     intentName (getter: String)
     replaySafe (getter: bool)
     sessionId (getter: String)
     turnIndex (getter: int)
+    == (method: bool Function(Object))
     intentDigest (method: String Function())
     toWire (method: Map<String, Object?> Function({int depth = 0, int maxDepth = 64}))
+  SteerAgentIntentCopyWith (class extends Object, abstract, interface):
+    call (method: SteerAgentIntent Function({String? instruction, String? sessionId, int? turnIndex}))
+  SteerAgentIntentLenses (class extends Object, final):
+    new (const constructor: SteerAgentIntentLenses Function())
+    instruction (getter: ZorphyLens<SteerAgentIntent, String>)
+    sessionId (getter: ZorphyLens<SteerAgentIntent, String>)
+    turnIndex (getter: ZorphyLens<SteerAgentIntent, int>)
   SteerAgentIntentMockData (class extends Object):
     list (static method: List<SteerAgentIntent> Function({int count = 10}))
     maybeSingle (static method: SteerAgentIntent? Function({int depth = 0, int seed = 0}))
@@ -2632,7 +2847,10 @@ package:zuraffa_agent/zuraffa_agent.dart:
     single (static method: ToolApprovalDeny Function({int depth = 0, int seed = 0}))
   ToolApprovalIntent (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible, sealed (immediate subtypes: ApproveToolIntent, RejectToolIntent)):
     descriptor (static const getter: ZorphyIntentDescriptor<ToolApprovalIntent>)
+    reasonPointer (static const getter: String = '/reason')
+    toolCallIdPointer (static const getter: String = '/toolCallId')
     fromWire (static method: ZorphyBoundaryResult<ToolApprovalIntent> Function(Map<String, Object?>, {int depth = 0, int maxDepth = 64, ZorphyWireMode mode = ZorphyWireMode.tolerant}))
+    resolvePath (static method: ZorphyLens<ToolApprovalIntent, Object?>? Function(String))
     intentName (getter: String)
     replaySafe (getter: bool)
     toolCallId (getter: String)
@@ -3446,5 +3664,6 @@ package:zuraffa_core/src/runtime/pipeline/zfa_resilience_middlewares.dart (^8.0.
 package:zuraffa_core/src/runtime/signals/zfa_signals.dart (^8.0.0-dev.40):
   ZfaSignal (referenced)
 package:zuraffa_core/src/runtime/usecase/zfa_usecase.dart (^8.0.0-dev.40):
+  ZfaReplayDeclaringIntent (referenced)
   ZfaStreamUseCase (referenced)
   ZfaUseCase (referenced)

@@ -1,4 +1,5 @@
 import 'package:zorphy_annotation/zorphy_annotation.dart';
+import 'package:zuraffa_core/zuraffa_core.dart';
 
 part 'agent_reaction_intent.zorphy.dart';
 
@@ -10,7 +11,7 @@ part 'agent_reaction_intent.zorphy.dart';
 /// the next command. None of them touches pi, and all are replay safe: they
 /// only describe a reading or a request, they never spend model tokens.
 @ZorphyIntent(replaySafe: true, name: 'agent_context_threshold')
-abstract class $AgentContextThreshold {
+abstract class $AgentContextThreshold implements ZfaReplayDeclaringIntent {
   String get sessionId;
 
   /// Input tokens the session has consumed so far.
@@ -25,7 +26,7 @@ abstract class $AgentContextThreshold {
 
 /// A dynamic-UI mutation, reported so the browser pane can be re-inspected.
 @ZorphyIntent(replaySafe: true, name: 'agent_ui_patch')
-abstract class $AgentUiPatch {
+abstract class $AgentUiPatch implements ZfaReplayDeclaringIntent {
   String get sessionId;
 
   /// Deterministic contract ids of the UI elements the patch touched
@@ -38,7 +39,7 @@ abstract class $AgentUiPatch {
 /// The browser lane owns the actual capture; this intent is only the
 /// choreography's request, so the wrapper imports no browser package.
 @ZorphyIntent(replaySafe: true, name: 'capture_dom_snapshot')
-abstract class $CaptureDomSnapshotIntent {
+abstract class $CaptureDomSnapshotIntent implements ZfaReplayDeclaringIntent {
   String get sessionId;
 
   /// Contract ids to focus the snapshot on; empty captures the whole page.

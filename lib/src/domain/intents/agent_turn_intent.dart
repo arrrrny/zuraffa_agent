@@ -1,4 +1,5 @@
 import 'package:zorphy_annotation/zorphy_annotation.dart';
+import 'package:zuraffa_core/zuraffa_core.dart';
 
 part 'agent_turn_intent.zorphy.dart';
 
@@ -18,7 +19,8 @@ abstract class $PromptAgentIntent implements $AgentTurnIntent {
 }
 
 @ZorphyIntent(replaySafe: true, name: 'steer_agent')
-abstract class $SteerAgentIntent implements $AgentTurnIntent {
+abstract class $SteerAgentIntent
+    implements $AgentTurnIntent, ZfaReplayDeclaringIntent {
   String get instruction;
 }
 
@@ -28,4 +30,5 @@ abstract class $FollowUpAgentIntent implements $AgentTurnIntent {
 }
 
 @ZorphyIntent(replaySafe: true, name: 'abort_turn')
-abstract class $AbortTurnIntent implements $AgentTurnIntent {}
+abstract class $AbortTurnIntent
+    implements $AgentTurnIntent, ZfaReplayDeclaringIntent {}

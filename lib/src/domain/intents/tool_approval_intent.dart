@@ -1,4 +1,5 @@
 import 'package:zorphy_annotation/zorphy_annotation.dart';
+import 'package:zuraffa_core/zuraffa_core.dart';
 
 part 'tool_approval_intent.zorphy.dart';
 
@@ -15,6 +16,7 @@ abstract class $ToolApprovalIntent {
 abstract class $ApproveToolIntent implements $ToolApprovalIntent {}
 
 @ZorphyIntent(replaySafe: true, name: 'reject_tool')
-abstract class $RejectToolIntent implements $ToolApprovalIntent {
+abstract class $RejectToolIntent
+    implements $ToolApprovalIntent, ZfaReplayDeclaringIntent {
   String get reason;
 }

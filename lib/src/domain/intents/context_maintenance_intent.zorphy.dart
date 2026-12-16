@@ -1,17 +1,29 @@
 // dart format width=80
 part of 'context_maintenance_intent.dart';
 
-// ignore_for_file: UNNECESSARY_CAST
 // ignore_for_file: type=lint
+final class _ZorphyCopyWithSentinel {
+  const _ZorphyCopyWithSentinel();
+}
+
+const Object _sentinel = _ZorphyCopyWithSentinel();
+bool _zorphyCopyWithIdentical(Object? a, Object? b) {
+  return identical(a, b);
+}
+
 String _boundaryDescribe(Object? value) {
-  if (value == null) return 'null';
+  if (value == null) {
+    return 'null';
+  }
   final text = value.toString();
   final clipped = text.length > 60 ? '${text.substring(0, 60)}…' : text;
   return '${value.runtimeType} ("$clipped")';
 }
 
 T? _boundaryAs<T>(Object? value, String path, List<FieldViolation> violations) {
-  if (value is T) return value;
+  if (value is T) {
+    return value;
+  }
   violations.add(
     FieldViolation(
       path: path,
@@ -27,8 +39,12 @@ List<Object?>? _boundaryList(
   String path,
   List<FieldViolation> violations,
 ) {
-  if (value is List<Object?>) return value;
-  if (value is List) return List<Object?>.of(value);
+  if (value is List<Object?>) {
+    return value;
+  }
+  if (value is List) {
+    return List<Object?>.of(value);
+  }
   violations.add(
     FieldViolation(
       path: path,
@@ -39,17 +55,130 @@ List<Object?>? _boundaryList(
   return null;
 }
 
+/// Typed lenses over [CompactSessionIntent] — one per writable field.
+///
+/// Compose with `then` to reach a nested value:
+/// `CompactSessionIntent.lenses.<field>.then(<Nested>.lenses.<leaf>)`.
+final class CompactSessionIntentLenses {
+  const CompactSessionIntentLenses();
+
+  ZorphyLens<CompactSessionIntent, String> get strategy =>
+      const ZorphyLens<CompactSessionIntent, String>(
+        path: CompactSessionIntent.strategyPointer,
+        get: _getStrategy,
+        set: _setStrategy,
+      );
+
+  static String _getStrategy(CompactSessionIntent root) => root.strategy;
+
+  static CompactSessionIntent _setStrategy(
+    CompactSessionIntent root,
+    String value,
+  ) => root.copyWith(strategy: value);
+
+  ZorphyLens<CompactSessionIntent, int?> get targetTokens =>
+      const ZorphyLens<CompactSessionIntent, int?>(
+        path: CompactSessionIntent.targetTokensPointer,
+        get: _getTargetTokens,
+        set: _setTargetTokens,
+      );
+
+  static int? _getTargetTokens(CompactSessionIntent root) => root.targetTokens;
+
+  static CompactSessionIntent _setTargetTokens(
+    CompactSessionIntent root,
+    int? value,
+  ) => root.copyWith(targetTokens: value);
+
+  ZorphyLens<CompactSessionIntent, String> get sessionId =>
+      const ZorphyLens<CompactSessionIntent, String>(
+        path: CompactSessionIntent.sessionIdPointer,
+        get: _getSessionId,
+        set: _setSessionId,
+      );
+
+  static String _getSessionId(CompactSessionIntent root) => root.sessionId;
+
+  static CompactSessionIntent _setSessionId(
+    CompactSessionIntent root,
+    String value,
+  ) => root.copyWith(sessionId: value);
+}
+
+/// Typed lenses over [LoadAgentSkillsIntent] — one per writable field.
+///
+/// Compose with `then` to reach a nested value:
+/// `LoadAgentSkillsIntent.lenses.<field>.then(<Nested>.lenses.<leaf>)`.
+final class LoadAgentSkillsIntentLenses {
+  const LoadAgentSkillsIntentLenses();
+
+  ZorphyLens<LoadAgentSkillsIntent, String> get workingDirectory =>
+      const ZorphyLens<LoadAgentSkillsIntent, String>(
+        path: LoadAgentSkillsIntent.workingDirectoryPointer,
+        get: _getWorkingDirectory,
+        set: _setWorkingDirectory,
+      );
+
+  static String _getWorkingDirectory(LoadAgentSkillsIntent root) =>
+      root.workingDirectory;
+
+  static LoadAgentSkillsIntent _setWorkingDirectory(
+    LoadAgentSkillsIntent root,
+    String value,
+  ) => root.copyWith(workingDirectory: value);
+
+  ZorphyLens<LoadAgentSkillsIntent, List<String>> get skillDirectories =>
+      const ZorphyLens<LoadAgentSkillsIntent, List<String>>(
+        path: LoadAgentSkillsIntent.skillDirectoriesPointer,
+        get: _getSkillDirectories,
+        set: _setSkillDirectories,
+      );
+
+  static List<String> _getSkillDirectories(LoadAgentSkillsIntent root) =>
+      root.skillDirectories;
+
+  static LoadAgentSkillsIntent _setSkillDirectories(
+    LoadAgentSkillsIntent root,
+    List<String> value,
+  ) => root.copyWith(skillDirectories: value);
+
+  ZorphyLens<LoadAgentSkillsIntent, String> get sessionId =>
+      const ZorphyLens<LoadAgentSkillsIntent, String>(
+        path: LoadAgentSkillsIntent.sessionIdPointer,
+        get: _getSessionId,
+        set: _setSessionId,
+      );
+
+  static String _getSessionId(LoadAgentSkillsIntent root) => root.sessionId;
+
+  static LoadAgentSkillsIntent _setSessionId(
+    LoadAgentSkillsIntent root,
+    String value,
+  ) => root.copyWith(sessionId: value);
+}
+
 sealed class ContextMaintenanceIntent
     implements
         ZorphyIntentBase,
         ZorphyBoundedWireEncodable,
-        ZorphyIntentDigestible {
+        ZorphyIntentDigestible,
+        ZfaReplayDeclaringIntent {
   ContextMaintenanceIntent({required this.sessionId});
 
   final String sessionId;
 
   static const ZorphyIntentDescriptor<ContextMaintenanceIntent> descriptor =
       _ContextMaintenanceIntentDescriptor._();
+
+  static const String sessionIdPointer = '/sessionId';
+
+  static const String strategyPointer = '/strategy';
+
+  static const String targetTokensPointer = '/targetTokens';
+
+  static const String workingDirectoryPointer = '/workingDirectory';
+
+  static const String skillDirectoriesPointer = '/skillDirectories';
 
   static ZorphyBoundaryResult<ContextMaintenanceIntent> fromWire(
     Map<String, Object?> raw, {
@@ -118,14 +247,93 @@ sealed class ContextMaintenanceIntent
 
   String intentDigest() =>
       ZorphyIntentDigest.compute(intentName, {'sessionId': this.sessionId});
+
+  /// Resolves a JSON Pointer into a [ZorphyLens] over [ContextMaintenanceIntent].
+  ///
+  /// One switch step per segment, so a pointer costs O(depth)
+  /// — no regex, no mirrors, no reflective lookup.
+  ///
+  /// A pointer this node does not carry answers `null`.
+  static ZorphyLens<ContextMaintenanceIntent, Object?>? resolvePath(
+    String pointer,
+  ) {
+    return switch (pointer) {
+      sessionIdPointer => ZorphyLens<ContextMaintenanceIntent, Object?>(
+        path: sessionIdPointer,
+        get: (root) => root.sessionId,
+        set: (root, value) => switch (root) {
+          CompactSessionIntent _node => _node.copyWith(
+            sessionId: value as String,
+          ),
+          LoadAgentSkillsIntent _node => _node.copyWith(
+            sessionId: value as String,
+          ),
+        },
+      ),
+      strategyPointer => ZorphyLens<ContextMaintenanceIntent, Object?>(
+        path: strategyPointer,
+        get: (root) => switch (root) {
+          CompactSessionIntent _node => _node.strategy,
+          _ => null,
+        },
+        set: (root, value) => switch (root) {
+          CompactSessionIntent _node => _node.copyWith(
+            strategy: value as String,
+          ),
+          _ => root,
+        },
+      ),
+      targetTokensPointer => ZorphyLens<ContextMaintenanceIntent, Object?>(
+        path: targetTokensPointer,
+        get: (root) => switch (root) {
+          CompactSessionIntent _node => _node.targetTokens,
+          _ => null,
+        },
+        set: (root, value) => switch (root) {
+          CompactSessionIntent _node => _node.copyWith(
+            targetTokens: value as int?,
+          ),
+          _ => root,
+        },
+      ),
+      workingDirectoryPointer => ZorphyLens<ContextMaintenanceIntent, Object?>(
+        path: workingDirectoryPointer,
+        get: (root) => switch (root) {
+          LoadAgentSkillsIntent _node => _node.workingDirectory,
+          _ => null,
+        },
+        set: (root, value) => switch (root) {
+          LoadAgentSkillsIntent _node => _node.copyWith(
+            workingDirectory: value as String,
+          ),
+          _ => root,
+        },
+      ),
+      skillDirectoriesPointer => ZorphyLens<ContextMaintenanceIntent, Object?>(
+        path: skillDirectoriesPointer,
+        get: (root) => switch (root) {
+          LoadAgentSkillsIntent _node => _node.skillDirectories,
+          _ => null,
+        },
+        set: (root, value) => switch (root) {
+          LoadAgentSkillsIntent _node => _node.copyWith(
+            skillDirectories: value as List<String>,
+          ),
+          _ => root,
+        },
+      ),
+      _ => null,
+    };
+  }
 }
 
-class CompactSessionIntent
+final class CompactSessionIntent
     implements
         ZorphyIntentBase,
         ZorphyBoundedWireEncodable,
         ZorphyIntentDigestible,
-        ContextMaintenanceIntent {
+        ContextMaintenanceIntent,
+        ZfaReplayDeclaringIntent {
   CompactSessionIntent({
     required this.strategy,
     this.targetTokens,
@@ -140,6 +348,14 @@ class CompactSessionIntent
 
   static const ZorphyIntentDescriptor<CompactSessionIntent> descriptor =
       _CompactSessionIntentDescriptor._();
+
+  static const CompactSessionIntentLenses lenses = CompactSessionIntentLenses();
+
+  static const String strategyPointer = '/strategy';
+
+  static const String targetTokensPointer = '/targetTokens';
+
+  static const String sessionIdPointer = '/sessionId';
 
   static ZorphyBoundaryResult<CompactSessionIntent> fromWire(
     Map<String, Object?> raw, {
@@ -279,14 +495,90 @@ class CompactSessionIntent
     })(),
     'sessionId': this.sessionId,
   });
+
+  CompactSessionIntentCopyWith get copyWith =>
+      _CompactSessionIntentCopyWith(this);
+
+  @override
+  bool operator ==(Object other) {
+    if (_zorphyIntentIdentical(this, other)) return true;
+    return other is CompactSessionIntent &&
+        this.strategy == other.strategy &&
+        this.targetTokens == other.targetTokens &&
+        this.sessionId == other.sessionId;
+  }
+
+  @override
+  int get hashCode => Object.hashAll([strategy, targetTokens, sessionId]);
+
+  /// Resolves a JSON Pointer into a [ZorphyLens] over [CompactSessionIntent].
+  ///
+  /// One switch step per segment, so a pointer costs O(depth)
+  /// — no regex, no mirrors, no reflective lookup.
+  ///
+  /// A pointer this node does not carry answers `null`.
+  static ZorphyLens<CompactSessionIntent, Object?>? resolvePath(
+    String pointer,
+  ) {
+    return switch (pointer) {
+      strategyPointer => ZorphyLens<CompactSessionIntent, Object?>(
+        path: strategyPointer,
+        get: (root) => root.strategy,
+        set: (root, value) => root.copyWith(strategy: value as String),
+      ),
+      targetTokensPointer => ZorphyLens<CompactSessionIntent, Object?>(
+        path: targetTokensPointer,
+        get: (root) => root.targetTokens,
+        set: (root, value) => root.copyWith(targetTokens: value as int?),
+      ),
+      sessionIdPointer => ZorphyLens<CompactSessionIntent, Object?>(
+        path: sessionIdPointer,
+        get: (root) => root.sessionId,
+        set: (root, value) => root.copyWith(sessionId: value as String),
+      ),
+      _ => null,
+    };
+  }
 }
 
-class LoadAgentSkillsIntent
+abstract interface class CompactSessionIntentCopyWith {
+  CompactSessionIntent call({
+    String? strategy,
+    int? targetTokens,
+    String? sessionId,
+  });
+}
+
+final class _CompactSessionIntentCopyWith
+    implements CompactSessionIntentCopyWith {
+  const _CompactSessionIntentCopyWith(this._value);
+
+  final CompactSessionIntent _value;
+
+  @override
+  CompactSessionIntent call({
+    Object? strategy,
+    Object? targetTokens = _sentinel,
+    Object? sessionId,
+  }) {
+    _value;
+    return CompactSessionIntent(
+      strategy: strategy == null ? _value.strategy : strategy as String,
+      targetTokens: _zorphyCopyWithIdentical(targetTokens, _sentinel)
+          ? _value.targetTokens
+          : targetTokens as int?,
+      sessionId: sessionId == null ? _value.sessionId : sessionId as String,
+    );
+  }
+}
+
+final class LoadAgentSkillsIntent
     implements
         ZorphyIntentBase,
         ZorphyBoundedWireEncodable,
         ZorphyIntentDigestible,
-        ContextMaintenanceIntent {
+        ContextMaintenanceIntent,
+        ZfaReplayDeclaringIntent {
   LoadAgentSkillsIntent({
     required this.workingDirectory,
     required this.skillDirectories,
@@ -301,6 +593,15 @@ class LoadAgentSkillsIntent
 
   static const ZorphyIntentDescriptor<LoadAgentSkillsIntent> descriptor =
       _LoadAgentSkillsIntentDescriptor._();
+
+  static const LoadAgentSkillsIntentLenses lenses =
+      LoadAgentSkillsIntentLenses();
+
+  static const String workingDirectoryPointer = '/workingDirectory';
+
+  static const String skillDirectoriesPointer = '/skillDirectories';
+
+  static const String sessionIdPointer = '/sessionId';
 
   static ZorphyBoundaryResult<LoadAgentSkillsIntent> fromWire(
     Map<String, Object?> raw, {
@@ -447,6 +748,91 @@ class LoadAgentSkillsIntent
     'skillDirectories': this.skillDirectories,
     'sessionId': this.sessionId,
   });
+
+  LoadAgentSkillsIntentCopyWith get copyWith =>
+      _LoadAgentSkillsIntentCopyWith(this);
+
+  @override
+  bool operator ==(Object other) {
+    if (_zorphyIntentIdentical(this, other)) return true;
+    return other is LoadAgentSkillsIntent &&
+        this.workingDirectory == other.workingDirectory &&
+        ZorphyCollections.equals(
+          this.skillDirectories,
+          other.skillDirectories,
+        ) &&
+        this.sessionId == other.sessionId;
+  }
+
+  @override
+  int get hashCode => Object.hashAll([
+    workingDirectory,
+    ZorphyCollections.hash(skillDirectories),
+    sessionId,
+  ]);
+
+  /// Resolves a JSON Pointer into a [ZorphyLens] over [LoadAgentSkillsIntent].
+  ///
+  /// One switch step per segment, so a pointer costs O(depth)
+  /// — no regex, no mirrors, no reflective lookup.
+  ///
+  /// A pointer this node does not carry answers `null`.
+  static ZorphyLens<LoadAgentSkillsIntent, Object?>? resolvePath(
+    String pointer,
+  ) {
+    return switch (pointer) {
+      workingDirectoryPointer => ZorphyLens<LoadAgentSkillsIntent, Object?>(
+        path: workingDirectoryPointer,
+        get: (root) => root.workingDirectory,
+        set: (root, value) => root.copyWith(workingDirectory: value as String),
+      ),
+      skillDirectoriesPointer => ZorphyLens<LoadAgentSkillsIntent, Object?>(
+        path: skillDirectoriesPointer,
+        get: (root) => root.skillDirectories,
+        set: (root, value) =>
+            root.copyWith(skillDirectories: value as List<String>),
+      ),
+      sessionIdPointer => ZorphyLens<LoadAgentSkillsIntent, Object?>(
+        path: sessionIdPointer,
+        get: (root) => root.sessionId,
+        set: (root, value) => root.copyWith(sessionId: value as String),
+      ),
+      _ => null,
+    };
+  }
+}
+
+abstract interface class LoadAgentSkillsIntentCopyWith {
+  LoadAgentSkillsIntent call({
+    String? workingDirectory,
+    List<String>? skillDirectories,
+    String? sessionId,
+  });
+}
+
+final class _LoadAgentSkillsIntentCopyWith
+    implements LoadAgentSkillsIntentCopyWith {
+  const _LoadAgentSkillsIntentCopyWith(this._value);
+
+  final LoadAgentSkillsIntent _value;
+
+  @override
+  LoadAgentSkillsIntent call({
+    Object? workingDirectory,
+    Object? skillDirectories,
+    Object? sessionId,
+  }) {
+    _value;
+    return LoadAgentSkillsIntent(
+      workingDirectory: workingDirectory == null
+          ? _value.workingDirectory
+          : workingDirectory as String,
+      skillDirectories: skillDirectories == null
+          ? _value.skillDirectories
+          : skillDirectories as List<String>,
+      sessionId: sessionId == null ? _value.sessionId : sessionId as String,
+    );
+  }
 }
 
 class _ContextMaintenanceIntentDescriptor
@@ -519,6 +905,10 @@ class _LoadAgentSkillsIntentDescriptor
   ) {
     return LoadAgentSkillsIntent.fromWire(raw);
   }
+}
+
+bool _zorphyIntentIdentical(Object? a, Object? b) {
+  return identical(a, b);
 }
 
 class ContextMaintenanceIntentMockData {
