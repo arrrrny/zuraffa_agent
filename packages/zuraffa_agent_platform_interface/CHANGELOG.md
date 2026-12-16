@@ -1,3 +1,14 @@
+## 8.0.0-dev.5 - 2026-12-16
+
+- v8 lockstep migration (arrrrny/zuraffa_agent#282): the platform contract is
+  now a `ZfaPlatformPort` registry from `zuraffa_core` 8.0.0-dev.41
+  (arrrrny/zuraffa_core#362) instead of the removed v7 `AgentPlatformBinding`.
+  Every operation answers a typed `Result` under a `ZfaContext`, calls run
+  through `ZfaPlatformCallGuard`, and the package ships the kernel's
+  conformance-suite subject plus the in-memory fake. The federated family
+  resolves through one `packages/` pub workspace and the committed `xml`
+  dependency override is gone.
+
 ## 7.6.1 - 2026-11-20
 
 - Fleet alignment to 7.6.1 and pub.dev 160/160 pana compliance.
