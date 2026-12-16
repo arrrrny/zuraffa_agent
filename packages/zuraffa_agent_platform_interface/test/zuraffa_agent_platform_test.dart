@@ -121,6 +121,29 @@ void main() {
     );
   });
 
+  test(
+    'the kernel classification names a missing plugin (zuraffa_core#362)',
+    () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            const MethodChannel('dev.zuraffa/agent_platform'),
+            (call) async {
+              throw MissingPluginException('no implementation for $call');
+            },
+          );
+      final platform = ZuraffaAgentMethodChannelPlatform();
+      await expectLater(
+        platform.secureRead('openai'),
+        throwsA(
+          isA<ZuraffaAgentPlatformFailure>()
+              .having((f) => f.code, 'code', 'platform_missing_plugin')
+              .having((f) => f.classified, 'classified', isNotNull)
+              .having((f) => f.stackTrace, 'stackTrace', isNotNull),
+        ),
+      );
+    },
+  );
+
   test('the contract verifies its token', () {
     expect(
       () => ZuraffaAgentPlatform.instance = _RoguePlatform(),

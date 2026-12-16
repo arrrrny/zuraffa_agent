@@ -16,6 +16,7 @@ flutter:
     platforms:
       macos:
         pluginClass: ZuraffaAgentPlugin
+        dartPluginClass: ZuraffaAgentMacos
         podspec: macos/zuraffa_agent_macos.podspec
 
 dependencies:

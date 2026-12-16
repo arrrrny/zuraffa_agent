@@ -29,6 +29,7 @@ final class ZuraffaAgentPlatformFailure implements Exception {
     this.operation,
     this.cause,
     this.classified,
+    this.stackTrace,
   });
 
   /// The stable failure code (`PlatformException.code` when the OS supplied
@@ -51,6 +52,10 @@ final class ZuraffaAgentPlatformFailure implements Exception {
   /// The kernel's classification of [cause] (zuraffa_core#362), when the
   /// taxonomy produced one.
   final AppFailure? classified;
+
+  /// The stack trace of the rejected channel call, when the caller supplied
+  /// one: the frame that actually failed, not the mapper's throw site.
+  final StackTrace? stackTrace;
 
   @override
   String toString() {
@@ -81,15 +86,17 @@ abstract final class ZuraffaAgentPlatformFailureMapper {
         operation: operation,
         cause: error,
         classified: classified,
+        stackTrace: stackTrace,
       );
     }
     return ZuraffaAgentPlatformFailure(
-      code: 'platform',
+      code: classified?.code ?? 'platform',
       message: classified?.message ?? '$error',
       key: key,
       operation: operation,
       cause: error,
       classified: classified,
+      stackTrace: stackTrace,
     );
   }
 }

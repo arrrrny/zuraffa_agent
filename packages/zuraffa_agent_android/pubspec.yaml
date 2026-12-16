@@ -17,6 +17,7 @@ flutter:
       android:
         package: dev.zuraffa.zuraffa_agent_android
         pluginClass: ZuraffaAgentAndroidPlugin
+        dartPluginClass: ZuraffaAgentAndroid
 
 dependencies:
   flutter:

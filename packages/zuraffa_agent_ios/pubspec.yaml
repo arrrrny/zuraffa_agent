@@ -16,6 +16,7 @@ flutter:
     platforms:
       ios:
         pluginClass: ZuraffaAgentPlugin
+        dartPluginClass: ZuraffaAgentIos
         podspec: ios/zuraffa_agent_ios.podspec
 
 dependencies:
