@@ -590,4 +590,20 @@ void main() {
       expect(first.length, greaterThan(4));
     });
   });
+
+  group('MockPiProvider surface', () {
+    test('exposes its pi callback shapes and remaining script', () async {
+      final provider = MockPiProvider(turns: <MockTurn>[MockTurn.text('hi')]);
+
+      expect(provider.remainingTurns, 1);
+      expect(provider.loopStreamFn, isNotNull);
+
+      final events = await provider.streamFn(_context(), _config()).toList();
+
+      expect(events, isNotEmpty);
+      expect(provider.remainingTurns, 0);
+      expect(provider.requests.single.apiKeyProvided, isFalse);
+      expect(const MockPiCrash('boom').toString(), 'MockPiCrash: boom');
+    });
+  });
 }

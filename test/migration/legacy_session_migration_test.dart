@@ -359,6 +359,19 @@ void main() {
       expect(ids, containsAll(_legacyIds));
     });
 
+    test('an empty source migrates to an empty tree', () async {
+      final source = await writeSource(lines: const <String>[]);
+      final target = '${dir.path}/pi.jsonl';
+
+      final report = await LegacySessionMigrator(
+        sourcePath: source.path,
+        targetPath: target,
+      ).run();
+
+      expect(report.alreadyMigrated, isFalse);
+      expect(File(target).existsSync(), isTrue);
+    });
+
     test('a second run is an idempotent no-op', () async {
       final source = await writeSource();
       final target = '${dir.path}/pi.jsonl';

@@ -71,4 +71,36 @@ void main() {
     expect(errors, hasLength(1));
     expect(errors.single, isA<CancelledFailure>());
   });
+
+  test(
+    'a refused prompt is forwarded as one stream error and closes',
+    () async {
+      final gate = Completer<void>();
+      final agent = _agent(({
+        required context,
+        required config,
+        required apiKey,
+        required abortSignal,
+      }) async* {
+        await gate.future;
+        yield MessageEnd(message: _assistant('held turn'));
+      });
+
+      // Hold the agent in a run so the use case's own prompt is refused.
+      final running = agent.prompt('hold');
+      await Future<void>.delayed(Duration.zero);
+
+      final errors = <Object>[];
+      final done = Completer<void>();
+      StreamAgentEventsUseCase(agent: agent)
+          .call(_intent(), ZfaContext.root())
+          .listen((_) {}, onError: errors.add, onDone: done.complete);
+
+      await done.future;
+      expect(errors.single, isA<UnexpectedFailure>());
+
+      gate.complete();
+      await running;
+    },
+  );
 }
