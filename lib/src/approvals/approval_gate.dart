@@ -12,6 +12,7 @@ library;
 import 'dart:async';
 
 import '../governance/entities/risk_tier.dart';
+import '../observability/agent_xray.dart';
 import '../ports/agent_approval_port.dart';
 
 /// A request to approve a tool invocation.
@@ -82,19 +83,43 @@ class ApprovalGate {
       details: Map<String, Object?>.from(request.args),
     );
 
+    // The X-Ray inspector sees the prompt while it is pending, then its
+    // outcome. Both notes are no-ops when no inspector is attached.
+    final xrayId = AgentXray.noteApprovalRequested(
+      toolName: request.toolName,
+      tier: request.tier.name,
+      deadline: request.deadline,
+      args: request.args,
+    );
+    final outcome = await _outcomeOf(port, agentRequest, request.deadline);
+    AgentXray.noteApprovalResolved(xrayId, _outcomeName(outcome));
+    return outcome;
+  }
+
+  Future<ApprovalOutcome> _outcomeOf(
+    AgentApprovalPort port,
+    AgentApprovalRequest request,
+    Duration deadline,
+  ) async {
     final ApprovalDecision decision;
     try {
-      decision = await port.request(agentRequest).timeout(request.deadline);
+      decision = await port.request(request).timeout(deadline);
     } on TimeoutException {
       // A timeout past the memoized deadline denies by default (SC-004).
       return const ApprovalExpired();
     }
 
-    switch (decision) {
-      case ApprovalDecision.approved:
-        return const ApprovalGranted();
-      case ApprovalDecision.denied:
-        return const ApprovalDenied();
-    }
+    return switch (decision) {
+      ApprovalDecision.approved => const ApprovalGranted(),
+      ApprovalDecision.denied => const ApprovalDenied(),
+    };
   }
+
+  static String _outcomeName(ApprovalOutcome outcome) => switch (outcome) {
+    ApprovalGranted() => 'granted',
+    ApprovalDenied() => 'denied',
+    ApprovalExpired() => 'expired',
+    MissingApprovalPort() => 'missingPort',
+    DurableUnavailable() => 'durableUnavailable',
+  };
 }

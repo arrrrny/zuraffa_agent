@@ -135,6 +135,8 @@ export 'src/governance/governance_extension.dart';
 
 // Observability utilities (issue #205, FR-005).
 export 'src/observability/audit_recorder.dart';
+export 'src/observability/agent_xray.dart';
+export 'src/observability/agent_xray_extensions.dart';
 export 'src/observability/secret_scrubber.dart';
 
 // LLM/provider resilience: failure normalization + guarded failover

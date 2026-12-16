@@ -43,7 +43,12 @@ extension ContractIdWidgetTester on WidgetTester {
       await enterText(finder, text);
       _emit(contractId, 'enterText');
     } on Object catch (error) {
-      _emit(contractId, 'enterText', status: 'failed', detail: error.toString());
+      _emit(
+        contractId,
+        'enterText',
+        status: 'failed',
+        detail: error.toString(),
+      );
       rethrow;
     }
   }
@@ -127,7 +132,9 @@ extension ContractIdWidgetTester on WidgetTester {
 
     return <String>[
       for (final element
-          in find.descendant(of: marker, matching: find.byType(Text)).evaluate())
+          in find
+              .descendant(of: marker, matching: find.byType(Text))
+              .evaluate())
         if (ownedByMarker(element))
           if (element.widget case final Text text)
             text.data ?? text.textSpan?.toPlainText() ?? '',
@@ -149,14 +156,7 @@ extension ContractIdWidgetTester on WidgetTester {
   }) {
     // ignore: avoid_print
     print(
-      'ZFA_VERIFY_V1: ${jsonEncode(<String, Object?>{
-        'schema': 'verify.v1',
-        'kind': 'ui_contract',
-        'contractId': contractId,
-        'role': role,
-        'status': status,
-        'detail': ?detail,
-      })}',
+      'ZFA_VERIFY_V1: ${jsonEncode(<String, Object?>{'schema': 'verify.v1', 'kind': 'ui_contract', 'contractId': contractId, 'role': role, 'status': status, 'detail': ?detail})}',
     );
   }
 }

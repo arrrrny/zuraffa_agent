@@ -21,6 +21,7 @@ import 'package:zorphy_annotation/zorphy_annotation.dart';
 
 import '../domain/entities/agent_session_document/agent_session_document.dart';
 import '../domain/entities/tool_execution_record/tool_execution_record.dart';
+import '../observability/agent_xray.dart';
 import 'agent_isolate_worker.dart';
 import 'app_lifecycle.dart';
 
@@ -219,6 +220,7 @@ final class AgentIsolateHost {
     if (_closed) return;
     _abortRequested = true;
     _abortReason = reason;
+    AgentXray.noteAbort(reason);
     _commandsOut?.send(AgentAbortCommand(reason));
   }
 
@@ -509,13 +511,14 @@ final class AgentIsolateHost {
     if (existing == null) {
       // The row was removed behind the host: reconstruct the seed baseline so
       // the frame is applied instead of silently acknowledged and lost.
-      store.upsert(
-        AgentSessionDocument.descriptor,
-        patch.apply(_seedDocument()),
-      );
+      final row = patch.apply(_seedDocument());
+      store.upsert(AgentSessionDocument.descriptor, row);
+      AgentXray.noteSession(row);
       return;
     }
     store.patch(AgentSessionDocument.descriptor, sessionId, patch);
+    final row = store.read(AgentSessionDocument.descriptor, sessionId);
+    if (row != null) AgentXray.noteSession(row);
   }
 
   AgentSessionDocument _seedDocument() => AgentSessionDocument.fromTrusted(
@@ -582,9 +585,13 @@ final class AgentIsolateHost {
         turnIndex: 0,
       );
       store.upsert(ToolExecutionRecord.descriptor, raw.apply(base));
+      final row = store.read(ToolExecutionRecord.descriptor, key);
+      if (row != null) AgentXray.noteTool(row);
       return;
     }
     store.patch(ToolExecutionRecord.descriptor, key, raw);
+    final row = store.read(ToolExecutionRecord.descriptor, key);
+    if (row != null) AgentXray.noteTool(row);
   }
 
   void _throwIfClosed() {
