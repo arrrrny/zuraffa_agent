@@ -165,6 +165,39 @@ void main() {
     expect(xray.cancelStream(streamId), isFalse);
   });
 
+  test('session and tool rows are bounded by the retention constant', () {
+    AgentXray.attach();
+    for (var i = 0; i < agentXrayRetention + 8; i++) {
+      AgentXray.noteTool(_tool(toolCallId: 't$i'));
+      AgentXray.noteSession(_session(sessionId: 's$i'));
+    }
+
+    final xray = XrayTestClient.inProcess();
+    final tools = xray.tools();
+    final sessions = xray.sessions();
+    expect(tools, hasLength(agentXrayRetention));
+    expect(sessions, hasLength(agentXrayRetention));
+    expect(tools.first['toolCallId'], 't8');
+    expect(tools.last['toolCallId'], 't${agentXrayRetention + 7}');
+    expect(sessions.first['sessionId'], 's8');
+  });
+
+  test('an updated row is the newest and survives eviction', () {
+    AgentXray.attach();
+    for (var i = 0; i < agentXrayRetention; i++) {
+      AgentXray.noteTool(_tool(toolCallId: 't$i'));
+    }
+    // Refreshing the oldest key moves it to the newest slot; the next insert
+    // must evict t1, not the row just written.
+    AgentXray.noteTool(_tool(toolCallId: 't0'));
+    AgentXray.noteTool(_tool(toolCallId: 'extra'));
+
+    final tools = XrayTestClient.inProcess().tools();
+    expect(tools, hasLength(agentXrayRetention));
+    expect(tools.map((tool) => tool['toolCallId']), contains('t0'));
+    expect(tools.map((tool) => tool['toolCallId']), isNot(contains('t1')));
+  });
+
   test('the event buffer is bounded', () {
     AgentXray.attach();
     for (var i = 0; i < agentXrayEventRetention + 20; i++) {
@@ -194,9 +227,26 @@ void main() {
         limits: const CostBudget(maxTokens: 1, maxUsd: 1, maxRequests: 1),
       )..recordCost(tokens: 1),
     );
+    AgentXray.noteAbort('deadline exceeded');
+    final approval = AgentXray.noteApprovalRequested(
+      toolName: 'deploy',
+      tier: 'high',
+      deadline: Duration.zero,
+    );
+    AgentXray.noteApprovalResolved(approval, 'granted');
 
     final rows = XrayTestClient.inProcess().all();
-    expect(rows, hasLength(3));
+    // The snapshot rows of every kind…
+    expect(rows.where((row) => row['aborted'] == true), hasLength(1));
+    expect(rows.where((row) => row['outcome'] == 'granted'), hasLength(1));
+    expect(rows.where((row) => row['toolName'] == 'search'), isNotEmpty);
+    expect(rows.where((row) => row['sessionId'] == 's1'), isNotEmpty);
+    expect(rows.where((row) => row['spentTokens'] == 1), hasLength(1));
+    // …and the event log itself.
+    expect(rows.where((row) => row['kind'] == 'abort'), hasLength(1));
+    expect(rows.where((row) => row['kind'] == 'approval'), hasLength(2));
+    expect(rows.where((row) => row['kind'] == 'session'), hasLength(1));
+    expect(rows.where((row) => row['kind'] == 'tool'), hasLength(1));
   });
 
   test('the same tool call id in two sessions stays two rows', () {
@@ -269,6 +319,56 @@ void main() {
     final describe = XrayTestClient.inProcess().describe();
     expect(describe['marker'], 'zfa-agent-xray');
     expect(() => jsonEncode(describe), returnsNormally);
+  });
+
+  test('a stream poll reports events evicted before it read them', () {
+    AgentXray.attach();
+    final xray = XrayTestClient.inProcess();
+    final streamId = xray.openStream();
+    for (var i = 0; i < agentXrayEventRetention + 20; i++) {
+      AgentXray.noteTool(_tool(toolCallId: 't$i'));
+    }
+
+    Map<String, Object?> poll() => jsonDecode(
+      handleAgentXrayExtension(
+        '$agentXrayExtensionNamespace.stream.poll',
+        <String, String>{
+          agentXrayRequestParam: jsonEncode(<String, Object?>{
+            'streamId': streamId,
+          }),
+        },
+      )!,
+    ) as Map<String, Object?>;
+
+    final truncated = poll();
+    expect(truncated['dropped'], 20);
+    expect(truncated['events'], hasLength(agentXrayEventRetention));
+    expect(truncated['cursor'], agentXrayEventRetention + 20);
+
+    final caughtUp = poll();
+    expect(caughtUp['dropped'], 0);
+    expect(caughtUp['events'], isEmpty);
+  });
+
+  test('hand-typed string params decode without throwing', () {
+    AgentXray.attach();
+    AgentXray.noteSession(_session());
+
+    final typed = jsonDecode(
+      handleAgentXrayExtension('$agentXrayExtensionNamespace.query', const {
+        'kind': 'sessions',
+        'limit': '10',
+      })!,
+    ) as Map<String, Object?>;
+    expect(typed['kind'], 'sessions');
+    expect(typed['rows'], hasLength(1));
+
+    final jsonTyped = jsonDecode(
+      handleAgentXrayExtension('$agentXrayExtensionNamespace.query', const {
+        'request': '{"kind": 1, "limit": "5"}',
+      })!,
+    ) as Map<String, Object?>;
+    expect(jsonTyped['kind'], 'all');
   });
 
   test('an unknown extension method answers an error object', () {

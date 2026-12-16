@@ -11,9 +11,14 @@ Hook main() => PreCommitHook(
       include: [Glob('**.dart')],
       exclude: [Glob('**.zorphy.dart'), Glob('**.g.dart')],
       commands: (filePaths) => [
-        'dart format --output=none --set-exit-if-changed ${filePaths.join(' ')}',
+        'dart format --output=none --set-exit-if-changed '
+            '${filePaths.map(_shellQuote).join(' ')}',
         'dart analyze --fatal-infos',
       ],
     ),
   ],
 );
+
+/// Quotes [path] as one POSIX shell word, so a staged file name with a space
+/// or a metacharacter reaches `dart format` as exactly one argument.
+String _shellQuote(String path) => "'${path.replaceAll("'", "'\\''")}'";

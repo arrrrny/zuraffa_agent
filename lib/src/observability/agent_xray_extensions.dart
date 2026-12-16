@@ -72,7 +72,7 @@ const List<String> _extensionMethods = <String>[
 /// Answers one agent X-Ray extension call as a JSON string.
 ///
 /// Returns `null` when no inspector is attached (the registrar turns that
-/// into `extensionNotRegistered`). Every method answers a JSON object; an
+/// into an `extensionError` response). Every method answers a JSON object; an
 /// unknown method answers `{"error": "unknown method …"}` instead of throwing
 /// across the service boundary.
 String? handleAgentXrayExtension(String method, Map<String, String> params) {
@@ -88,8 +88,15 @@ String? handleAgentXrayExtension(String method, Map<String, String> params) {
     case 'query':
       return jsonEncode(
         xray.query(
-          request['kind'] as String? ?? 'all',
-          limit: (request['limit'] as num?)?.toInt(),
+          switch (request['kind']) {
+            final String kind => kind,
+            _ => 'all',
+          },
+          limit: switch (request['limit']) {
+            final num limit => limit.toInt(),
+            final String limit => int.tryParse(limit),
+            _ => null,
+          },
         ),
       );
     case 'stream.open':

@@ -123,7 +123,7 @@ final class AgentXray {
     final xray = active;
     if (xray == null) return;
     final wire = _jsonSafe(session.toWire()) as Map<String, Object?>;
-    xray._sessions[session.sessionId] = wire;
+    _retainNewest(xray._sessions, session.sessionId, wire);
     xray._append('session', wire);
   }
 
@@ -132,7 +132,7 @@ final class AgentXray {
     final xray = active;
     if (xray == null) return;
     final wire = _jsonSafe(tool.toWire()) as Map<String, Object?>;
-    xray._tools['${tool.sessionId}/${tool.toolCallId}'] = wire;
+    _retainNewest(xray._tools, '${tool.sessionId}/${tool.toolCallId}', wire);
     xray._append('tool', wire);
   }
 
@@ -252,7 +252,10 @@ final class AgentXray {
         ..._sessions.values,
         ..._tools.values,
         ..._approvals.values,
+        ..._approvalHistory,
         ?_cost,
+        ?_abort,
+        ..._events,
       ],
       _ => const <Map<String, Object?>>[],
     };
@@ -270,6 +273,12 @@ final class AgentXray {
   }
 
   /// Returns every event at or after the stream's cursor and advances it.
+  ///
+  /// The event ring keeps only the newest [agentXrayEventRetention] entries,
+  /// so a cursor that fell behind may have lost events. The answer's
+  /// `dropped` count is how many events between the cursor and the oldest
+  /// retained one were evicted before this poll could read them (zero when
+  /// nothing was lost) — a client can tell truncation from quiet.
   Map<String, Object?> pollStream(String streamId) {
     final cursor = _streams[streamId];
     if (cursor == null) {
@@ -278,6 +287,8 @@ final class AgentXray {
         'error': 'unknown or cancelled stream',
       };
     }
+    final oldest = _events.isEmpty ? null : _events.first['seq']! as int;
+    final dropped = oldest != null && oldest > cursor ? oldest - cursor : 0;
     final events = _events
         .where((event) => (event['seq']! as int) >= cursor)
         .toList();
@@ -286,6 +297,7 @@ final class AgentXray {
     return <String, Object?>{
       'streamId': streamId,
       'cursor': next,
+      'dropped': dropped,
       'events': events,
     };
   }
@@ -298,6 +310,24 @@ final class AgentXray {
     if (_events.length > agentXrayEventRetention) {
       _events.removeRange(0, _events.length - agentXrayEventRetention);
     }
+  }
+}
+
+/// Stores [row] under [key] as the newest entry of [rows] and evicts the
+/// oldest entries beyond [agentXrayRetention].
+///
+/// A map preserves insertion order, so re-inserting an updated key moves it
+/// to the end: the row just written is never the one evicted.
+void _retainNewest(
+  Map<String, Map<String, Object?>> rows,
+  String key,
+  Map<String, Object?> row,
+) {
+  rows
+    ..remove(key)
+    ..[key] = row;
+  while (rows.length > agentXrayRetention) {
+    rows.remove(rows.keys.first);
   }
 }
 

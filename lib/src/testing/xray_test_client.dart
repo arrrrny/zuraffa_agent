@@ -30,7 +30,7 @@ final class XrayTestClient {
   ///
   /// The inspector must be attached ([AgentXray.attach]) before a call; a
   /// call without one throws a [StateError], the same verdict the live
-  /// extension answers with `extensionNotRegistered`.
+  /// extension answers with an `extensionError` response.
   XrayTestClient.inProcess();
 
   /// The inspector summary: counts, cost and abort state.
