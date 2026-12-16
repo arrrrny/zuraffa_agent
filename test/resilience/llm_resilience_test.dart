@@ -104,6 +104,104 @@ void main() {
     test('an unrelated error is not claimed', () {
       expect(classifyLlmFailure(StateError('nope')), isNull);
     });
+
+    test('LlmProviderError names its status, vendor code and message', () {
+      expect(
+        const LlmProviderError(
+          statusCode: 429,
+          message: 'slow',
+          vendorCode: 'v',
+        ).toString(),
+        'LlmProviderError(429, v): slow',
+      );
+      expect(
+        const LlmProviderError(statusCode: 500, message: 'boom').toString(),
+        'LlmProviderError(500): boom',
+      );
+    });
+
+    test('Retry-After accepts an HTTP date, and a past date waits zero', () {
+      RateLimitFailure retryAfterOf(String header) =>
+          classifyLlmFailure(
+                LlmProviderError(
+                  statusCode: 429,
+                  message: 'slow',
+                  retryAfterHeader: header,
+                ),
+              )!
+              as RateLimitFailure;
+
+      final soon = retryAfterOf(
+        HttpDate.format(
+          DateTime.now().toUtc().add(const Duration(seconds: 120)),
+        ),
+      );
+      expect(soon.retryAfter, isNotNull);
+      expect(soon.retryAfter!.inSeconds, inInclusiveRange(110, 120));
+
+      expect(
+        retryAfterOf(HttpDate.format(DateTime.utc(2000))).retryAfter,
+        Duration.zero,
+      );
+    });
+
+    test('an unreadable Retry-After degrades to no wait', () {
+      RateLimitFailure retryAfterOf(String header) =>
+          classifyLlmFailure(
+                LlmProviderError(
+                  statusCode: 429,
+                  message: 'slow',
+                  retryAfterHeader: header,
+                ),
+              )!
+              as RateLimitFailure;
+
+      for (final header in <String>[
+        'not a date',
+        'Sun, 06 Xxx 1994 08:49:37 GMT',
+        'Sun, 06 Nov 1994 25:49:37 GMT',
+        'Sun, 31 Feb 1994 08:49:37 GMT',
+      ]) {
+        expect(retryAfterOf(header).retryAfter, isNull, reason: header);
+      }
+    });
+
+    test('an HTTP transport error keeps its protocol family', () {
+      final reset =
+          classifyLlmFailure(
+                const HttpException('Connection closed before full header'),
+              )!
+              as NetworkFailure;
+      expect(reset.reason, NetworkFailureReason.reset);
+      expect(reset.vendorCode, 'http');
+
+      final protocol =
+          classifyLlmFailure(const HttpException('Unexpected response format'))!
+              as NetworkFailure;
+      expect(protocol.reason, NetworkFailureReason.protocol);
+    });
+
+    test('a socket error names every offline hint', () {
+      NetworkFailureReason? reasonOf(String message) =>
+          (classifyLlmFailure(SocketException(message))! as NetworkFailure)
+              .reason;
+
+      expect(reasonOf('Network is unreachable'), NetworkFailureReason.offline);
+      expect(reasonOf('No route to host'), NetworkFailureReason.offline);
+      expect(reasonOf('device offline'), NetworkFailureReason.offline);
+      expect(reasonOf('Connection refused'), NetworkFailureReason.connect);
+    });
+
+    test('a malformed tool-call JSON names every toolish hint', () {
+      for (final source in <String>['arguments {"a":', 'function call {"a":']) {
+        final failure =
+            classifyLlmFailure(
+                  FormatException('Unexpected end of JSON input', source),
+                )!
+                as BoundaryViolationFailure;
+        expect(failure.code, 'tool_call_json', reason: source);
+      }
+    });
   });
 
   group('ResilientProviderDispatcher', () {
@@ -237,6 +335,16 @@ void main() {
       );
       expect(result.isErr, isTrue);
       expect(tried, ['a']);
+    });
+
+    test('an unclassified provider error becomes the kernel default', () async {
+      final dispatcher = ResilientProviderDispatcher(clock: ZfaVirtualClock(7));
+      final result = await dispatcher.dispatch<String>(
+        providers: ['a'],
+        call: (_) async => throw StateError('nope'),
+      );
+      expect(result.isErr, isTrue);
+      expect(result.errorOrNull, isA<AppFailure>());
     });
 
     test('an empty provider list is a typed boundary violation', () async {
