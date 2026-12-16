@@ -71,25 +71,22 @@ jobs:
             flutter-version: "3.50.1"
           - package: packages/zuraffa_agent_platform_interface
             publisher: flutter
-            flutter-version: "3.47.9"
+            flutter-version: "3.50.1"
           - package: packages/zuraffa_agent_android
             publisher: flutter
-            flutter-version: "3.47.9"
+            flutter-version: "3.50.1"
           - package: packages/zuraffa_agent_ios
             publisher: flutter
-            flutter-version: "3.47.9"
+            flutter-version: "3.50.1"
           - package: packages/zuraffa_agent_macos
             publisher: flutter
-            flutter-version: "3.47.9"
+            flutter-version: "3.50.1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # One Flutter action replaces `setup-dart`: the members need `flutter
       # pub`, and the root's `dart pub` is the Flutter-bundled one.
-      # Each leg carries the SDK its OWN lockfile resolves with, not the
-      # members' `flutter: ">=3.44.0"` floor: `dependency_overrides: xml: 7.1.0`
-      # (and analyzer 14.7.0) require Dart ^3.13.0, while 3.44.0 ships Dart
-      # 3.12.0 and fails `pub get`. 3.47.9 bundles Dart 3.13.7, which resolves
-      # the four member lockfiles; the root lock needs Dart 3.14.0 (3.50.1).
+      # Every leg carries Dart 3.14.0 (Flutter 3.50.1): the root, the members
+      # and the packages/ workspace all declare `sdk: ^3.14.0`.
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version: ${{ matrix.flutter-version }}
@@ -138,7 +135,7 @@ jobs:
         with:
           # Same pin as the PR gate, and for the same reason: the tag job must
           # resolve the tree it is about to publish. See the dry-run job.
-          flutter-version: "3.47.9"
+          flutter-version: "3.50.1"
           channel: stable
           cache: true
       - name: Toolchain versions
@@ -254,9 +251,8 @@ jobs:
           dart pub publish --force
       - name: Wait for pub.dev to serve the new root version
         if: fromJSON(steps.resume.outputs.start) <= 2
-        # PUBLISH.md step 5: wait for each new version to propagate on pub.dev
-        # before dependents publish — every member declares
-        # `zuraffa_agent: ^<version>`, and the server validates dependency
+        # PUBLISH.md step 5: wait for each new version to propagate on
+        # pub.dev before dependents publish: the server validates dependency
         # constraints against the live index at publish time.
         # `/versions/<v>` answers 2xx only once that version is resolvable;
         # polling the package document and grepping `"version":"<v>"` is a

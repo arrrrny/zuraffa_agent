@@ -268,6 +268,44 @@ jobs:
         # Fleet guard (AGENTS.md): cap test concurrency at 2.
         run: flutter test --concurrency=2
 
+  federated:
+    # The four federated platform packages resolve through the packages/ pub
+    # workspace: their v8 versions are unpublished, so the workspace is the
+    # only way sibling members resolve each other by version. The root
+    # analyzer excludes packages/** and no other job runs them, so without
+    # this job their port contract and registration tests gate nothing.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          # Every federated member declares `sdk: ^3.14.0`, the Dart bundled
+          # with Flutter 3.50.1.
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
+      - name: Pub get
+        working-directory: packages
+        run: flutter pub get --enforce-lockfile
+      - name: Enforce dart format
+        working-directory: packages
+        run: >-
+          dart format --output=none --set-exit-if-changed
+          zuraffa_agent_platform_interface zuraffa_agent_android
+          zuraffa_agent_ios zuraffa_agent_macos
+      - name: Analyze + test every federated member
+        working-directory: packages
+        # Fleet guard (AGENTS.md): cap test concurrency at 2.
+        run: |
+          set -euo pipefail
+          for p in zuraffa_agent_platform_interface zuraffa_agent_android \
+                   zuraffa_agent_ios zuraffa_agent_macos; do
+            echo "::group::$p"
+            ( cd "$p" && flutter analyze && flutter test --concurrency=2 )
+            echo "::endgroup::"
+          done
+
   third-party-notices:
     # Issue #139: THIRD_PARTY_NOTICES.txt is GENERATED from the committed
     # pubspec.lock by tool/generate_third_party_notices.dart (it downloads

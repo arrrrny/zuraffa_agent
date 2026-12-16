@@ -3,20 +3,30 @@
 // channel: dev.zuraffa/agent_platform
 // methods: getAgentHome, secureRead {key}, secureWrite {key, value},
 //          secureDelete {key}; null reads mean "absent".
-
-import 'dart:async';
+//
+// Every call runs under the kernel's ZfaPlatformCallGuard (zuraffa_core#362):
+// the caller's ZfaContext bounds it, and errors leave as typed AppFailures.
 
 import 'package:flutter/services.dart';
-import 'package:zuraffa_agent/zuraffa_agent.dart';
+import 'package:zuraffa_core/runtime.dart';
 
-/// MethodChannel implementation of [AgentPlatform].
-class ZuraffaAgentMethodChannelPlatform implements AgentPlatform {
+import 'zuraffa_agent_platform.dart';
+
+/// MethodChannel implementation of [ZuraffaAgentPlatformPort].
+///
+/// `base`: each OS package extends it and only adds its registration, so the
+/// channel contract is written once.
+base class ZuraffaAgentMethodChannelPlatform
+    implements ZuraffaAgentPlatformPort {
   /// The pinned channel name (spec 115 FR-005).
   static const String channelName = 'dev.zuraffa/agent_platform';
+
+  static const ZfaPlatformCallGuard _guard = ZfaPlatformCallGuard();
 
   /// The channel — injectable for tests.
   final MethodChannel channel;
 
+  /// Creates the platform over [channelName].
   ZuraffaAgentMethodChannelPlatform()
     : channel = const MethodChannel(channelName);
 
@@ -24,48 +34,57 @@ class ZuraffaAgentMethodChannelPlatform implements AgentPlatform {
   ZuraffaAgentMethodChannelPlatform.forChannel(this.channel);
 
   @override
-  Future<String?> getAgentHome() async {
-    try {
-      return await channel.invokeMethod<String>('getAgentHome');
-    } on PlatformException catch (e) {
-      throw SecureStore.map('agentHome', operation: 'getAgentHome', cause: e);
-    }
-  }
+  Future<Result<String?, AppFailure>> getAgentHome(ZfaContext context) =>
+      _guard.run(
+        () => channel.invokeMethod<String>('getAgentHome'),
+        context: context,
+      );
 
   @override
-  Future<String?> secureRead(String key) async {
-    SecureStore.validate(key);
-    try {
-      return await channel.invokeMethod<String>('secureRead', <String, Object>{
+  Future<Result<String?, AppFailure>> secureRead(
+    String key,
+    ZfaContext context,
+  ) {
+    validateSecureStoreKey(key);
+    return _guard.run(
+      () => channel.invokeMethod<String>('secureRead', <String, Object>{
         'key': key,
-      });
-    } on PlatformException catch (e) {
-      throw SecureStore.map(key, operation: 'read', cause: e);
-    }
+      }),
+      context: context,
+    );
   }
 
   @override
-  Future<void> secureWrite(String key, String value) async {
-    SecureStore.validate(key);
-    try {
-      await channel.invokeMethod<void>('secureWrite', <String, Object>{
+  Future<Result<void, AppFailure>> secureWrite(
+    String key,
+    String value,
+    ZfaContext context,
+  ) {
+    validateSecureStoreKey(key);
+    return _guard.run(
+      () => channel.invokeMethod<void>('secureWrite', <String, Object>{
         'key': key,
         'value': value,
-      });
-    } on PlatformException catch (e) {
-      throw SecureStore.map(key, operation: 'write', cause: e);
-    }
+      }),
+      context: context,
+    );
   }
 
   @override
-  Future<void> secureDelete(String key) async {
-    SecureStore.validate(key);
-    try {
-      await channel.invokeMethod<void>('secureDelete', <String, Object>{
+  Future<Result<void, AppFailure>> secureDelete(
+    String key,
+    ZfaContext context,
+  ) {
+    validateSecureStoreKey(key);
+    return _guard.run(
+      () => channel.invokeMethod<void>('secureDelete', <String, Object>{
         'key': key,
-      });
-    } on PlatformException catch (e) {
-      throw SecureStore.map(key, operation: 'delete', cause: e);
-    }
+      }),
+      context: context,
+    );
   }
+
+  /// The channel owns no resources beyond the engine's messenger.
+  @override
+  Future<void> dispose() async {}
 }

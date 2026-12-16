@@ -1,6 +1,8 @@
 # zuraffa_agent_android
 
-Android implementation of the `zuraffa_agent` `AgentPlatform` seam:
+Android implementation of the `zuraffa_agent` platform port:
 `filesDir` home + Android Keystore (AES/GCM) secure store.
 
-Call `registerZuraffaAgentAndroid()` before running agents.
+The Flutter tool calls `ZuraffaAgentAndroid.registerWith()` (declared as the
+package's `dartPluginClass`); it binds the Android port into
+`zuraffaAgentPlatformRegistry`.
