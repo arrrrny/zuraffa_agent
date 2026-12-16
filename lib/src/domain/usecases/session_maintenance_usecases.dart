@@ -29,10 +29,10 @@ import 'package:zuraffa_core/zuraffa_core.dart';
 
 import '../../pi_bridge/pi_context_adapter.dart';
 import '../../pi_bridge/pi_session_sync.dart';
+import '../../runtime/market_context.dart';
 import '../entities/agent_session_document/agent_session_document.dart';
 import '../intents/agent_session_intent.dart';
 import '../intents/context_maintenance_intent.dart';
-import 'agent_usecase.dart';
 
 /// One discovered `AGENTS.md` instruction file.
 ///
@@ -66,7 +66,7 @@ typedef AgentSkillsCatalog = ({
 /// summary's own length is not surfaced, and the tokens compaction removed were
 /// already charged as input, so nothing is billed again at the output rate.
 final class CompactSessionUseCase
-    extends AgentUseCase<CompactSessionIntent, AgentSessionDocument> {
+    extends ZfaUseCase<CompactSessionIntent, AgentSessionDocument> {
   /// Creates the use case over one pi [conversation] and its projection.
   ///
   /// [settings] supply the pi compaction defaults; the intent's
@@ -78,6 +78,7 @@ final class CompactSessionUseCase
     required this.sync,
     this.settings = const CompactionSettings(),
     this.cost = const PiUsageCost(),
+    this.market,
     this.summarize,
   });
 
@@ -96,6 +97,9 @@ final class CompactSessionUseCase
   /// The pricing table for the metered summarization request.
   final PiUsageCost cost;
 
+  /// The market the run operates in (#279), or `null` to keep the context's.
+  final ZfaMarketContext? market;
+
   /// How pi produces the summary, when the host overrides it.
   ///
   /// pi defaults to an LLM call through the conversation's own stream
@@ -104,7 +108,7 @@ final class CompactSessionUseCase
   summarize;
 
   @override
-  Future<Result<AgentSessionDocument, AppFailure>> execute(
+  Future<AgentSessionDocument> execute(
     CompactSessionIntent intent,
     ZfaContext ctx,
   ) async {
@@ -200,15 +204,13 @@ final class CompactSessionUseCase
     if (compacted) {
       _meter(
         cost,
-        ctx,
+        effectiveTurnContext(ctx, market),
         messageId: 'compact:$sessionId:${leafBefore ?? 'root'}',
         usage: Usage(inputTokens: tokensBefore, outputTokens: 0),
       );
     }
 
-    return Result<AgentSessionDocument, AppFailure>.ok(
-      store.read(AgentSessionDocument.descriptor, sessionId)!,
-    );
+    return store.read(AgentSessionDocument.descriptor, sessionId)!;
   }
 }
 
@@ -235,7 +237,7 @@ void _meter(
   try {
     adapter.recordUsage(messageId, usage);
     // Surfaces an exhausted budget as the context's typed abort, which
-    // AgentUseCase.call turns into an Err instead of an uncaught throw.
+    // ZfaUseCase.call turns into an Err instead of an uncaught throw.
     adapter.checkpoint();
   } finally {
     adapter.dispose();
@@ -259,7 +261,7 @@ Future<void> _patchPhase(
 /// pi keeps every historical entry on disk; only the leaf pointer moves, and
 /// the projection follows it ([PiSessionSync.switchBranch]).
 final class BranchSessionUseCase
-    extends AgentUseCase<BranchSessionIntent, AgentSessionDocument> {
+    extends ZfaUseCase<BranchSessionIntent, AgentSessionDocument> {
   /// Creates the use case over [sync].
   BranchSessionUseCase({required this.sync});
 
@@ -267,12 +269,10 @@ final class BranchSessionUseCase
   final PiSessionSync sync;
 
   @override
-  Future<Result<AgentSessionDocument, AppFailure>> execute(
+  Future<AgentSessionDocument> execute(
     BranchSessionIntent intent,
     ZfaContext ctx,
-  ) async => Result<AgentSessionDocument, AppFailure>.ok(
-    await sync.switchBranch(intent.parentEntryId),
-  );
+  ) async => sync.switchBranch(intent.parentEntryId);
 }
 
 /// Discovers the agent's on-disk instructions and skills.
@@ -284,7 +284,7 @@ final class BranchSessionUseCase
 /// directory), deduplicated by source path and sorted so a run is
 /// deterministic.
 final class LoadAgentSkillsUseCase
-    extends AgentUseCase<LoadAgentSkillsIntent, AgentSkillsCatalog> {
+    extends ZfaUseCase<LoadAgentSkillsIntent, AgentSkillsCatalog> {
   /// Creates the use case.
   ///
   /// [followSymlinks] is handed to pi's skill loader: a skills directory is
@@ -296,7 +296,7 @@ final class LoadAgentSkillsUseCase
   final bool followSymlinks;
 
   @override
-  Future<Result<AgentSkillsCatalog, AppFailure>> execute(
+  Future<AgentSkillsCatalog> execute(
     LoadAgentSkillsIntent intent,
     ZfaContext ctx,
   ) async {
@@ -318,10 +318,7 @@ final class LoadAgentSkillsUseCase
     };
     final sorted = unique.values.toList()
       ..sort((a, b) => a.sourcePath.compareTo(b.sourcePath));
-    return Result<AgentSkillsCatalog, AppFailure>.ok((
-      skills: sorted,
-      instructions: instructions,
-    ));
+    return (skills: sorted, instructions: instructions);
   }
 }
 

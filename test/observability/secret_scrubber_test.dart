@@ -83,6 +83,120 @@ void main() {
           'ABCDEFGHIJKLMNOP';
       expect(scrubber.matches(key), isTrue);
     });
+
+    test('leaves an EAN-13 barcode untouched (boundary-aware phone rule)', () {
+      const ean13 = '4006381333931';
+      expect(scrubber.scrub(ean13), ean13);
+      expect(scrubber.matches(ean13), isFalse);
+    });
+
+    test('leaves a UPC-A barcode untouched', () {
+      const upc = '036000291452';
+      expect(scrubber.scrub(upc), upc);
+    });
+
+    test('leaves an epoch timestamp untouched', () {
+      const epoch = '1734567890';
+      expect(scrubber.scrub(epoch), epoch);
+    });
+
+    test('still redacts a structured phone number', () {
+      final out = scrubber.scrub('call +1 (415) 555-2671 now');
+      expect(out, contains('[REDACTED:phone]'));
+      expect(out, isNot(contains('555-2671')));
+    });
+  });
+
+  group('SecretScrubber.commerceSafe', () {
+    final scrubber = SecretScrubber.commerceSafe();
+
+    test('preserves EAN-13 and UPC-A barcodes', () {
+      for (final barcode in ['4006381333931', '036000291452']) {
+        expect(scrubber.scrub(barcode), barcode, reason: barcode);
+      }
+    });
+
+    test('preserves numeric SKUs and order ids', () {
+      for (final id in [
+        'SKU-12345678',
+        '98765432',
+        'ORDER-2024-000123456',
+        'order 2024-000123456',
+      ]) {
+        expect(scrubber.scrub(id), id, reason: id);
+      }
+    });
+
+    test('preserves a date and an epoch timestamp', () {
+      for (final value in ['2024-06-01', '1734567890']) {
+        expect(scrubber.scrub(value), value, reason: value);
+      }
+    });
+
+    test('redacts a Luhn-valid card number', () {
+      final out = scrubber.scrub('paid with 4111 1111 1111 1111');
+      expect(out, contains('[REDACTED:payment-card]'));
+      expect(out, isNot(contains('4111 1111 1111 1111')));
+    });
+
+    test('leaves a Luhn-invalid card-shaped number alone', () {
+      const invalid = '4111 1111 1111 1112';
+      expect(scrubber.scrub(invalid), invalid);
+    });
+
+    test('redacts a phone number', () {
+      final out = scrubber.scrub('ring +90 532 123 45 67');
+      expect(out, contains('[REDACTED:phone]'));
+    });
+
+    test('redacts a phone number after an ordinary word', () {
+      // The identifier-label guard must not fire on the tail of a word
+      // (`valid ` ends in `id `, `paid ` too): those are phones, not ids.
+      for (final payload in [
+        'call +1 415 555 2671',
+        'valid +1 415 555 2671',
+        'paid 415-555-2671',
+        'piano 415-555-2671',
+      ]) {
+        expect(
+          scrubber.scrub(payload),
+          contains('[REDACTED:phone]'),
+          reason: payload,
+        );
+      }
+    });
+
+    test('redacts an IBAN', () {
+      final out = scrubber.scrub('iban DE89 3704 0044 0532 0130 00');
+      expect(out, contains('[REDACTED:iban]'));
+      expect(out, isNot(contains('DE89 3704')));
+    });
+
+    test('leaves an IBAN-shaped string with a bad checksum alone', () {
+      const bad = 'DE00 3704 0044 0532 0130 00';
+      expect(scrubber.scrub(bad), bad);
+    });
+
+    test('redacts a CVV with its label', () {
+      final out = scrubber.scrub('CVV: 123');
+      expect(out, contains('[REDACTED:cvv]'));
+      expect(out, isNot(contains('123')));
+    });
+
+    test('redacts a session cookie value', () {
+      final out = scrubber.scrub('session=abc123def456; path=/');
+      expect(out, contains('[REDACTED:session-cookie]'));
+      expect(out, isNot(contains('abc123def456')));
+    });
+
+    test('redacts an Authorization header and a bare bearer token', () {
+      final header = scrubber.scrub('Authorization: Bearer abcdef1234567890');
+      expect(header, contains('[REDACTED:authorization]'));
+      expect(header, isNot(contains('abcdef1234567890')));
+
+      final bare = scrubber.scrub('Bearer abcdef1234567890');
+      expect(bare, contains('[REDACTED:authorization]'));
+    });
   });
 
   group('SecretScrubber custom + failure', () {

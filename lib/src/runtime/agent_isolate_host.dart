@@ -22,6 +22,7 @@ import 'package:zorphy_annotation/zorphy_annotation.dart';
 import '../domain/entities/agent_session_document/agent_session_document.dart';
 import '../domain/entities/tool_execution_record/tool_execution_record.dart';
 import 'agent_isolate_worker.dart';
+import 'app_lifecycle.dart';
 
 /// Starts a worker isolate running [entryPoint] with [bootstrap].
 ///
@@ -97,6 +98,7 @@ final class AgentIsolateHost {
   Future<void> _tail = Future<void>.value();
   Timer? _deadlineTimer;
   bool _closed = false;
+  bool _suspended = false;
   bool _workerGone = false;
   bool _abortRequested = false;
   Object? _abortReason;
@@ -147,6 +149,9 @@ final class AgentIsolateHost {
       if (_closed) {
         throw AppFailure.cancelled(message: 'host closed');
       }
+      if (_suspended) {
+        throw AppFailure.cancelled(message: 'host suspended by app lifecycle');
+      }
       if (_workerGone) {
         throw AppFailure.unexpected(message: 'worker isolate is gone');
       }
@@ -171,6 +176,39 @@ final class AgentIsolateHost {
   void followUp(AgentMessage message) {
     _throwIfClosed();
     _commandsOut!.send(AgentFollowUpCommand(message));
+  }
+
+  /// Whether a lifecycle suspend is holding new prompts.
+  bool get isSuspended => _suspended;
+
+  /// Handles one app-lifecycle transition (issue #279).
+  ///
+  /// The hook a Flutter host forwards `AppLifecycleListener`'s
+  /// `onStateChange` to; backgrounding aborts the active pi turn and waits for
+  /// it to settle, foregrounding lets the next prompt through.
+  Future<void> handleAppLifecycleState(ZfaAppLifecycleState state) async {
+    if (state.isForeground) {
+      resumeLifecycle();
+      return;
+    }
+    await suspendForLifecycle();
+  }
+
+  /// Suspends prompts and aborts the active pi turn cooperatively.
+  ///
+  /// The abort is the worker's own (pi's `Agent.abort`), so active HTTP/SSE
+  /// streams end and running tools observe it; this waits for the run's
+  /// settle event before returning. Idempotent.
+  Future<void> suspendForLifecycle() async {
+    if (_suspended || _closed) return;
+    _suspended = true;
+    abort(reason: 'app lifecycle suspended');
+    await _tail;
+  }
+
+  /// Resumes after [suspendForLifecycle]; queued work is not re-driven.
+  void resumeLifecycle() {
+    _suspended = false;
   }
 
   /// Aborts the worker's pi run.

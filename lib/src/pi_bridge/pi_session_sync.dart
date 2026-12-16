@@ -17,6 +17,7 @@ import 'package:zuraffa_core/zuraffa_core.dart';
 
 import '../domain/entities/agent_session_document/agent_session_document.dart';
 import '../domain/entities/agent_turn_record/agent_turn_record.dart';
+import '../domain/intents/agent_session_intent.dart';
 
 /// Keeps pi's append-only session tree and the ZfaStore projections in step.
 class PiSessionSync {
@@ -59,6 +60,50 @@ class PiSessionSync {
   /// Equivalent to [sync]: the tree is re-read and the projection rebuilt, so
   /// a resumed session converges on whatever the file actually contains.
   Future<AgentSessionDocument> resume() => sync();
+
+  /// Resumes the branch [intent] names as a kernel-shaped `Result` call.
+  ///
+  /// The shape a generated `ZfaUseCase` body folds: the intent's session id
+  /// must name this projection (a resume for another session is a boundary
+  /// violation, never a silent branch move), then the leaf moves to the
+  /// intent's entry and the projection is rebuilt. A cancellation surfaces as
+  /// its typed abort and a raw pi error is normalized, so the caller always
+  /// gets a typed [AppFailure] instead of an uncaught throw.
+  Future<Result<AgentSessionDocument, AppFailure>> resumeFor(
+    ResumeSessionIntent intent,
+    ZfaContext ctx,
+  ) async {
+    if (intent.sessionId != sessionId) {
+      return Result<AgentSessionDocument, AppFailure>.err(
+        AppFailure.boundaryViolation(
+          message:
+              'ResumeSessionIntent.sessionId (${intent.sessionId}) does not '
+              'name this projection ($sessionId)',
+          violations: [
+            FieldViolation(
+              path: '/sessionId',
+              expected: sessionId,
+              actual: intent.sessionId,
+            ),
+          ],
+        ),
+      );
+    }
+    try {
+      ctx.throwIfCancelled();
+      return Result<AgentSessionDocument, AppFailure>.ok(
+        await switchBranch(intent.leafEntryId),
+      );
+    } on ZfaContextAbortedException catch (aborted) {
+      return Result<AgentSessionDocument, AppFailure>.err(aborted.failure);
+    } on AppFailure catch (failure) {
+      return Result<AgentSessionDocument, AppFailure>.err(failure);
+    } on Object catch (error, stackTrace) {
+      return Result<AgentSessionDocument, AppFailure>.err(
+        AppFailure.from(error, stackTrace),
+      );
+    }
+  }
 
   /// Moves pi's leaf to [entryId] and rebuilds the projection for that branch.
   ///

@@ -1,7 +1,6 @@
 // dart format width=80
 part of 'agent_runtime_config.dart';
 
-// ignore_for_file: UNNECESSARY_CAST
 // ignore_for_file: type=lint
 final class _ZorphyCopyWithSentinel {
   const _ZorphyCopyWithSentinel();
@@ -20,6 +19,7 @@ final class AgentRuntimeConfig
     this.systemPrompt,
     this.thinkingLevel,
     required List<String> toolNames,
+    this.market,
   }) : toolNames = List<String>.unmodifiable(toolNames);
 
   final String modelProvider;
@@ -31,6 +31,8 @@ final class AgentRuntimeConfig
   final String? thinkingLevel;
 
   final List<String> toolNames;
+
+  final ZfaMarketContext? market;
 
   static const AgentRuntimeConfigLenses lenses = AgentRuntimeConfigLenses();
 
@@ -44,6 +46,8 @@ final class AgentRuntimeConfig
 
   static const String toolNamesPointer = '/toolNames';
 
+  static const String marketPointer = '/market';
+
   AgentRuntimeConfigCopyWith get copyWith => _AgentRuntimeConfigCopyWith(this);
 
   @override
@@ -54,7 +58,8 @@ final class AgentRuntimeConfig
         this.modelId == other.modelId &&
         this.systemPrompt == other.systemPrompt &&
         this.thinkingLevel == other.thinkingLevel &&
-        ZorphyCollections.equals(this.toolNames, other.toolNames);
+        ZorphyCollections.equals(this.toolNames, other.toolNames) &&
+        this.market == other.market;
   }
 
   @override
@@ -64,11 +69,12 @@ final class AgentRuntimeConfig
     systemPrompt,
     thinkingLevel,
     ZorphyCollections.hash(toolNames),
+    market,
   ]);
 
   @override
   String toString() =>
-      'AgentRuntimeConfig(modelProvider: ${modelProvider}, modelId: ${modelId}, systemPrompt: ${systemPrompt}, thinkingLevel: ${thinkingLevel}, toolNames: ${toolNames})';
+      'AgentRuntimeConfig(modelProvider: ${modelProvider}, modelId: ${modelId}, systemPrompt: ${systemPrompt}, thinkingLevel: ${thinkingLevel}, toolNames: ${toolNames}, market: ${market})';
 
   static ZorphyBoundaryResult<AgentRuntimeConfig> fromWire(
     Map<String, Object?> raw, {
@@ -122,6 +128,7 @@ final class AgentRuntimeConfig
           'systemPrompt',
           'thinkingLevel',
           'toolNames',
+          'market',
         }.contains(key)) {
           violations.add(
             FieldViolation(
@@ -186,6 +193,26 @@ final class AgentRuntimeConfig
       }
       _toolNames = decoded_toolNames;
     }
+    final Object? raw_market = rawMap['market'];
+    ZfaMarketContext? _market;
+    if (raw_market != null) {
+      final map_market = _boundaryObject(raw_market, marketPointer, violations);
+      if (map_market != null) {
+        ZfaMarketContext.fromWire(
+          map_market,
+          mode: mode,
+          depth: depth + 1,
+          maxDepth: maxDepth,
+        ).fold(
+          (value) {
+            _market = value;
+          },
+          (error) => violations.addAll(
+            _boundaryPrefix(error.violations, marketPointer),
+          ),
+        );
+      }
+    }
     if (violations.isNotEmpty) {
       return BoundaryErr<AgentRuntimeConfig>(
         targetType: 'AgentRuntimeConfig',
@@ -199,6 +226,7 @@ final class AgentRuntimeConfig
         systemPrompt: _systemPrompt,
         thinkingLevel: _thinkingLevel,
         toolNames: _toolNames!,
+        market: _market,
       ),
     );
   }
@@ -221,6 +249,10 @@ final class AgentRuntimeConfig
       map['thinkingLevel'] = _thinkingLevel;
     }
     map['toolNames'] = this.toolNames;
+    final _market = this.market;
+    if (_market != null) {
+      map['market'] = _market.toWire(depth: depth + 1, maxDepth: maxDepth);
+    }
     return map;
   }
 
@@ -267,6 +299,11 @@ final class AgentRuntimeConfig
         get: (root) => root.toolNames,
         set: (root, value) => root.copyWith(toolNames: value as List<String>),
       ),
+      marketPointer => ZorphyLens<AgentRuntimeConfig, Object?>(
+        path: marketPointer,
+        get: (root) => root.market,
+        set: (root, value) => root.copyWith(market: value as ZfaMarketContext?),
+      ),
       _ => null,
     };
   }
@@ -279,6 +316,7 @@ abstract interface class AgentRuntimeConfigCopyWith {
     String? systemPrompt,
     String? thinkingLevel,
     List<String>? toolNames,
+    ZfaMarketContext? market,
   });
 }
 
@@ -294,6 +332,7 @@ final class _AgentRuntimeConfigCopyWith implements AgentRuntimeConfigCopyWith {
     Object? systemPrompt = _sentinel,
     Object? thinkingLevel = _sentinel,
     Object? toolNames,
+    Object? market = _sentinel,
   }) {
     _value;
     return AgentRuntimeConfig.fromTrusted(
@@ -310,6 +349,9 @@ final class _AgentRuntimeConfigCopyWith implements AgentRuntimeConfigCopyWith {
       toolNames: toolNames == null
           ? _value.toolNames
           : toolNames as List<String>,
+      market: _zorphyCopyWithIdentical(market, _sentinel)
+          ? _value.market
+          : market as ZfaMarketContext?,
     );
   }
 }
@@ -344,18 +386,56 @@ class AgentRuntimeConfigMockData {
 }
 
 String _boundaryDescribe(Object? value) {
-  if (value == null) return 'null';
+  if (value == null) {
+    return 'null';
+  }
   final text = value.toString();
   final clipped = text.length > 60 ? '${text.substring(0, 60)}…' : text;
   return '${value.runtimeType} ("$clipped")';
 }
 
+List<FieldViolation> _boundaryPrefix(
+  List<FieldViolation> violations,
+  String path,
+) {
+  return violations
+      .map(
+        (violation) => FieldViolation(
+          path: path + violation.path,
+          expected: violation.expected,
+          actual: violation.actual,
+          code: violation.code,
+        ),
+      )
+      .toList();
+}
+
 T? _boundaryAs<T>(Object? value, String path, List<FieldViolation> violations) {
-  if (value is T) return value;
+  if (value is T) {
+    return value;
+  }
   violations.add(
     FieldViolation(
       path: path,
       expected: '$T',
+      actual: _boundaryDescribe(value),
+    ),
+  );
+  return null;
+}
+
+Map<String, Object?>? _boundaryObject(
+  Object? value,
+  String path,
+  List<FieldViolation> violations,
+) {
+  if (value is Map<String, Object?>) {
+    return value;
+  }
+  violations.add(
+    FieldViolation(
+      path: path,
+      expected: 'Map<String, Object?>',
       actual: _boundaryDescribe(value),
     ),
   );
@@ -367,8 +447,12 @@ List<Object?>? _boundaryList(
   String path,
   List<FieldViolation> violations,
 ) {
-  if (value is List<Object?>) return value;
-  if (value is List) return List<Object?>.of(value);
+  if (value is List<Object?>) {
+    return value;
+  }
+  if (value is List) {
+    return List<Object?>.of(value);
+  }
   violations.add(
     FieldViolation(
       path: path,
@@ -457,6 +541,20 @@ final class AgentRuntimeConfigLenses {
     AgentRuntimeConfig root,
     List<String> value,
   ) => root.copyWith(toolNames: value);
+
+  ZorphyLens<AgentRuntimeConfig, ZfaMarketContext?> get market =>
+      const ZorphyLens<AgentRuntimeConfig, ZfaMarketContext?>(
+        path: AgentRuntimeConfig.marketPointer,
+        get: _getMarket,
+        set: _setMarket,
+      );
+
+  static ZfaMarketContext? _getMarket(AgentRuntimeConfig root) => root.market;
+
+  static AgentRuntimeConfig _setMarket(
+    AgentRuntimeConfig root,
+    ZfaMarketContext? value,
+  ) => root.copyWith(market: value);
 }
 
 /// Typed field descriptors over [AgentRuntimeConfig] — one
@@ -512,6 +610,15 @@ abstract final class AgentRuntimeConfigFields {
         set: _setToolNames,
       );
 
+  static const ZorphyField<AgentRuntimeConfig, ZfaMarketContext?> market =
+      ZorphyField<AgentRuntimeConfig, ZfaMarketContext?>(
+        name: 'market',
+        jsonKey: 'market',
+        pointer: AgentRuntimeConfig.marketPointer,
+        get: _getMarket,
+        set: _setMarket,
+      );
+
   static final List<ZorphyField<AgentRuntimeConfig, Object?>> all =
       List.unmodifiable([
         modelProvider.asObject,
@@ -519,6 +626,7 @@ abstract final class AgentRuntimeConfigFields {
         systemPrompt.asObject,
         thinkingLevel.asObject,
         toolNames.asObject,
+        market.asObject,
       ]);
 
   static String _getModelProvider(AgentRuntimeConfig root) =>
@@ -557,4 +665,11 @@ abstract final class AgentRuntimeConfigFields {
     AgentRuntimeConfig root,
     List<String> value,
   ) => root.copyWith(toolNames: value);
+
+  static ZfaMarketContext? _getMarket(AgentRuntimeConfig root) => root.market;
+
+  static AgentRuntimeConfig _setMarket(
+    AgentRuntimeConfig root,
+    ZfaMarketContext? value,
+  ) => root.copyWith(market: value);
 }

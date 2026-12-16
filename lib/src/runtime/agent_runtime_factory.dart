@@ -8,12 +8,15 @@
 library;
 
 import 'package:pi/pi.dart';
+import 'package:zuraffa_core/zuraffa_core.dart'
+    show ZfaContext, ZfaMarketContext;
 
 import '../config/agent_port_registry.dart';
 import '../domain/entities/agent_runtime_config/agent_runtime_config.dart';
 import '../extensions/extension_bootstrap.dart';
 import '../extensions/zuraffa_extension.dart';
 import '../pi_bridge/pi_runtime_adapter.dart';
+import 'market_context.dart';
 
 /// Opens pi runtimes from injected configuration.
 class AgentRuntimeFactory {
@@ -31,6 +34,17 @@ class AgentRuntimeFactory {
        _bootstrap = bootstrap ?? const ExtensionBootstrap() {
     _validateConfig();
   }
+
+  /// The market this runtime operates in (#279), as configured by the host.
+  ///
+  /// [AgentRuntimeConfig.market] is the one source: a use case or host that
+  /// needs the turn context reads it here ([contextFor]) instead of inferring
+  /// currency or direction from the reply language.
+  ZfaMarketContext? get market => config.market;
+
+  /// [ctx] carrying the configured market when it does not already name one.
+  ZfaContext contextFor(ZfaContext ctx) =>
+      effectiveTurnContext(ctx, config.market);
 
   void _validateConfig() {
     if (config.modelProvider.isEmpty) {

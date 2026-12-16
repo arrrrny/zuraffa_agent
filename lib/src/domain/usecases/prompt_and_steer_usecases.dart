@@ -12,9 +12,9 @@
 ///   queue; [FollowUpAgentUseCase] queues a post-turn task; [AbortTurnUseCase]
 ///   aborts the active run.
 ///
-/// They extend the wrapper's [AgentUseCase], so each call is `(intent, ctx)`,
+/// They extend the kernel's [ZfaUseCase], so each call is `(intent, ctx)`,
 /// the cooperative cancellation checkpoint runs before the work, and the
-/// operation body answers on the [Result] channel.
+/// operation body answers the raw value on the kernel's [Result] channel.
 library;
 
 import 'package:pi/pi.dart';
@@ -22,9 +22,9 @@ import 'package:zuraffa_core/zuraffa_core.dart';
 
 import '../../pi_bridge/pi_context_adapter.dart';
 import '../../pi_bridge/pi_event_patch_projector.dart';
+import '../../runtime/market_context.dart';
 import '../entities/agent_session_document/agent_session_document.dart';
 import '../intents/agent_turn_intent.dart';
-import 'agent_usecase.dart';
 
 /// The projected document for [sessionId].
 ///
@@ -45,7 +45,7 @@ AgentSessionDocument _readSession(ZfaStore store, String sessionId) {
 /// [store] holds the Zuraffa projection and [agent] is the pi runtime the
 /// intent drives.
 abstract base class TurnUseCase<I extends AgentTurnIntent>
-    extends AgentUseCase<I, AgentSessionDocument> {
+    extends ZfaUseCase<I, AgentSessionDocument> {
   /// Creates a turn use case over [store] and [agent].
   const TurnUseCase({required this.store, required this.agent});
 
@@ -75,6 +75,7 @@ final class PromptAgentUseCase extends TurnUseCase<PromptAgentIntent> {
     this.cost = const PiUsageCost(),
     this.maxTokenBudget,
     this.maxUsdBudget,
+    this.market,
     this.frameBudget = const Duration(milliseconds: 16),
     this.scheduler,
     this.costEstimator,
@@ -98,6 +99,13 @@ final class PromptAgentUseCase extends TurnUseCase<PromptAgentIntent> {
   /// Per-turn USD ceiling, or `null` for none.
   final double? maxUsdBudget;
 
+  /// The market the turn runs in (#279), or `null` to keep the context's own.
+  ///
+  /// Applied to the [ZfaContext] this use case bridges to pi
+  /// ([effectiveTurnContext]), so the [PiContextAdapter] exposes the same
+  /// language, country, currency and text direction the host configured.
+  final ZfaMarketContext? market;
+
   /// How long the projector may coalesce a burst before writing it.
   final Duration frameBudget;
 
@@ -108,12 +116,12 @@ final class PromptAgentUseCase extends TurnUseCase<PromptAgentIntent> {
   final PiCostEstimator? costEstimator;
 
   @override
-  Future<Result<AgentSessionDocument, AppFailure>> execute(
+  Future<AgentSessionDocument> execute(
     PromptAgentIntent intent,
     ZfaContext ctx,
   ) async {
     final adapter = PiContextAdapter(
-      context: ctx,
+      context: effectiveTurnContext(ctx, market),
       onAbort: agent.abort,
       cost: cost,
       maxTokenBudget: maxTokenBudget,
@@ -156,9 +164,7 @@ final class PromptAgentUseCase extends TurnUseCase<PromptAgentIntent> {
       if (error != null && !adapter.isAborted) {
         throw AppFailure.unexpected(message: error);
       }
-      return Result<AgentSessionDocument, AppFailure>.ok(
-        _readSession(store, intent.sessionId),
-      );
+      return _readSession(store, intent.sessionId);
     } finally {
       detachUsage();
       detachProjection();
@@ -174,7 +180,7 @@ final class SteerAgentUseCase extends TurnUseCase<SteerAgentIntent> {
   const SteerAgentUseCase({required super.store, required super.agent});
 
   @override
-  Future<Result<AgentSessionDocument, AppFailure>> execute(
+  Future<AgentSessionDocument> execute(
     SteerAgentIntent intent,
     ZfaContext ctx,
   ) async {
@@ -182,7 +188,7 @@ final class SteerAgentUseCase extends TurnUseCase<SteerAgentIntent> {
     // not leave a queued steering message behind for a retry to double.
     final session = _readSession(store, intent.sessionId);
     agent.steer(UserMessage.text(intent.instruction));
-    return Result<AgentSessionDocument, AppFailure>.ok(session);
+    return session;
   }
 }
 
@@ -192,7 +198,7 @@ final class FollowUpAgentUseCase extends TurnUseCase<FollowUpAgentIntent> {
   const FollowUpAgentUseCase({required super.store, required super.agent});
 
   @override
-  Future<Result<AgentSessionDocument, AppFailure>> execute(
+  Future<AgentSessionDocument> execute(
     FollowUpAgentIntent intent,
     ZfaContext ctx,
   ) async {
@@ -200,7 +206,7 @@ final class FollowUpAgentUseCase extends TurnUseCase<FollowUpAgentIntent> {
     // not leave a queued follow-up behind for a retry to double.
     final session = _readSession(store, intent.sessionId);
     agent.followUp(UserMessage.text(intent.prompt));
-    return Result<AgentSessionDocument, AppFailure>.ok(session);
+    return session;
   }
 }
 
@@ -210,7 +216,7 @@ final class AbortTurnUseCase extends TurnUseCase<AbortTurnIntent> {
   const AbortTurnUseCase({required super.store, required super.agent});
 
   @override
-  Future<Result<AgentSessionDocument, AppFailure>> execute(
+  Future<AgentSessionDocument> execute(
     AbortTurnIntent intent,
     ZfaContext ctx,
   ) async {
@@ -218,6 +224,6 @@ final class AbortTurnUseCase extends TurnUseCase<AbortTurnIntent> {
     // the active run for a retry to then fail.
     final session = _readSession(store, intent.sessionId);
     agent.abort();
-    return Result<AgentSessionDocument, AppFailure>.ok(session);
+    return session;
   }
 }

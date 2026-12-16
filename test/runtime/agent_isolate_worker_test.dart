@@ -110,8 +110,20 @@ Future<_Rig> _startWorker(Agent agent, {int patchWindow = 32}) async {
   );
 }
 
-// --- real-isolate death scenario -------------------------------------------
+/// Polls [condition] until it holds: the in-process halves hand off through
+/// ports, so state transitions land on the event queue, not synchronously.
+Future<void> _waitFor(
+  bool Function() condition, {
+  required String reason,
+}) async {
+  final watch = Stopwatch()..start();
+  while (!condition()) {
+    if (watch.elapsed > const Duration(seconds: 10)) fail(reason);
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
+}
 
+// --- real-isolate death scenario -------------------------------------------
 /// A pi stream that starts a tool call and then hangs, so the isolate is
 /// "executing a tool" when it dies.
 Stream<AgentEvent> _hangingToolStream(
@@ -437,5 +449,69 @@ void main() {
 
     await expectLater(host.prompt('go'), throwsA(isA<AppFailure>()));
     await host.close();
+  });
+
+  test('suspend settles the active run, holds queued prompts, resume releases them', () async {
+    final agent = Agent(
+      streamFn: (context, config) async* {
+        for (var i = 0; i < 400; i++) {
+          yield MessageUpdate(message: _assistant([TextBlock('t' * i)]));
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+      },
+    );
+    final rig = await _startWorker(agent);
+
+    final active = rig.host.prompt('go');
+    final settled = Completer<void>();
+    unawaited(
+      active.then<void>(
+        (_) => settled.complete(),
+        onError: (Object _) => settled.complete(),
+      ),
+    );
+    await _waitFor(() => agent.isRunning, reason: 'the run never started');
+
+    await rig.host.suspendForLifecycle().timeout(const Duration(seconds: 10));
+
+    expect(rig.host.isSuspended, isTrue);
+    expect(agent.isRunning, isFalse);
+    // The run is settled by the time suspend returns; its error listeners
+    // fire on the queue turn that follows.
+    await pumpEventQueue();
+    expect(
+      settled.isCompleted,
+      isTrue,
+      reason: 'suspendForLifecycle must return after the active run settles',
+    );
+    await expectLater(active, throwsA(isA<AppFailure>()));
+
+    // Queued work is refused while suspended, not left pending.
+    await expectLater(rig.host.prompt('queued'), throwsA(isA<AppFailure>()));
+
+    rig.host.resumeLifecycle();
+    expect(rig.host.isSuspended, isFalse);
+
+    // Resumed: the next prompt reaches the agent instead of being rejected.
+    Object? error;
+    final next = rig.host.prompt('after resume');
+    unawaited(
+      next.catchError((Object e) {
+        error = e;
+      }),
+    );
+    await _waitFor(
+      () => agent.isRunning || error != null,
+      reason: 'the resumed prompt was neither dispatched nor rejected',
+    );
+    expect(error, isNull, reason: 'a resumed host dispatches the prompt');
+
+    rig.host.abort(reason: 'test done');
+    await _waitFor(
+      () => error != null,
+      reason: 'the aborted run never settled',
+    );
+    expect(error, isA<AppFailure>());
+    await rig.host.close();
   });
 }

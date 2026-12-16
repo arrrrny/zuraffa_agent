@@ -36,7 +36,14 @@ import 'dart:math' as math;
 
 import 'package:pi/pi.dart' show AssistantMessage, Usage;
 import 'package:zuraffa_core/zuraffa_core.dart'
-    show AppFailure, ZfaContext, ZfaContextAbortedException, ZfaCostLedger;
+    show
+        AppFailure,
+        ZfaContext,
+        ZfaContextAbortedException,
+        ZfaCostLedger,
+        ZfaMarketContext;
+
+import '../runtime/market_context.dart';
 
 /// Per-token USD rates that price pi [Usage].
 ///
@@ -188,6 +195,30 @@ class PiContextAdapter {
 
   /// The span identity pi telemetry is stamped with.
   String get spanId => _context.spanId;
+
+  /// The market this run operates in (#279), or `null` when the host supplied
+  /// none.
+  ///
+  /// Language, country, currency, time zone and text direction arrive as one
+  /// decoupled [ZfaMarketContext]; a merchant or support agent reads them from
+  /// here instead of inferring currency from the reply language.
+  ZfaMarketContext? get market => _context.market;
+
+  /// The market's BCP-47 translation language tag (`tr`, `zh-Hant`).
+  String? get languageTag => market?.languageTag;
+
+  /// The market's ISO-3166-1 alpha-2 country code (`TR`, `US`).
+  String? get countryCode => market?.countryCode;
+
+  /// The market's ISO-4217 currency code (`TRY`, `USD`, `JPY`).
+  String? get currencyCode => market?.currencyCode;
+
+  /// Whether the market's script is written right-to-left.
+  bool get isRtl => market?.isRtl ?? false;
+
+  /// The market's text-direction token (`rtl` / `ltr`), or `null` with no
+  /// market.
+  String? get textDirection => _context.textDirection;
 
   /// Whether the context's cancellation token was cancelled.
   bool get isCancelled => _context.cancellation.isCancelled;
