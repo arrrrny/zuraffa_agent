@@ -310,6 +310,112 @@ void main() {
     });
   });
 
+  group('codec edge cases', () {
+    LegacySessionMapping mapOf(List<String> lines) => LegacySessionCodec.map(
+      LegacySessionCodec.parse(lines),
+      sourceFingerprint: 'x',
+      migratedAt: DateTime.utc(2026),
+    );
+
+    test('the schema exception names both versions', () {
+      expect(
+        const LegacySessionSchemaException(4, 3).toString(),
+        contains('schemaVersion 4'),
+      );
+    });
+
+    test('an entry without an id or timestamp is a torn tail', () {
+      final parsed = LegacySessionCodec.parse(['{"_type":"message"}']);
+      expect(parsed.tearLineNumber, 1);
+      expect(parsed.tearReason, contains('no id/timestamp'));
+    });
+
+    test('an entry newer than the supported schema is refused', () {
+      expect(
+        () => LegacySessionCodec.parse([
+          jsonEncode({
+            ..._userMessage('u1', null, 'hi'),
+            'schemaVersion': legacySessionSchemaVersion + 1,
+          }),
+        ]),
+        throwsA(isA<LegacySessionSchemaException>()),
+      );
+    });
+
+    test('an unparsable timestamp maps to the epoch', () {
+      final mapping = mapOf([
+        jsonEncode({
+          ..._userMessage('u1', null, 'hi'),
+          'timestamp': 'not-a-date',
+        }),
+      ]);
+      expect(
+        mapping.entries.last.timestamp,
+        DateTime.fromMillisecondsSinceEpoch(0),
+      );
+    });
+
+    test('a thinking-level entry falls back to level, then off', () {
+      final mapping = mapOf([
+        jsonEncode(
+          _entry(
+            'thinkingLevel',
+            't1',
+            null,
+            extra: {
+              'record': {'level': 'high'},
+            },
+          ),
+        ),
+        jsonEncode(
+          _entry(
+            'thinkingLevel',
+            't2',
+            't1',
+            extra: {
+              'record': {'level': 'nonsense'},
+            },
+          ),
+        ),
+      ]);
+      final levels = mapping.entries
+          .whereType<ThinkingLevelChangeEntry>()
+          .map((entry) => entry.level)
+          .toList();
+      expect(levels, [ThinkingLevel.high, ThinkingLevel.off]);
+    });
+
+    test('exotic content items keep a readable placeholder', () {
+      final mapping = mapOf([
+        jsonEncode(
+          _assistantMessage('a1', null, [
+            {'_type': 'thinking', 'text': 'hmm'},
+            {'_type': 'image', 'base64Data': 'AAA', 'mediaType': 'image/png'},
+          ]),
+        ),
+        jsonEncode({
+          ..._assistantMessage('a2', 'a1', []),
+          'message': {
+            'role': 'assistant',
+            'content': [5],
+            'timestamp': '2026-11-01T10:00:00.000Z',
+          },
+        }),
+      ]);
+      final byId = {
+        for (final entry in mapping.entries.whereType<MessageEntry>())
+          entry.id: entry.message,
+      };
+      final rich = byId['a1']! as AssistantMessage;
+      expect(rich.content[0], isA<ThinkingBlock>());
+      final image = rich.content[1] as ImageBlock;
+      expect(image.base64Data, 'AAA');
+      expect(image.mediaType, 'image/png');
+      final placeholder = byId['a2']! as AssistantMessage;
+      expect((placeholder.content.single as TextBlock).text, '5');
+    });
+  });
+
   group('file migration', () {
     late Directory dir;
 
