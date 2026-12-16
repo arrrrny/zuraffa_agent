@@ -29,15 +29,17 @@ AgentSessionDocument _session({String sessionId = 's1', int turnCount = 0}) =>
       supervisorCrashCount: 0,
     );
 
-ToolExecutionRecord _tool({String toolCallId = 't1'}) =>
-    ToolExecutionRecord.fromTrusted(
-      sessionId: 's1',
-      toolCallId: toolCallId,
-      toolName: 'search',
-      arguments: const <String, Object?>{'q': 'x'},
-      isError: false,
-      turnIndex: 1,
-    );
+ToolExecutionRecord _tool({
+  String toolCallId = 't1',
+  String sessionId = 's1',
+}) => ToolExecutionRecord.fromTrusted(
+  sessionId: sessionId,
+  toolCallId: toolCallId,
+  toolName: 'search',
+  arguments: const <String, Object?>{'q': 'x'},
+  isError: false,
+  turnIndex: 1,
+);
 
 void main() {
   tearDown(AgentXray.detach);
@@ -100,6 +102,7 @@ void main() {
     final xray = XrayTestClient.inProcess();
     expect(xray.approvals().single['status'], 'pending');
     expect(xray.approvals().single['toolName'], 'deploy');
+    expect(xray.approvals().single['id'], startsWith('approval-'));
 
     AgentXray.noteApprovalResolved(id, 'granted');
     expect(xray.approvals(), isEmpty);
@@ -148,6 +151,7 @@ void main() {
 
     final xray = XrayTestClient.inProcess();
     final streamId = xray.openStream();
+    expect(streamId, startsWith('agent-xray-stream-'));
     final first = xray.pollStream(streamId);
     expect(first, hasLength(2));
     expect(first.map((e) => e['seq']), <int>[0, 1]);
@@ -171,13 +175,58 @@ void main() {
     expect(events.last['seq'], agentXrayEventRetention + 19);
   });
 
-  test('query limit keeps the newest rows', () {
+  test('query limit keeps the newest rows and 0 keeps none', () {
     AgentXray.attach();
     AgentXray.noteTool(_tool(toolCallId: 'old'));
     AgentXray.noteTool(_tool(toolCallId: 'new'));
 
-    final rows = XrayTestClient.inProcess().tools(limit: 1);
-    expect(rows.single['toolCallId'], 'new');
+    final xray = XrayTestClient.inProcess();
+    expect(xray.tools(limit: 1).single['toolCallId'], 'new');
+    expect(xray.tools(limit: 0), isEmpty);
+  });
+
+  test('the all query carries every kind recorded so far', () {
+    AgentXray.attach();
+    AgentXray.noteSession(_session());
+    AgentXray.noteTool(_tool());
+    AgentXray.noteCost(
+      ZfaCostLedger(
+        limits: const CostBudget(maxTokens: 1, maxUsd: 1, maxRequests: 1),
+      )..recordCost(tokens: 1),
+    );
+
+    final rows = XrayTestClient.inProcess().all();
+    expect(rows, hasLength(3));
+  });
+
+  test('the same tool call id in two sessions stays two rows', () {
+    AgentXray.attach();
+    AgentXray.noteTool(_tool());
+    AgentXray.noteTool(_tool(sessionId: 's2'));
+
+    final tools = XrayTestClient.inProcess().tools();
+    expect(tools.map((tool) => tool['sessionId']), <String>['s1', 's2']);
+  });
+
+  test('cost and approval transitions are in the event stream', () {
+    AgentXray.attach();
+    AgentXray.noteCost(
+      ZfaCostLedger(
+        limits: const CostBudget(maxTokens: 10, maxUsd: 1, maxRequests: 1),
+      )..recordCost(tokens: 2),
+    );
+    final id = AgentXray.noteApprovalRequested(
+      toolName: 'deploy',
+      tier: 'high',
+      deadline: Duration.zero,
+    );
+    AgentXray.noteApprovalResolved(id, 'denied');
+
+    final xray = XrayTestClient.inProcess();
+    final kinds = xray.events().map((event) => event['kind']).toList();
+    expect(kinds, <String>['cost', 'approval', 'approval']);
+    expect(xray.approvals(), isEmpty);
+    expect(xray.approvalHistory().single['outcome'], 'denied');
   });
 
   test('nothing is retained while detached, and the client refuses', () {
@@ -208,7 +257,7 @@ void main() {
     AgentXray.noteTool(_tool());
 
     final describe = XrayTestClient.inProcess().describe();
-    expect(describe['marker'], agentXrayMarker);
+    expect(describe['marker'], 'zfa-agent-xray');
     expect(() => jsonEncode(describe), returnsNormally);
   });
 

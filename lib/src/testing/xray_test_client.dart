@@ -66,6 +66,9 @@ final class XrayTestClient {
   List<Map<String, Object?>> events({int? limit}) =>
       _rows('events', limit: limit);
 
+  /// Every recorded row of every kind.
+  List<Map<String, Object?>> all({int? limit}) => _rows('all', limit: limit);
+
   /// Opens an event stream and returns its id.
   String openStream() {
     final answer = _request('stream.open', const {});
