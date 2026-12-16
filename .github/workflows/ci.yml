@@ -30,9 +30,16 @@ jobs:
       test-concurrency: 2
 
   mutation:
+    # The scope manifest, not --auto-scope: auto-scope infers `flutter test`
+    # for this pure-Dart package and treats every discovered file as a
+    # promotion on first adoption (the committed manifest at the PR base is
+    # the promotion baseline), so the first auto-scope PR would sweep the
+    # whole 81-file scope with the wrong runner. Seeding the manifest through
+    # the ratchet and teaching auto-scope the package's `dart test` command is
+    # the follow-up that flips this input.
     uses: arrrrny/zuraffa_mutation_gate/.github/workflows/reusable-mutation.yml@dada4ec42adf05735601bfaa20c36132e92df1df
     with:
       mode: diff
-      auto-scope: true
-      auto-workspace: true
+      auto-scope: false
+      scope: mutation-scope.xml
       min-kill-rate: 100
