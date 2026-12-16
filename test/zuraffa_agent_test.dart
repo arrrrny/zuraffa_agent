@@ -2,6 +2,7 @@
 // config is validated, the lifecycle port is driven, and a failed open surfaces
 // the pi error as-is (no wrapper outcome type).
 import 'package:test/test.dart';
+import 'package:zuraffa_core/zuraffa_core.dart';
 import 'package:zuraffa_agent/zuraffa_agent.dart';
 
 void main() {
@@ -54,6 +55,34 @@ void main() {
       expect(lifecycle.calls, ['opening', 'closed']);
     });
   });
+  group('market propagation', () {
+    final market = ZfaMarketContext.fromTrusted(
+      languageTag: 'tr',
+      countryCode: 'TR',
+      currencyCode: 'TRY',
+      timeZoneId: 'Europe/Istanbul',
+      isRtl: false,
+    );
+
+    test('the market survives the entity wire form', () {
+      final config = _config().copyWith(market: market);
+      final decoded = AgentRuntimeConfig.fromWire(config.toWire()).getOrThrow();
+      expect(decoded.market, market);
+      expect(decoded.market?.currencyCode, 'TRY');
+    });
+
+    test('the factory derives the turn context from the config', () {
+      final factory = AgentRuntimeFactory(
+        config: _config().copyWith(market: market),
+        ports: _ports(),
+      );
+      expect(factory.market, market);
+      final ctx = ZfaContext.root();
+      expect(factory.contextFor(ctx).market, market);
+      expect(factory.contextFor(ctx).textDirection, 'ltr');
+    });
+  });
+
   group('pi bridge export', () {
     test('the pi construction seam is exported from src/pi_bridge/', () {
       // Issue #236: the public surface exposes the seam homed under

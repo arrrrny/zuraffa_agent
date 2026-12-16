@@ -37,6 +37,7 @@ import 'package:zorphy_annotation/zorphy_annotation.dart';
 import '../domain/entities/agent_session_document/agent_session_document.dart';
 import '../domain/intents/agent_turn_intent.dart';
 import 'agent_isolate_worker.dart';
+import 'app_lifecycle.dart';
 
 /// Wraps an [AgentIsolateWorker] in the durable kernel's WAL + supervisor.
 final class AgentSupervisorRunner {
@@ -59,6 +60,8 @@ final class AgentSupervisorRunner {
     this.restartLimit = 5,
     int recoveryBound = 64,
     this.compactionThreshold = 64,
+    this.retryAttempts = 1,
+    this.flightRecorder,
     Future<void> Function(Object input)? runTurn,
   }) : _worker = worker,
        _store = store,
@@ -90,13 +93,46 @@ final class AgentSupervisorRunner {
   /// compacted.
   final int compactionThreshold;
 
+  /// How many attempts one supervised side effect gets (the first included).
+  ///
+  /// The default of one disables retrying: a prompt is not idempotent, so a
+  /// host opts in only for effects it knows are safe to re-run. The retry
+  /// layer sits in the kernel middleware stack beside dedupe and policy.
+  final int retryAttempts;
+
+  /// The incident timeline every supervised intent and failure is recorded on,
+  /// or `null` for none.
+  final ZfaFlightRecorder? flightRecorder;
+
   late final ZfaSupervisor _supervisor;
   late final ZfaWalJournal _journal;
+
+  /// The kernel middleware every supervised side effect runs through
+  /// (issue #279): a duplicate in-flight intent is collapsed, a suspended
+  /// runner is denied, and a retryable failure may be retried.
+  late final ZfaPipeline<ZorphyIntentBase, void> _middleware =
+      ZfaPipeline<ZorphyIntentBase, void>(
+        middlewares: [
+          DedupeMiddleware<ZorphyIntentBase, void>(),
+          PolicyMiddleware<ZorphyIntentBase, void>(
+            decide: (intent, ctx) => _suspended
+                ? AppFailure.cancelled(
+                    message: 'agent supervisor suspended by app lifecycle',
+                  )
+                : null,
+          ),
+          RetryMiddleware<ZorphyIntentBase, void>(
+            maxAttempts: retryAttempts,
+            retryOn: (failure) => failure is! CancelledFailure,
+          ),
+        ],
+      );
   final Map<String, _Binding> _bindings = <String, _Binding>{};
   Future<void> _tail = Future<void>.value();
   int _committedSinceCompaction = 0;
   int _crashCount;
   int _turnIndex = 0;
+  bool _suspended = false;
 
   /// The worker this runner supervises.
   AgentIsolateWorker get worker => _worker;
@@ -110,6 +146,50 @@ final class AgentSupervisorRunner {
   /// The projected consecutive-crash count (mirrors
   /// [AgentSessionDocument.supervisorCrashCount]).
   int get crashCount => _crashCount;
+
+  /// Whether a lifecycle suspend is holding new turns.
+  bool get isSuspended => _suspended;
+
+  /// Handles one app-lifecycle transition (issue #279).
+  ///
+  /// This is the hook a Flutter host forwards `AppLifecycleListener`'s
+  /// `onStateChange` to: a foreground state resumes, every other state
+  /// checkpoints. Backgrounding is not a crash: the aborted turn settles
+  /// through the normal cancelled path.
+  Future<void> handleAppLifecycleState(ZfaAppLifecycleState state) async {
+    if (state.isForeground) {
+      resumeLifecycle();
+      return;
+    }
+    await suspendForLifecycle();
+  }
+
+  /// Suspends the runner and checkpoints the WAL (issue #279).
+  ///
+  /// No new turn starts while suspended, the active pi turn is aborted
+  /// cooperatively through the worker, the in-flight dispatch is awaited, and
+  /// the journal is flushed to durable media. Idempotent.
+  Future<void> suspendForLifecycle() async {
+    if (_suspended) return;
+    _suspended = true;
+    final inFlight = _tail;
+    _worker.abort('app lifecycle suspended');
+    await inFlight;
+    await _journal.flush();
+  }
+
+  /// Resumes the runner after [suspendForLifecycle].
+  ///
+  /// It does not re-drive anything: pending WAL records replay only through
+  /// [recover], which the host calls when it decides the session continues.
+  void resumeLifecycle() {
+    _suspended = false;
+  }
+
+  /// Waits for every queued WAL append and fsyncs the storage when it can.
+  ///
+  /// The checkpoint half of [suspendForLifecycle], usable on its own.
+  Future<void> checkpoint() => _journal.flush();
 
   /// Runs [input] as one supervised prompt turn.
   ///
@@ -158,7 +238,12 @@ final class AgentSupervisorRunner {
     _supervisor.registerUseCase<ZorphyIntentBase, void>(
       intentName: intentName,
       decodeIntent: decodeIntent,
-      useCase: _SideEffectUseCase(intentName, _bindings),
+      useCase: _SideEffectUseCase(
+        intentName,
+        _bindings,
+        _middleware,
+        flightRecorder,
+      ),
     );
     return true;
   }
@@ -392,6 +477,11 @@ final class AgentSupervisorRunner {
     _tail = gate.future;
     await previous;
     try {
+      if (_suspended) {
+        throw AppFailure.cancelled(
+          message: 'agent supervisor suspended by app lifecycle',
+        );
+      }
       return await action();
     } finally {
       gate.complete();
@@ -409,10 +499,17 @@ final class _Binding {
 
 /// The use case the supervisor runs: delegates to the intent's bound effect.
 final class _SideEffectUseCase extends ZfaUseCase<ZorphyIntentBase, void> {
-  _SideEffectUseCase(this._intentName, this._bindings);
+  _SideEffectUseCase(
+    this._intentName,
+    this._bindings,
+    this._middleware,
+    this._flightRecorder,
+  );
 
   final String _intentName;
   final Map<String, _Binding> _bindings;
+  final ZfaPipeline<ZorphyIntentBase, void> _middleware;
+  final ZfaFlightRecorder? _flightRecorder;
 
   /// Keeps the [Result] channel single-layered.
   ///
@@ -450,7 +547,39 @@ final class _SideEffectUseCase extends ZfaUseCase<ZorphyIntentBase, void> {
             '$_intentName (${intent.runtimeType}).',
       );
     }
-    await binding.sideEffect(intent);
-    return Result<void, AppFailure>.ok(null);
+    _flightRecorder?.recordIntent(
+      intent,
+      traceId: context.traceId,
+      spanId: context.spanId,
+      name: _intentName,
+    );
+    final result = await _middleware.run(
+      intent,
+      context,
+      handler: (intent, ctx) async {
+        try {
+          await binding.sideEffect(intent);
+          return Result<void, AppFailure>.ok(null);
+        } on AppFailure catch (failure) {
+          _recordFailure(failure, ctx);
+          return Result<void, AppFailure>.err(failure);
+        } on Object catch (error, stackTrace) {
+          final failure = AppFailure.from(error, stackTrace);
+          _recordFailure(failure, ctx);
+          return Result<void, AppFailure>.err(failure);
+        }
+      },
+    );
+    if (result.isErr) throw result.errorOrNull!;
+    return result;
+  }
+
+  void _recordFailure(AppFailure failure, ZfaContext context) {
+    _flightRecorder?.recordFailure(
+      failure,
+      traceId: context.traceId,
+      spanId: context.spanId,
+      name: _intentName,
+    );
   }
 }

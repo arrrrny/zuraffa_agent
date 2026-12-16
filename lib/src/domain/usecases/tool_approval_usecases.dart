@@ -17,19 +17,17 @@
 /// already produced.
 library;
 
-import 'package:zuraffa_core/zuraffa_core.dart'
-    show AppFailure, Result, ZfaContext;
+import 'package:zuraffa_core/zuraffa_core.dart' show ZfaContext, ZfaUseCase;
 
 import '../../pi_bridge/pi_tool_wire_bridge.dart';
 import '../intents/tool_approval_intent.dart';
-import 'agent_usecase.dart';
 
 /// Resolves a pending ask-user gate on [bridge] as approved.
 ///
 /// The use case answers `true` when a parked gate was resolved and `false`
 /// when [ApproveToolIntent.toolCallId] names no pending call (a stale or
 /// duplicated click is a no-op, never a crash).
-final class ApproveToolUseCase extends AgentUseCase<ApproveToolIntent, bool> {
+final class ApproveToolUseCase extends ZfaUseCase<ApproveToolIntent, bool> {
   /// Creates the use case over [bridge].
   ///
   /// [rememberForSession] promotes the approved tool to auto-approval for the
@@ -43,15 +41,12 @@ final class ApproveToolUseCase extends AgentUseCase<ApproveToolIntent, bool> {
   final bool rememberForSession;
 
   @override
-  Future<Result<bool, AppFailure>> execute(
-    ApproveToolIntent intent,
-    ZfaContext ctx,
-  ) async {
+  Future<bool> execute(ApproveToolIntent intent, ZfaContext ctx) async {
     if (!bridge.pendingApprovals.contains(intent.toolCallId)) {
-      return Result<bool, AppFailure>.ok(false);
+      return false;
     }
     bridge.approve(intent.toolCallId, rememberForSession: rememberForSession);
-    return Result<bool, AppFailure>.ok(true);
+    return true;
   }
 }
 
@@ -59,7 +54,7 @@ final class ApproveToolUseCase extends AgentUseCase<ApproveToolIntent, bool> {
 ///
 /// The use case answers `true` when a parked gate was resolved and `false`
 /// when [RejectToolIntent.toolCallId] names no pending call.
-final class RejectToolUseCase extends AgentUseCase<RejectToolIntent, bool> {
+final class RejectToolUseCase extends ZfaUseCase<RejectToolIntent, bool> {
   /// Creates the use case over [bridge].
   ///
   /// [rememberForSession] promotes the rejected tool to a session denial
@@ -73,18 +68,15 @@ final class RejectToolUseCase extends AgentUseCase<RejectToolIntent, bool> {
   final bool rememberForSession;
 
   @override
-  Future<Result<bool, AppFailure>> execute(
-    RejectToolIntent intent,
-    ZfaContext ctx,
-  ) async {
+  Future<bool> execute(RejectToolIntent intent, ZfaContext ctx) async {
     if (!bridge.pendingApprovals.contains(intent.toolCallId)) {
-      return Result<bool, AppFailure>.ok(false);
+      return false;
     }
     bridge.reject(
       intent.toolCallId,
       reason: intent.reason,
       rememberForSession: rememberForSession,
     );
-    return Result<bool, AppFailure>.ok(true);
+    return true;
   }
 }

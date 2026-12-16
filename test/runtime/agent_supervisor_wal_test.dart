@@ -7,9 +7,11 @@
 @TestOn('vm')
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:test/test.dart';
+import 'package:zuraffa_core/testing.dart' show ZfaVirtualClock;
 import 'package:zuraffa_core/zuraffa_core.dart';
 import 'package:zuraffa_agent/zuraffa_agent.dart';
 
@@ -57,6 +59,8 @@ AgentSupervisorRunner _runner(
   ZfaJournalStorage? journalStorage,
   int restartLimit = 5,
   int compactionThreshold = 64,
+  int retryAttempts = 1,
+  ZfaFlightRecorder? flightRecorder,
   ZfaContext? context,
   Future<void> Function(Object input)? runTurn,
 }) => AgentSupervisorRunner(
@@ -66,6 +70,8 @@ AgentSupervisorRunner _runner(
   journalStorage: journalStorage ?? InMemoryJournalStorage(),
   restartLimit: restartLimit,
   compactionThreshold: compactionThreshold,
+  retryAttempts: retryAttempts,
+  flightRecorder: flightRecorder,
   context: context,
   runTurn: runTurn,
 );
@@ -85,6 +91,29 @@ ZorphyIntentBase _decodeSteer(Map<String, Object?> wire) =>
 
 ZorphyIntentBase _decodeAbort(Map<String, Object?> wire) =>
     AbortTurnIntent.fromWire(wire).getOrThrow();
+
+/// An intent that nominally declares its replay contract.
+///
+/// Since zuraffa_core#154 the kernel reads replay safety from
+/// [ZfaReplayDeclaringIntent], never from a side flag or from a bare
+/// `replaySafe` getter, so a generated intent that does not implement the
+/// interface is journaled as the crash fence even when its archetype says
+/// `replaySafe: true`. This wrapper is the declaring form the replay proofs
+/// exercise.
+final class _ReplayDeclaring implements ZfaReplayDeclaringIntent {
+  const _ReplayDeclaring(this.intent);
+
+  final ZorphyIntentBase intent;
+
+  @override
+  bool get replaySafe => true;
+
+  @override
+  String toString() => intent.toString();
+}
+
+ZorphyIntentBase _decodeSteerDeclaringReplay(Map<String, Object?> wire) =>
+    _ReplayDeclaring(SteerAgentIntent.fromWire(wire).getOrThrow());
 
 /// A storage whose commit silently does nothing: the record stays pending, so
 /// the receipt read back is not committed.
@@ -131,6 +160,40 @@ final class _FileJournalSegment implements ZfaJournalSegment {
     await temporary.writeAsBytes(bytes, flush: true);
     await temporary.rename(file.path);
   }
+
+  @override
+  Future<void> appendBytes(List<int> bytes) async {
+    await file.writeAsBytes(bytes, mode: FileMode.append);
+  }
+
+  @override
+  Future<void> fsync() async {}
+
+  @override
+  Future<void> close() async {}
+}
+
+/// A segment that records the durability calls a lifecycle checkpoint makes.
+final class _CountingSegment implements ZfaJournalSegment {
+  final InMemoryJournalSegment _inner = InMemoryJournalSegment();
+  int fsyncs = 0;
+
+  @override
+  Future<List<int>> readBytes() => _inner.readBytes();
+
+  @override
+  Future<void> writeBytes(List<int> bytes) => _inner.writeBytes(bytes);
+
+  @override
+  Future<void> appendBytes(List<int> bytes) => _inner.appendBytes(bytes);
+
+  @override
+  Future<void> fsync() async {
+    fsyncs++;
+  }
+
+  @override
+  Future<void> close() => _inner.close();
 }
 
 void main() {
@@ -203,7 +266,7 @@ void main() {
     await runner.supervise(
       intentName: 'steer_agent',
       wirePayload: _steerPayload(),
-      decodeIntent: _decodeSteer,
+      decodeIntent: _decodeSteerDeclaringReplay,
       sideEffect: (intent) async {
         calls++;
         if (calls == 1) {
@@ -229,7 +292,7 @@ void main() {
         first.supervise(
           intentName: 'steer_agent',
           wirePayload: _steerPayload(),
-          decodeIntent: _decodeSteer,
+          decodeIntent: _decodeSteerDeclaringReplay,
           sideEffect: (intent) async {
             calls++;
             throw AppFailure.unexpected(message: 'always crashes');
@@ -244,7 +307,7 @@ void main() {
       expect(
         reopened.bind(
           intentName: 'steer_agent',
-          decodeIntent: _decodeSteer,
+          decodeIntent: _decodeSteerDeclaringReplay,
           sideEffect: (intent) async {
             calls++;
           },
@@ -456,5 +519,168 @@ void main() {
     );
     await expectLater(reopened.recover(), throwsA(isA<InterruptedFailure>()));
     expect(calls, 1);
+  });
+
+  group('lifecycle checkpoint', () {
+    test('backgrounding flushes the WAL and holds new turns', () async {
+      final storage = _CountingSegment();
+      final runner = _runner(
+        _sessionStore(),
+        journalStorage: JsonlJournalStorage(storage),
+      );
+
+      await runner.run('hello');
+      expect(storage.fsyncs, 0);
+
+      await runner.handleAppLifecycleState(ZfaAppLifecycleState.paused);
+      expect(storage.fsyncs, 1);
+      expect(runner.isSuspended, isTrue);
+
+      await expectLater(runner.run('later'), throwsA(isA<CancelledFailure>()));
+
+      await runner.handleAppLifecycleState(ZfaAppLifecycleState.resumed);
+      expect(runner.isSuspended, isFalse);
+      await runner.run('again');
+    });
+
+    test('every non-foreground state checkpoints', () async {
+      for (final state in [
+        ZfaAppLifecycleState.inactive,
+        ZfaAppLifecycleState.hidden,
+        ZfaAppLifecycleState.paused,
+        ZfaAppLifecycleState.detached,
+      ]) {
+        final storage = _CountingSegment();
+        final runner = _runner(
+          _sessionStore(),
+          journalStorage: JsonlJournalStorage(storage),
+        );
+        await runner.handleAppLifecycleState(state);
+        expect(runner.isSuspended, isTrue, reason: state.name);
+        expect(storage.fsyncs, 1, reason: state.name);
+        await runner.handleAppLifecycleState(ZfaAppLifecycleState.resumed);
+        expect(runner.isSuspended, isFalse, reason: state.name);
+      }
+    });
+
+    test('backgrounding waits for the active turn to settle', () async {
+      final storage = _CountingSegment();
+      final started = Completer<void>();
+      final turn = Completer<void>();
+      final runner = _runner(
+        _sessionStore(),
+        journalStorage: JsonlJournalStorage(storage),
+        runTurn: (input) async {
+          started.complete();
+          await turn.future;
+        },
+      );
+
+      final run = runner.run('hello');
+      await started.future;
+
+      var suspended = false;
+      final suspend = runner.suspendForLifecycle().then((_) {
+        suspended = true;
+      });
+      await Future<void>.delayed(Duration.zero);
+      expect(suspended, isFalse);
+      expect(storage.fsyncs, 0);
+
+      turn.complete();
+      await run;
+      await suspend;
+      expect(suspended, isTrue);
+      expect(storage.fsyncs, 1);
+    });
+
+    test('resuming replays pending work only through recover', () async {
+      final segment = InMemoryJournalSegment();
+      final store = _sessionStore();
+      var calls = 0;
+      final runner = _runner(
+        store,
+        journalStorage: JsonlJournalStorage(segment),
+        runTurn: (input) async {
+          calls++;
+          throw AppFailure.unexpected(message: 'crash');
+        },
+      );
+      await expectLater(
+        runner.run('hello'),
+        throwsA(isA<InterruptedFailure>()),
+      );
+      await runner.suspendForLifecycle();
+
+      final reopened = _runner(
+        store,
+        journalStorage: JsonlJournalStorage(segment),
+        runTurn: (input) async => calls++,
+      );
+      await reopened.suspendForLifecycle();
+      await expectLater(reopened.recover(), throwsA(isA<CancelledFailure>()));
+      expect(calls, 1, reason: 'nothing replays while suspended');
+
+      reopened.resumeLifecycle();
+      await expectLater(reopened.recover(), throwsA(isA<InterruptedFailure>()));
+      expect(calls, 1);
+    });
+  });
+
+  group('kernel middleware', () {
+    test('a retryable side-effect failure is retried', () async {
+      var calls = 0;
+      final runner = _runner(
+        _sessionStore(),
+        retryAttempts: 2,
+        runTurn: (input) async {
+          calls++;
+          if (calls == 1) throw AppFailure.network(message: 'blip');
+        },
+      );
+      await runner.run('hello');
+      expect(calls, 2, reason: 'one retry inside the middleware stack');
+      expect(runner.crashCount, 0, reason: 'the retry committed the record');
+    });
+
+    test('a non-retryable failure is not retried', () async {
+      var calls = 0;
+      final runner = _runner(
+        _sessionStore(),
+        retryAttempts: 3,
+        runTurn: (input) async {
+          calls++;
+          throw AppFailure.unexpected(message: 'local verdict');
+        },
+      );
+      await expectLater(
+        runner.run('hello'),
+        throwsA(isA<InterruptedFailure>()),
+      );
+      expect(calls, 1);
+    });
+
+    test('records the intent and the failure on the flight recorder', () async {
+      final clock = ZfaVirtualClock(11);
+      final recorder = ZfaFlightRecorder(
+        clock: clock,
+        maxEntries: 32,
+        maxBytes: 1 << 16,
+      );
+      final runner = _runner(
+        _sessionStore(),
+        flightRecorder: recorder,
+        runTurn: (input) async {
+          throw AppFailure.unexpected(message: 'boom');
+        },
+      );
+      await expectLater(
+        runner.run('hello'),
+        throwsA(isA<InterruptedFailure>()),
+      );
+      final kinds = recorder.records.map((record) => record.kind).toList();
+      expect(kinds, contains(ZfaFlightRecordKind.intent));
+      expect(kinds, contains(ZfaFlightRecordKind.failure));
+    });
   });
 }

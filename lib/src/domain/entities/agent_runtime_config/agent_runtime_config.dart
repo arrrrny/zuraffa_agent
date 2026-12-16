@@ -2,6 +2,7 @@
 // Generated at: 2026-11-25T11:57:10.804138
 
 import 'package:zorphy_annotation/zorphy_annotation.dart';
+import 'package:zuraffa_core/zuraffa_core.dart' show ZfaMarketContext;
 
 part 'agent_runtime_config.zorphy.dart';
 
@@ -13,4 +14,8 @@ abstract class $AgentRuntimeConfig {
   String? get systemPrompt;
   String? get thinkingLevel;
   List<String> get toolNames;
+
+  /// The market this runtime operates in (#279): language, country, currency,
+  /// time zone and text direction as one decoupled value.
+  ZfaMarketContext? get market;
 }

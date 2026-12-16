@@ -18,6 +18,8 @@ export 'src/module/zuraffa_agent_package_module.dart';
 
 // Runtime facade + factory (FR-003).
 export 'src/runtime/agent_runtime_factory.dart';
+// Market propagation onto the turn context (issue #279).
+export 'src/runtime/market_context.dart';
 export 'src/runtime/agent_reactions.dart';
 export 'src/runtime/zuraffa_agent.dart';
 
@@ -28,6 +30,9 @@ export 'src/runtime/agent_isolate_worker.dart';
 // Durability: the isolate's turns under the kernel WAL + supervisor
 // (ZAG-012, issue #216).
 export 'src/runtime/agent_supervisor_runner.dart';
+// App-lifecycle vocabulary forwarded into the suspend/resume checkpoint
+// (issue #279), mirroring Flutter's AppLifecycleState names.
+export 'src/runtime/app_lifecycle.dart';
 // CLI + background daemon: authenticated, versioned SocketZfaLink attach
 // (ZAG-015, issue #221).
 export 'src/runtime/agent_daemon_server.dart';
@@ -73,9 +78,6 @@ export 'src/domain/entities/tool_execution_record/tool_execution_record.dart';
 export 'src/domain/policies/agent_policies.dart';
 export 'src/domain/policies/compaction_policy.dart';
 
-// The wrapper's use-case template (Result-returning body, context last).
-export 'src/domain/usecases/agent_usecase.dart';
-
 // Session maintenance use cases: compaction, branching, skills (ZAG-010,
 // issue #219).
 export 'src/domain/usecases/session_maintenance_usecases.dart';
@@ -111,6 +113,12 @@ export 'package:zorphy_annotation/zorphy_annotation.dart'
 export 'src/domain/usecases/prompt_and_steer_usecases.dart';
 // Tool-approval use cases over the generated intents (issue #218, ZAG-009).
 export 'src/domain/usecases/tool_approval_usecases.dart';
+// Session resume as zfa-generated ZfaUseCase / ZfaDurableUseCase archetypes
+// (issue #279).
+export 'src/domain/usecases/resume_session.dart';
+export 'src/domain/usecases/resume_session_durable.dart';
+// One pi turn as the kernel's stream archetype (issue #279).
+export 'src/domain/usecases/stream_agent_events_usecase.dart';
 
 // Governance entities + value objects (issue #205, constitution IX).
 export 'src/governance/entities/agent_audit_record.dart';
@@ -128,6 +136,10 @@ export 'src/governance/governance_extension.dart';
 // Observability utilities (issue #205, FR-005).
 export 'src/observability/audit_recorder.dart';
 export 'src/observability/secret_scrubber.dart';
+
+// LLM/provider resilience: failure normalization + guarded failover
+// (issue #279).
+export 'src/resilience/llm_resilience.dart';
 
 // Approval gate (issue #205, FR-004, pi#12-gated).
 export 'src/approvals/approval_gate.dart';

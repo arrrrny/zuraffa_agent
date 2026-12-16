@@ -6,6 +6,12 @@
 /// privateKeyHeader, slackToken, stripeLiveKey) plus email/phone for general
 /// PII. A pattern that fails to compile or a scrub that throws surfaces as a
 /// [SecretScrubberError] so the caller can fail closed (FR-003, SC-002).
+///
+/// [SecretScrubber.commerceSafe] is the variant a commerce host (a merchant
+/// agent, a receipt pipeline) uses: it keeps the same secret rules but its
+/// PII rules are shaped so a barcode, a SKU or an order id is never mistaken
+/// for a phone or a card, while real card numbers, IBANs, session cookies and
+/// `Authorization` headers are still redacted (issue #279).
 library;
 
 import '../governance/entities/redaction_rule.dart';
@@ -22,71 +28,158 @@ class SecretScrubberError implements Exception {
   String toString() => 'SecretScrubberError: $message';
 }
 
+/// Decides whether one regex match is really the PII/secret the rule names.
+///
+/// A regex alone cannot express "a digit run that passes Luhn" or "a phone
+/// number, not an EAN-13 barcode"; the validator gets the whole [input] and the
+/// [match] so it can inspect both the matched text and its surroundings (the
+/// word before an order id, for example).
+typedef _SecretMatchValidator = bool Function(String input, Match match);
+
 /// Scrubs secret-like substrings out of a payload before it is persisted or
 /// sent to a model/provider (FR-005).
 class SecretScrubber {
   final List<RedactionRule> rules;
 
-  /// Compiled patterns, paired with their rule. Built once at construction so
-  /// a bad pattern fails at construction rather than mid-scrub.
-  final List<(RedactionRule, RegExp)> _compiled;
+  /// Compiled patterns, paired with their rule and optional validator. Built
+  /// once at construction so a bad pattern fails at construction rather than
+  /// mid-scrub.
+  final List<(RedactionRule, RegExp, _SecretMatchValidator?)> _compiled;
 
-  SecretScrubber({required this.rules}) : _compiled = _compile(rules);
+  SecretScrubber({required this.rules})
+    : _compiled = _compile(rules, const <String, _SecretMatchValidator>{});
+
+  SecretScrubber._({
+    required this.rules,
+    required Map<String, _SecretMatchValidator> validators,
+  }) : _compiled = _compile(rules, validators);
 
   /// The default rule set: spec 109's six secret patterns plus email/phone.
-  factory SecretScrubber.defaults() => SecretScrubber(
-    rules: [
-      RedactionRule.fromTrusted(
-        name: 'aws-access-key-id',
-        pattern: r'AKIA[0-9A-Z]{16}',
-        replacement: '[REDACTED:aws-access-key-id]',
-      ),
-      RedactionRule.fromTrusted(
-        name: 'github-pat',
-        pattern: r'gh[pousr]_[A-Za-z0-9]{36,}',
-        replacement: '[REDACTED:github-pat]',
-      ),
-      RedactionRule.fromTrusted(
-        name: 'jwt',
-        pattern: r'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+',
-        replacement: '[REDACTED:jwt]',
-      ),
-      RedactionRule.fromTrusted(
-        name: 'private-key-header',
-        pattern: r'-----BEGIN [A-Z ]*PRIVATE KEY-----',
-        replacement: '[REDACTED:private-key-header]',
-      ),
-      RedactionRule.fromTrusted(
-        name: 'slack-token',
-        pattern: r'xox[abprs]-[A-Za-z0-9-]{10,}',
-        replacement: '[REDACTED:slack-token]',
-      ),
-      RedactionRule.fromTrusted(
-        name: 'stripe-live-key',
-        pattern: r'[sr]k_live_[A-Za-z0-9]{20,}',
-        replacement: '[REDACTED:stripe-live-key]',
-      ),
-      RedactionRule.fromTrusted(
-        name: 'email',
-        pattern: r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}',
-        replacement: '[REDACTED:email]',
-      ),
-      // Deliberately broad: a conservative default that also matches benign
-      // long digit runs (order IDs, epoch timestamps). Hosts that need tighter
-      // PII matching should construct SecretScrubber with their own rules.
-      RedactionRule.fromTrusted(
-        name: 'phone',
-        pattern: r'\+?\d[\d\s().-]{7,}\d',
-        replacement: '[REDACTED:phone]',
-      ),
-    ],
+  factory SecretScrubber.defaults() => SecretScrubber._(
+    rules: _baseRules(),
+    validators: <String, _SecretMatchValidator>{'phone': _plausiblePhone},
   );
 
-  static List<(RedactionRule, RegExp)> _compile(List<RedactionRule> rules) {
-    final compiled = <(RedactionRule, RegExp)>[];
+  /// The commerce-safe rule set (issue #279).
+  ///
+  /// It starts from the default rules and adds boundary-aware rules for the
+  /// values a commerce payload carries: payment cards (Luhn-checked), CVVs,
+  /// IBANs (mod-97 checked), session cookies, and `Authorization` /
+  /// `Bearer` headers. Its phone rule only matches structured numbers, so an
+  /// EAN-13/UPC barcode, a numeric SKU or an order id survives untouched.
+  factory SecretScrubber.commerceSafe() => SecretScrubber._(
+    rules: [
+      ..._baseRules(),
+      RedactionRule.fromTrusted(
+        name: 'payment-card',
+        pattern: r'(?<![\dA-Za-z])(?:\d[ -]?){12,18}\d(?![\dA-Za-z])',
+        replacement: '[REDACTED:payment-card]',
+      ),
+      RedactionRule.fromTrusted(
+        name: 'cvv',
+        pattern: r'(?i)\b(cvv2?|cvc2?|csc|security code|card verification (?:code|value))\s*[:=#-]?\s*\d{3,4}\b',
+        replacement: r'$1: [REDACTED:cvv]',
+      ),
+      RedactionRule.fromTrusted(
+        name: 'iban',
+        pattern: r'(?<![\w])[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){2,7}(?:[ ]?[A-Z0-9]{1,4})?(?![\w])',
+        replacement: '[REDACTED:iban]',
+      ),
+      RedactionRule.fromTrusted(
+        name: 'session-cookie',
+        pattern: r'(?i)\b(session(?:_?id)?|jsessionid|phpsessid|connect\.sid|sid|auth(?:_token)?|csrf(?:_token)?)\s*=\s*[^;\s,]{8,}',
+        replacement: r'$1=[REDACTED:session-cookie]',
+      ),
+      RedactionRule.fromTrusted(
+        name: 'authorization-header',
+        pattern: r'(?i)\b(authorization|proxy-authorization)\s*[:=]\s*(?:bearer|basic|token|digest)?\s*[A-Za-z0-9._~+/=-]{8,}',
+        replacement: r'$1: [REDACTED:authorization]',
+      ),
+      RedactionRule.fromTrusted(
+        name: 'bearer-token',
+        pattern: r'(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{8,}',
+        replacement: '[REDACTED:authorization]',
+      ),
+    ],
+    validators: <String, _SecretMatchValidator>{
+      'phone': _plausiblePhone,
+      'payment-card': _validPaymentCard,
+      'iban': _validIban,
+    },
+  );
+
+  /// The shared secret/PII rules both factories start from.
+  ///
+  /// The phone pattern is boundary-aware (issue #279): a bare digit run with
+  /// no phone structure is never a match, so an EAN-13/UPC barcode, a numeric
+  /// SKU or an order id is preserved. Only a `+`-prefixed international
+  /// number, a parenthesized area code, or a separator-grouped number is
+  /// considered, and [_plausiblePhone] then rejects the ones whose surrounding
+  /// label says they are an identifier.
+  static List<RedactionRule> _baseRules() => [
+    RedactionRule.fromTrusted(
+      name: 'aws-access-key-id',
+      pattern: r'AKIA[0-9A-Z]{16}',
+      replacement: '[REDACTED:aws-access-key-id]',
+    ),
+    RedactionRule.fromTrusted(
+      name: 'github-pat',
+      pattern: r'gh[pousr]_[A-Za-z0-9]{36,}',
+      replacement: '[REDACTED:github-pat]',
+    ),
+    RedactionRule.fromTrusted(
+      name: 'jwt',
+      pattern: r'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+',
+      replacement: '[REDACTED:jwt]',
+    ),
+    RedactionRule.fromTrusted(
+      name: 'private-key-header',
+      pattern: r'-----BEGIN [A-Z ]*PRIVATE KEY-----',
+      replacement: '[REDACTED:private-key-header]',
+    ),
+    RedactionRule.fromTrusted(
+      name: 'slack-token',
+      pattern: r'xox[abprs]-[A-Za-z0-9-]{10,}',
+      replacement: '[REDACTED:slack-token]',
+    ),
+    RedactionRule.fromTrusted(
+      name: 'stripe-live-key',
+      pattern: r'[sr]k_live_[A-Za-z0-9]{20,}',
+      replacement: '[REDACTED:stripe-live-key]',
+    ),
+    RedactionRule.fromTrusted(
+      name: 'email',
+      pattern: r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}',
+      replacement: '[REDACTED:email]',
+    ),
+    // Boundary-aware: `+` international, a parenthesized area code, or a
+    // separator-grouped number. A plain digit run (barcode, SKU, order id)
+    // never matches, and the validator below rejects identifier contexts.
+    RedactionRule.fromTrusted(
+      name: 'phone',
+      pattern: r'(?<![\w+])(?:\+\d[\d\s().-]{5,18}\d|\(?\d{1,4}\)?[\s.-]\d[\d\s.-]{4,13}\d)(?![\w])',
+      replacement: '[REDACTED:phone]',
+    ),
+  ];
+
+  static List<(RedactionRule, RegExp, _SecretMatchValidator?)> _compile(
+    List<RedactionRule> rules,
+    Map<String, _SecretMatchValidator> validators,
+  ) {
+    final compiled = <(RedactionRule, RegExp, _SecretMatchValidator?)>[];
     for (final rule in rules) {
       try {
-        compiled.add((rule, RegExp(rule.pattern)));
+        // ECMAScript has no inline flag group; `(?i)` at the start is this
+        // scrubber's spelling for a case-insensitive rule (issue #279).
+        final inlineCaseInsensitive = rule.pattern.startsWith('(?i)');
+        final source = inlineCaseInsensitive
+            ? rule.pattern.substring(4)
+            : rule.pattern;
+        compiled.add((
+          rule,
+          RegExp(source, caseSensitive: !inlineCaseInsensitive),
+          validators[rule.name],
+        ));
       } on FormatException catch (e) {
         throw SecretScrubberError(
           'invalid pattern for rule "${rule.name}"',
@@ -99,8 +192,14 @@ class SecretScrubber {
 
   /// Whether [payload] contains any secret-like substring.
   bool matches(String payload) {
-    for (final (_, pattern) in _compiled) {
-      if (pattern.hasMatch(payload)) return true;
+    for (final (_, pattern, validator) in _compiled) {
+      if (validator == null) {
+        if (pattern.hasMatch(payload)) return true;
+      } else if (pattern
+          .allMatches(payload)
+          .any((match) => validator(payload, match))) {
+        return true;
+      }
     }
     return false;
   }
@@ -111,12 +210,127 @@ class SecretScrubber {
   String scrub(String payload) {
     try {
       var out = payload;
-      for (final (rule, pattern) in _compiled) {
-        out = out.replaceAllMapped(pattern, (_) => rule.replacement);
+      for (final (rule, pattern, validator) in _compiled) {
+        out = out.replaceAllMapped(pattern, (match) {
+          if (validator != null && !validator(out, match)) {
+            return match.group(0)!;
+          }
+          return _expand(rule.replacement, match);
+        });
       }
       return out;
     } on Object catch (e) {
       throw SecretScrubberError('scrub failed', cause: e);
     }
+  }
+
+  /// Expands `$1`-style group references in a replacement against [match].
+  ///
+  /// Rules that redact only part of a match (a `CVV:` label, a cookie name)
+  /// keep the label by referencing its group; a rule without references is
+  /// unchanged.
+  static String _expand(String template, Match match) {
+    if (!template.contains(r'$')) return template;
+    return template.replaceAllMapped(RegExp(r'\$(\d+)'), (reference) {
+      final index = int.parse(reference.group(1)!);
+      if (index > match.groupCount) return reference.group(0)!;
+      return match.group(index) ?? '';
+    });
+  }
+
+  /// Rejects a phone-shaped match that is really an identifier.
+  ///
+  /// The digit count must be a real phone length (7–15) and the label before
+  /// the match must not name an order, SKU, barcode or other identifier: an
+  /// order id like `ORDER-2024-000123456` matches the separator-grouped shape,
+  /// but its `ORDER` label says what it is.
+  static bool _plausiblePhone(String input, Match match) {
+    final raw = match.group(0)!;
+    final digits = _digitsOf(raw);
+    if (digits.length < 7 || digits.length > 15) return false;
+    // A date or a decimal amount has phone-like separators but is not a phone.
+    if (_dateLike.hasMatch(raw.trim()) || _decimalLike.hasMatch(raw.trim())) {
+      return false;
+    }
+    final before = _precedingWord(input, match.start);
+    return !_identifierLabel.hasMatch(before);
+  }
+
+  /// A calendar-shaped run (`2024-06-01`, `01/06/2024`).
+  static final RegExp _dateLike = RegExp(
+    r'^(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4})$',
+  );
+
+  /// A decimal amount (`1234567.89`): separated digit groups, tiny tail.
+  static final RegExp _decimalLike = RegExp(r'^\d+[.]\d{1,2}$');
+
+  /// The labels that mark a number as an identifier, never a phone.
+  static final RegExp _identifierLabel = RegExp(
+    r'(order|sku|upc|ean|isbn|gtin|ref|invoice|batch|lot|serial|tracking|'
+    r'id|code|no|number|#)\s*[:#-]?\s*$',
+    caseSensitive: false,
+  );
+
+  /// Accepts a payment card: 13–19 digits passing Luhn.
+  ///
+  /// A bare 13-digit run is only treated as a card when it carries card
+  /// context or separators, because an EAN-13 barcode is exactly that shape
+  /// and ~1 in 10 barcodes passes Luhn by chance. Longer bare runs (15/16/19
+  /// digits) are card-shaped enough to check on Luhn alone.
+  static bool _validPaymentCard(String input, Match match) {
+    final raw = match.group(0)!;
+    final digits = _digitsOf(raw);
+    if (digits.length < 13 || digits.length > 19) return false;
+    final structured = raw.contains(' ') || raw.contains('-');
+    final context = _precedingWord(input, match.start);
+    final cardContext = RegExp(
+      r'(card|pan|cc|visa|mastercard|amex|discover|jcb|unionpay|credit)',
+      caseSensitive: false,
+    ).hasMatch(context);
+    if (!structured && !cardContext && digits.length < 15) return false;
+    return _luhn(digits);
+  }
+
+  /// Accepts an IBAN: 15–34 chars whose mod-97 remainder is 1.
+  static bool _validIban(String input, Match match) {
+    final iban = match.group(0)!.replaceAll(' ', '');
+    if (iban.length < 15 || iban.length > 34) return false;
+    // Move the first four chars to the end, map letters to 10..35, mod 97.
+    final rearranged = iban.substring(4) + iban.substring(0, 4);
+    final buffer = StringBuffer();
+    for (final unit in rearranged.codeUnits) {
+      final char = String.fromCharCode(unit);
+      final value = int.tryParse(char);
+      buffer.write(value ?? (unit - 55));
+    }
+    var remainder = 0;
+    for (final digit in buffer.toString().split('')) {
+      remainder = (remainder * 10 + int.parse(digit)) % 97;
+    }
+    return remainder == 1;
+  }
+
+  static String _digitsOf(String value) => value.replaceAll(RegExp(r'\D'), '');
+
+  /// The word (and separator) immediately before [offset], lower-cased.
+  static String _precedingWord(String input, int offset) {
+    final start = offset > 24 ? offset - 24 : 0;
+    return input.substring(start, offset);
+  }
+
+  /// The Luhn checksum over a digit-only string.
+  static bool _luhn(String digits) {
+    var sum = 0;
+    var double = false;
+    for (var i = digits.length - 1; i >= 0; i--) {
+      var value = digits.codeUnitAt(i) - 48;
+      if (double) {
+        value *= 2;
+        if (value > 9) value -= 9;
+      }
+      sum += value;
+      double = !double;
+    }
+    return digits.isNotEmpty && sum % 10 == 0;
   }
 }
