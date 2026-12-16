@@ -1,10 +1,11 @@
 # zuraffa_agent_platform_interface
 
-Method-channel implementation of the `zuraffa_agent` `AgentPlatform`
-seam (spec 115): bridges the federated platform packages
-(`zuraffa_agent_android`, `zuraffa_agent_ios`, `zuraffa_agent_macos`)
-to the shared channel contract.
+The platform contract of the `zuraffa_agent` federated plugin (spec 115):
+a token-verified `PlatformInterface` over the `dev.zuraffa/agent_platform`
+method channel, held in a resettable `ZfaPlatformPortRegistry`
+(`zuraffa_core#362`), plus the certified fake and conformance checks in
+`testing.dart`.
 
-Host apps normally depend on the app-facing `zuraffa_agent` package
-and register the federated adapter for their platform — this package
-is the shared implementation those adapters ship through.
+Host apps normally depend on the app-facing `zuraffa_agent` package, and
+the Flutter plugin registrant endorses the OS package for their platform;
+this package is the shared contract those adapters implement.

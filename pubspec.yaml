@@ -56,3 +56,16 @@ dev_dependencies:
   lints: ^6.1.0
   mocktail: ^1.0.5
   test: ^1.25.0
+# Endorsed federated implementations (spec 115, zuraffa_codegen#751): when a
+# Flutter app depends on this package, the Flutter tool resolves the matching
+# OS package through `default_package`. The package itself stays pure Dart, so
+# `dart pub get` never needs the Flutter SDK.
+flutter:
+  plugin:
+    platforms:
+      android:
+        default_package: zuraffa_agent_android
+      ios:
+        default_package: zuraffa_agent_ios
+      macos:
+        default_package: zuraffa_agent_macos

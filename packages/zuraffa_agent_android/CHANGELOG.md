@@ -1,3 +1,9 @@
+## 8.0.0-dev.5 - 2026-12-16
+
+- v8 lockstep: `sdk: ^3.14.0`, the canonical endorsed federated layout
+  (`implements: zuraffa_agent`, zuraffa_codegen#751), and `registerWith()`
+  binding through the kernel `ZfaPlatformPortRegistry` (zuraffa_core#362).
+
 ## 7.6.1 - 2026-11-20
 
 - Fleet alignment to 7.6.1 and pub.dev 160/160 pana compliance.

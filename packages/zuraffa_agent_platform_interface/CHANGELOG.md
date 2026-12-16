@@ -1,3 +1,11 @@
+## 8.0.0-dev.5 - 2026-12-16
+
+- v8 lockstep: `sdk: ^3.14.0`, `zuraffa_core: ^8.0.0-dev.41`, and the canonical
+  `zfa plugin` federated layout (zuraffa_codegen#751): a token-verified
+  `PlatformInterface` contract held in a `ZfaPlatformPortRegistry`
+  (zuraffa_core#362), a typed platform failure with a kernel-classified
+  mapper, and the certified fake + conformance checks in `testing.dart`.
+
 ## 7.6.1 - 2026-11-20
 
 - Fleet alignment to 7.6.1 and pub.dev 160/160 pana compliance.
