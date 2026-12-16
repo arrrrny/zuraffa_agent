@@ -329,6 +329,41 @@ void main() {
       expect(decodedTurn.valueOrNull, turn);
     },
   );
+  test('resumeFor reports a cancelled context as a typed err', () async {
+    final opened = await _openSession('${dir.path}/session.jsonl');
+    addTearDown(opened.storage.close);
+    await opened.session.appendMessage(UserMessage.text('hello'));
+    final leaf = (await opened.session.getBranch()).first.id;
+    final sync = _sync(opened.session, _store());
+    final token = CancellationToken()..cancel('operator stop');
+
+    final result = await sync.resumeFor(
+      ResumeSessionIntent(sessionId: 's1', leafEntryId: leaf),
+      ZfaContext.root(cancellation: token),
+    );
+
+    expect(result.isErr, isTrue);
+    expect(result.errorOrNull, isA<CancelledFailure>());
+  });
+
+  test('resumeFor contains a projection failure as a typed err', () async {
+    final opened = await _openSession('${dir.path}/session.jsonl');
+    addTearDown(opened.storage.close);
+    await opened.session.appendMessage(UserMessage.text('hello'));
+    final leaf = (await opened.session.getBranch()).first.id;
+    // An empty registry: the projection cannot write its rows.
+    final sync = _sync(
+      opened.session,
+      ZfaStore(registry: ZfaTypeRegistry()),
+    );
+
+    final result = await sync.resumeFor(
+      ResumeSessionIntent(sessionId: 's1', leafEntryId: leaf),
+      ZfaContext.root(),
+    );
+
+    expect(result.isErr, isTrue);
+  });
 }
 
 Future<({Session session, JsonlSessionStorage storage})> _openSession(
