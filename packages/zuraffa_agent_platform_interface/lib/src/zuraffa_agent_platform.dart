@@ -51,10 +51,10 @@ ZuraffaAgentPlatformPort get zuraffaAgentPlatform =>
 
 /// Validates a secure-store key before any platform call (spec 115 FR-003).
 ///
-/// Throws [ArgumentError] for an empty, whitespace-only or NUL-carrying key;
-/// the channel is never reached for one.
+/// Throws [ArgumentError] for an empty, whitespace-only, untrimmed or
+/// NUL-carrying key; the channel is never reached for one.
 void validateSecureStoreKey(String key) {
-  if (key.trim().isEmpty || key.contains('\u0000')) {
+  if (key.trim().isEmpty || key != key.trim() || key.contains('\u0000')) {
     throw ArgumentError.value(
       key,
       'key',

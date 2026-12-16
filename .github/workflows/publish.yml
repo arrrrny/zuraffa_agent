@@ -170,8 +170,8 @@ jobs:
         # Fleet mono-version policy (PUBLISH.md): one version number across the
         # five packages. Every pubspec is checked — a member left behind either
         # publishes a stale version under the new tag, or fails on its own
-        # `zuraffa_agent: ^<version>` constraint AFTER the root is already
-        # uploaded and immutable.
+        # `zuraffa_agent_platform_interface: ^<version>` constraint AFTER the
+        # root is already uploaded and immutable.
         run: |
           want=""
           if [ "$GITHUB_EVENT_NAME" = "push" ]; then

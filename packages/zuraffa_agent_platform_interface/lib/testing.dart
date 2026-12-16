@@ -107,10 +107,7 @@ final class ZuraffaAgentPlatformConformanceSubject
 
   @override
   Future<Result<Object?, AppFailure>> invoke(ZfaContext context) =>
-      const ZfaPlatformCallGuard().run(
-        () => _platform.getAgentHome(context),
-        context: context,
-      );
+      _platform.getAgentHome(context);
 
   @override
   Map<Object, String> get platformErrors => <Object, String>{

@@ -37,12 +37,16 @@
 1. Bump `version` in the root `pubspec.yaml` (+ CHANGELOG entry; the
    federated packages get their own `CHANGELOG.md`).
 2. `git checkout -b publish-<version>`
-3. Check the members declare the release versions (`zuraffa_agent: ^<version>`,
-   `zuraffa_agent_platform_interface: ^<version>`); local development rides on
-   `dependency_overrides` (dev-only — never commit them: pub does not strip
+3. Check the members declare the release version
+   (`zuraffa_agent_platform_interface: ^<version>`); the `packages/` workspace
+   resolves the siblings by path, so local development needs no
+   `dependency_overrides` (still never commit one: pub does not strip
    overrides from the archive, it only ignores them in hosted packages, so a
    committed path override ships as polluted metadata). Confirm no
-   `publish_to: none` is left anywhere in the fleet.
+   `publish_to: none` is left on a package being published (the workspace root
+   `packages/pubspec.yaml` and the non-published
+   `zuraffa_agent_verification` / `zuraffa_agent_workspace` members are
+   deliberately `publish_to: none`).
 4. Commit (pub requires a clean, committed tree), push.
 5. Publish in the order above (`flutter pub publish --force`), waiting for
    each new version to propagate on pub.dev before dependents resolve.
