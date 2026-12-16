@@ -327,6 +327,27 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: The coverage floor never goes down (base-branch ratchet)
+        # test/coverage_floor_ratchet_test.dart guards the in-repo high-water
+        # mark, but the floor and that mark live in the same commit: one edit
+        # could lower both and pass. Compare against what the base branch
+        # actually committed, so a PR can only raise the floor.
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if ! git fetch --no-tags --depth=1 origin "$BASE_REF"; then
+            echo "::warning::could not fetch $BASE_REF; skipping the base-floor comparison"
+            exit 0
+          fi
+          base="$(git show FETCH_HEAD:coverage-floor.txt 2>/dev/null || echo 0)"
+          current="$(cat coverage-floor.txt)"
+          if ! awk -v base="$base" -v current="$current" \
+              'BEGIN { exit !(current + 0 >= base + 0) }'; then
+            echo "::error::coverage floor lowered: $BASE_REF has $base, this PR has $current"
+            exit 1
+          fi
+          echo "coverage floor: $BASE_REF=$base current=$current (ok)"
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           # Pinned like the format gate: the coverage package's VM coverage

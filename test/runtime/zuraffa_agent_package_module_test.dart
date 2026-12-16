@@ -14,6 +14,6 @@ void main() {
 
     final builder = ZfaBootstrapBuilder();
     module.configure(builder);
-    expect(builder.reactionRegistrars, hasLength(1));
+    expect(builder.reactionRegistrars, contains(registerDefaultAgentReactions));
   });
 }

@@ -359,7 +359,7 @@ void main() {
       ZfaContext.root(),
     );
 
-    expect(result.isErr, isTrue);
+    expect(result.errorOrNull, isA<BoundaryViolationFailure>());
   });
 }
 

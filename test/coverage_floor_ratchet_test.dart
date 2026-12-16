@@ -24,7 +24,12 @@ import 'package:test/test.dart';
 ///
 /// Move it up in the same commit that raises `coverage-floor.txt`. It never
 /// decreases — that is the whole ratchet.
-const double recordedFloor = 90.43;
+///
+/// This constant is the local guard. Because the floor and this mark live in
+/// the same commit, one edit could lower both; CI closes that hole by reading
+/// the floor the base branch actually has (see the coverage job in
+/// `.github/workflows/pipeline.yml`) and refusing a PR that lowers it.
+const double recordedFloor = 91.6;
 
 /// The floor the gate is handed, as committed.
 double committedFloor() {
