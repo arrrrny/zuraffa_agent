@@ -208,6 +208,16 @@ void main() {
     expect(tools.map((tool) => tool['sessionId']), <String>['s1', 's2']);
   });
 
+  test('tool rows are keyed by an unambiguous separator', () {
+    AgentXray.attach();
+    // Collides only if the key joins with '*': 'a' + 'b*c' and 'a*b' + 'c'
+    // both become 'a*b*c', while the '/' join keeps them apart.
+    AgentXray.noteTool(_tool(sessionId: 'a', toolCallId: 'b*c'));
+    AgentXray.noteTool(_tool(sessionId: 'a*b', toolCallId: 'c'));
+
+    expect(XrayTestClient.inProcess().tools(), hasLength(2));
+  });
+
   test('cost and approval transitions are in the event stream', () {
     AgentXray.attach();
     AgentXray.noteCost(

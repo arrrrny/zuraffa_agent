@@ -3175,6 +3175,7 @@ package:zuraffa_agent/testing.dart:
   XrayTestClient (class extends Object, final):
     inProcess (constructor: XrayTestClient Function())
     abort (method: Map<String, Object?>? Function())
+    all (method: List<Map<String, Object?>> Function({int? limit}))
     approvalHistory (method: List<Map<String, Object?>> Function())
     approvals (method: List<Map<String, Object?>> Function())
     cancelStream (method: bool Function(String))
