@@ -325,7 +325,8 @@ void main() {
     AgentXray.attach();
     final xray = XrayTestClient.inProcess();
     final streamId = xray.openStream();
-    for (var i = 0; i < agentXrayEventRetention + 20; i++) {
+    // The first poll reads ten events, so the stream cursor is 10.
+    for (var i = 0; i < 10; i++) {
       AgentXray.noteTool(_tool(toolCallId: 't$i'));
     }
 
@@ -340,10 +341,16 @@ void main() {
       )!,
     ) as Map<String, Object?>;
 
+    expect(poll()['dropped'], 0);
+    for (var i = 10; i < agentXrayEventRetention + 30; i++) {
+      AgentXray.noteTool(_tool(toolCallId: 't$i'));
+    }
+
+    // Retained seq 30..285: the cursor lost 20 events (30 - 10), not 40.
     final truncated = poll();
     expect(truncated['dropped'], 20);
     expect(truncated['events'], hasLength(agentXrayEventRetention));
-    expect(truncated['cursor'], agentXrayEventRetention + 20);
+    expect(truncated['cursor'], agentXrayEventRetention + 30);
 
     final caughtUp = poll();
     expect(caughtUp['dropped'], 0);
