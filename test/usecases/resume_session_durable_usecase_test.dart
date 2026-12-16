@@ -12,7 +12,7 @@ import 'package:zuraffa_agent/zuraffa_agent.dart';
 
 const _sessionId = 's1';
 
-Future<(PiSessionSync, String)> _sync() async {
+Future<(PiSessionSync, String, String)> _sync() async {
   final conversation = await Conversation.create(
     InMemorySessionStorage(),
     model: const Model(provider: 'test', modelId: 'tiny', contextWindow: 100),
@@ -38,14 +38,21 @@ Future<(PiSessionSync, String)> _sync() async {
     ),
   );
   await conversation.session.appendMessage(UserMessage.text('q2'));
+  final a2 = await conversation.session.appendMessage(
+    AssistantMessage(
+      content: [TextBlock('a2')],
+      usage: const Usage(inputTokens: 5, outputTokens: 1),
+      stopReason: StopReason.endTurn,
+    ),
+  );
   await sync.resume();
-  return (sync, a1);
+  return (sync, a1, a2);
 }
 
 void main() {
   group('ResumeSessionDurableUseCase', () {
     test('runs the resume phase as a checkpointed durable task', () async {
-      final (sync, leaf) = await _sync();
+      final (sync, leaf, _) = await _sync();
       final storage = InMemoryTaskStorage();
       final runner = ZfaTaskRunner(storage: storage, ownerId: 'test');
       final useCase = ResumeSessionDurableUseCase(runner, sync);
@@ -65,9 +72,9 @@ void main() {
     });
 
     test(
-      'identity is structural: the session id alone keys the task',
+      'identity is structural: session id and leaf both key the task',
       () async {
-        final (sync, leaf) = await _sync();
+        final (sync, leaf, other) = await _sync();
         final runner = ZfaTaskRunner(
           storage: InMemoryTaskStorage(),
           ownerId: 'test',
@@ -76,11 +83,43 @@ void main() {
         final first = useCase.buildTask(
           ResumeSessionIntent(sessionId: _sessionId, leafEntryId: leaf),
         );
-        final second = useCase.buildTask(
-          ResumeSessionIntent(sessionId: _sessionId, leafEntryId: 'other'),
+        final same = useCase.buildTask(
+          ResumeSessionIntent(sessionId: _sessionId, leafEntryId: leaf),
         );
-        expect(first.taskId, second.taskId);
+        final second = useCase.buildTask(
+          ResumeSessionIntent(sessionId: _sessionId, leafEntryId: other),
+        );
+        expect(first.taskId, same.taskId);
+        expect(first.taskId, isNot(second.taskId));
         expect(first.taskId, contains(_sessionId));
+      },
+    );
+
+    test(
+      'a second resume to another leaf is not replayed from the first',
+      () async {
+        final (sync, leafA, leafB) = await _sync();
+        final runner = ZfaTaskRunner(
+          storage: InMemoryTaskStorage(),
+          ownerId: 'test',
+        );
+        final useCase = ResumeSessionDurableUseCase(runner, sync);
+
+        final first = await useCase.call(
+          ResumeSessionIntent(sessionId: _sessionId, leafEntryId: leafA),
+          ZfaContext.root(),
+        );
+        expect(first.isOk, isTrue, reason: '${first.errorOrNull}');
+        expect(first.valueOrNull!.activeLeafEntryId, leafA);
+
+        // Same session, different leaf: a completed task keyed on the session
+        // alone would replay leaf A's document and never move the projection.
+        final second = await useCase.call(
+          ResumeSessionIntent(sessionId: _sessionId, leafEntryId: leafB),
+          ZfaContext.root(),
+        );
+        expect(second.isOk, isTrue, reason: '${second.errorOrNull}');
+        expect(second.valueOrNull!.activeLeafEntryId, leafB);
       },
     );
   });

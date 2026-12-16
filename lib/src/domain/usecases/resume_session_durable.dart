@@ -22,6 +22,7 @@ final class ResumeSessionDurableUseCase
       input: input,
       extractIdentity: (input) => <String, Object?>{
         'sessionId': input.sessionId,
+        'leafEntryId': input.leafEntryId,
       },
       encodeInitialInput: (value) => value.toWire(),
       decodeFinalOutput: (wire) => AgentSessionDocument.fromWire(

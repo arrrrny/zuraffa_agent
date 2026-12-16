@@ -68,6 +68,10 @@ final class StreamAgentEventsUseCase
         unsubscribe?.call();
         unsubscribe = null;
         agent.abort();
+        // End the controller's lifecycle too: a cancelled subscription is
+        // unlistened, so a later `addError` would be dropped and
+        // `controller.done` would never complete.
+        unawaited(controller.close());
       },
     );
     return controller.stream;

@@ -423,7 +423,10 @@ final class _ProviderGuard {
          maxWaiting: maxWaiting,
          channel: channel,
        ) {
-    pipeline = ZfaPipeline<Object?, Object?>(middlewares: [breaker, bulkhead]);
+    // Bulkhead outermost: the kernel runs the list outermost-first, so a
+    // saturated bulkhead's rejection never reaches the breaker and cannot
+    // count as provider degradation.
+    pipeline = ZfaPipeline<Object?, Object?>(middlewares: [bulkhead, breaker]);
   }
 
   final CircuitBreakerMiddleware<Object?, Object?> breaker;

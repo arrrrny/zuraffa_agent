@@ -53,10 +53,12 @@ Future<(ResumeSessionUseCase, ZfaStore, String)> _subject() async {
 
 void main() {
   group('ResumeSessionUseCase', () {
-    test('extends the use archetype over its intent and output', () {
-      final List<ZfaUseCase<ResumeSessionIntent, AgentSessionDocument>> proof =
-          <ResumeSessionUseCase>[];
-      expect(proof, isEmpty);
+    test('extends the use archetype over its intent and output', () async {
+      final (useCase, _, _) = await _subject();
+      expect(
+        useCase,
+        isA<ZfaUseCase<ResumeSessionIntent, AgentSessionDocument>>(),
+      );
     });
 
     test('moves the projection onto the resumed leaf', () async {

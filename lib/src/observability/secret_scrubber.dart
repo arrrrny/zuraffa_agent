@@ -265,9 +265,13 @@ class SecretScrubber {
   static final RegExp _decimalLike = RegExp(r'^\d+[.]\d{1,2}$');
 
   /// The labels that mark a number as an identifier, never a phone.
+  ///
+  /// The label must be a whole word: an unanchored alternation matches the
+  /// tail of ordinary words (`valid ` ends in `id `, `piano ` in `no `) and
+  /// would leave real phone numbers unredacted.
   static final RegExp _identifierLabel = RegExp(
-    r'(order|sku|upc|ean|isbn|gtin|ref|invoice|batch|lot|serial|tracking|'
-    r'id|code|no|number|#)\s*[:#-]?\s*$',
+    r'(?:^|[^\w])(order|sku|upc|ean|isbn|gtin|ref|invoice|batch|lot|serial|'
+    r'tracking|id|code|no|number|#)\s*[:#-]?\s*$',
     caseSensitive: false,
   );
 

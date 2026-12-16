@@ -185,6 +185,10 @@ void main() {
       expect(second.isErr, isTrue);
       expect(second.errorOrNull, isA<RateLimitFailure>());
       expect(second.errorOrNull?.message, contains('Bulkhead'));
+      // A local capacity verdict is not endpoint degradation: the outer
+      // bulkhead rejects before the breaker ever runs.
+      expect(dispatcher.breakerFor('a').consecutiveFailures, 0);
+      expect(dispatcher.breakerFor('a').state, ZfaCircuitState.closed);
 
       gate.complete();
       expect((await first).valueOrNull, 1);

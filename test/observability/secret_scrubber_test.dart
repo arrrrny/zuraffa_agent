@@ -149,6 +149,23 @@ void main() {
       expect(out, contains('[REDACTED:phone]'));
     });
 
+    test('redacts a phone number after an ordinary word', () {
+      // The identifier-label guard must not fire on the tail of a word
+      // (`valid ` ends in `id `, `paid ` too): those are phones, not ids.
+      for (final payload in [
+        'call +1 415 555 2671',
+        'valid +1 415 555 2671',
+        'paid 415-555-2671',
+        'piano 415-555-2671',
+      ]) {
+        expect(
+          scrubber.scrub(payload),
+          contains('[REDACTED:phone]'),
+          reason: payload,
+        );
+      }
+    });
+
     test('redacts an IBAN', () {
       final out = scrubber.scrub('iban DE89 3704 0044 0532 0130 00');
       expect(out, contains('[REDACTED:iban]'));
