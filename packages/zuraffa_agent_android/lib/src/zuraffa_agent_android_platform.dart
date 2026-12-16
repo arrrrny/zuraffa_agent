@@ -1,14 +1,14 @@
-// The Android platform port of the zuraffa_agent federated plugin
-// (spec 115 FR-004). The native Kotlin plugin answers the
-// dev.zuraffa/agent_platform channel; binding the Dart side is one call.
-library;
-
 import 'package:zuraffa_agent_platform_interface/zuraffa_agent_platform_interface.dart';
 
-/// The Android implementation of [ZuraffaAgentPlatform].
+/// The Android port: the shared MethodChannel implementation registered in
+/// the kernel's [ZfaPlatformPortRegistry].
 final class ZuraffaAgentAndroid extends ZuraffaAgentMethodChannelPlatform {
-  /// Called by the Flutter plugin registrant on Android.
+  /// Creates the Android port.
+  ZuraffaAgentAndroid();
+
+  /// The Dart plugin registration the Flutter tool invokes
+  /// (`dartPluginClass` in pubspec.yaml).
   static void registerWith() {
-    ZuraffaAgentPlatform.instance = ZuraffaAgentAndroid();
+    zuraffaAgentPlatformRegistry.register(ZuraffaAgentAndroid());
   }
 }

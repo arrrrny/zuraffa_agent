@@ -1,8 +1,10 @@
 ## 8.0.0-dev.5 - 2026-12-16
 
-- v8 lockstep: `sdk: ^3.14.0`, the canonical endorsed federated layout
-  (`implements: zuraffa_agent`, zuraffa_codegen#751), and `registerWith()`
-  binding through the kernel `ZfaPlatformPortRegistry` (zuraffa_core#362).
+- v8 lockstep migration (arrrrny/zuraffa_agent#282): `ZuraffaAgentAndroid.registerWith()`
+  binds the Android port into `zuraffaAgentPlatformRegistry` (zuraffa_core#362)
+  instead of the removed v7 `AgentPlatformBinding`, and the package declares
+  itself an implementation of `zuraffa_agent`. The committed `xml` dependency
+  override is gone.
 
 ## 7.6.1 - 2026-11-20
 

@@ -85,10 +85,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # One Flutter action replaces `setup-dart`: the members need `flutter
       # pub`, and the root's `dart pub` is the Flutter-bundled one.
-      # Every leg rides 3.50.1 (Dart 3.14.0): the members declare
-      # `sdk: ^3.14.0` since the v8 federated migration (issue #277), so the
-      # older 3.47.9 pin (Dart 3.13.7) fails their `pub get` at version
-      # solving, and the root lock needs Dart 3.14.0 anyway.
+      # Every leg carries Dart 3.14.0 (Flutter 3.50.1): the root, the members
+      # and the packages/ workspace all declare `sdk: ^3.14.0`.
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version: ${{ matrix.flutter-version }}
@@ -172,8 +170,8 @@ jobs:
         # Fleet mono-version policy (PUBLISH.md): one version number across the
         # five packages. Every pubspec is checked — a member left behind either
         # publishes a stale version under the new tag, or fails on its own
-        # `zuraffa_agent: ^<version>` constraint AFTER the root is already
-        # uploaded and immutable.
+        # `zuraffa_agent_platform_interface: ^<version>` constraint AFTER the
+        # root is already uploaded and immutable.
         run: |
           want=""
           if [ "$GITHUB_EVENT_NAME" = "push" ]; then
@@ -253,9 +251,8 @@ jobs:
           dart pub publish --force
       - name: Wait for pub.dev to serve the new root version
         if: fromJSON(steps.resume.outputs.start) <= 2
-        # PUBLISH.md step 5: wait for each new version to propagate on pub.dev
-        # before dependents publish — every member declares
-        # `zuraffa_agent: ^<version>`, and the server validates dependency
+        # PUBLISH.md step 5: wait for each new version to propagate on
+        # pub.dev before dependents publish: the server validates dependency
         # constraints against the live index at publish time.
         # `/versions/<v>` answers 2xx only once that version is resolvable;
         # polling the package document and grepping `"version":"<v>"` is a

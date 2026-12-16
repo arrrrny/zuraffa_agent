@@ -1,8 +1,8 @@
 # zuraffa_agent_android
 
-Android implementation of the `zuraffa_agent` federated plugin:
+Android implementation of the `zuraffa_agent` platform port:
 `filesDir` home + Android Keystore (AES/GCM) secure store.
 
-The Flutter plugin registrant calls `ZuraffaAgentAndroid.registerWith()`
-on startup; it installs this adapter into `ZuraffaAgentPlatform.registry`,
-the `zuraffa_core` `ZfaPlatformPortRegistry` that owns the live port.
+The Flutter tool calls `ZuraffaAgentAndroid.registerWith()` (declared as the
+package's `dartPluginClass`); it binds the Android port into
+`zuraffaAgentPlatformRegistry`.

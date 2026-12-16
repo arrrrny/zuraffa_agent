@@ -58,12 +58,12 @@ packages:
     source: hosted
     version: "1.3.3"
   flutter:
-    dependency: "direct main"
+    dependency: transitive
     description: flutter
     source: sdk
     version: "0.0.0"
   flutter_lints:
-    dependency: "direct dev"
+    dependency: transitive
     description:
       name: flutter_lints
       sha256: "3105dc8492f6183fb076ccf1f351ac3d60564bff92e20bfc4af9cc1651f4e7e1"
@@ -71,7 +71,7 @@ packages:
     source: hosted
     version: "6.0.0"
   flutter_test:
-    dependency: "direct dev"
+    dependency: transitive
     description: flutter
     source: sdk
     version: "0.0.0"
@@ -155,14 +155,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.9.1"
-  plugin_platform_interface:
-    dependency: "direct main"
-    description:
-      name: plugin_platform_interface
-      sha256: "4820fbfdb9478b1ebae27888254d445073732dae3d6ea81f0b7e06d5dedc3f02"
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.1.8"
   sky_engine:
     dependency: transitive
     description: flutter
@@ -241,7 +233,7 @@ packages:
     source: hosted
     version: "3.9.3"
   zuraffa_core:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: zuraffa_core
       sha256: a5d8e3e67690f1046c6b465a68ba7df200223c1f4483d37a375c1788d2fb33a0

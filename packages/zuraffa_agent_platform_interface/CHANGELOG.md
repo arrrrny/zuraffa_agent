@@ -1,10 +1,13 @@
 ## 8.0.0-dev.5 - 2026-12-16
 
-- v8 lockstep: `sdk: ^3.14.0`, `zuraffa_core: ^8.0.0-dev.41`, and the canonical
-  `zfa plugin` federated layout (zuraffa_codegen#751): a token-verified
-  `PlatformInterface` contract held in a `ZfaPlatformPortRegistry`
-  (zuraffa_core#362), a typed platform failure with a kernel-classified
-  mapper, and the certified fake + conformance checks in `testing.dart`.
+- v8 lockstep migration (arrrrny/zuraffa_agent#282): the platform contract is
+  now a `ZfaPlatformPort` registry from `zuraffa_core` 8.0.0-dev.41
+  (arrrrny/zuraffa_core#362) instead of the removed v7 `AgentPlatformBinding`.
+  Every operation answers a typed `Result` under a `ZfaContext`, calls run
+  through `ZfaPlatformCallGuard`, and the package ships the kernel's
+  conformance-suite subject plus the in-memory fake. The federated family
+  resolves through one `packages/` pub workspace and the committed `xml`
+  dependency override is gone.
 
 ## 7.6.1 - 2026-11-20
 

@@ -1,0 +1,20 @@
+# Workspace root for the zuraffa_agent federated platform family.
+#
+# The four federated packages share ONE resolution so a member can depend on
+# its sibling by version (`^8.0.0-dev.5`) while a checkout resolves them by
+# path: the pub workspace mechanism from the canonical `zfa plugin` layout
+# (arrrrny/zuraffa_codegen#751). The repo root keeps its own package and
+# lockfile; this workspace is scoped to packages/.
+name: zuraffa_agent_federated
+description: Workspace of the zuraffa_agent federated platform packages.
+publish_to: none
+version: 8.0.0-dev.5
+
+environment:
+  sdk: ^3.14.0
+
+workspace:
+  - zuraffa_agent_platform_interface
+  - zuraffa_agent_android
+  - zuraffa_agent_ios
+  - zuraffa_agent_macos

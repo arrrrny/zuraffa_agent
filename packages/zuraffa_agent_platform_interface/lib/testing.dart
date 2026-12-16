@@ -1,16 +1,19 @@
-// Certified fake and the shared conformance checks for the
-// zuraffa_agent platform contract (spec 115 US2/US3), so every OS
-// implementation is exercised the same way.
+// The certified test surface of the zuraffa_agent platform contract: an
+// in-memory port and the ZfaPlatformConformanceSuite subject every OS
+// implementation can reuse (spec 115, zuraffa_core#362).
 
-library;
+import 'package:flutter/services.dart';
+import 'package:zuraffa_core/durable.dart';
+import 'package:zuraffa_core/runtime.dart';
+import 'package:zuraffa_core/testing.dart';
 
-import 'src/zuraffa_agent_platform.dart';
+import 'zuraffa_agent_platform_interface.dart';
 
-/// In-memory [ZuraffaAgentPlatform]: fixed home, map-backed secure store and
-/// a call log for assertions.
-final class FakeZuraffaAgentPlatform extends ZuraffaAgentPlatform {
-  /// Creates the fake.
-  FakeZuraffaAgentPlatform({this.home = '/support'});
+/// In-memory [ZuraffaAgentPlatformPort]: a fixed home, a map-backed secure
+/// store, a call log and an observable [dispose].
+final class AgentPlatformFake implements ZuraffaAgentPlatformPort {
+  /// Creates the fake; [home] is what [getAgentHome] reports.
+  AgentPlatformFake({this.home = '/support'});
 
   /// The home reported by [getAgentHome].
   final String? home;
@@ -18,58 +21,117 @@ final class FakeZuraffaAgentPlatform extends ZuraffaAgentPlatform {
   /// The backing secure store.
   final Map<String, String> store = {};
 
-  /// Every observed call: `getAgentHome` / `secureRead:key` /
-  /// `secureWrite:key` / `secureDelete:key`.
+  /// Every observed call: 'getAgentHome' / 'secureRead:key' /
+  /// 'secureWrite:key' / 'secureDelete:key'.
   final List<String> calls = [];
 
+  /// Whether [dispose] ran.
+  bool disposed = false;
+
   @override
-  Future<String?> getAgentHome() async {
+  Future<Result<String?, AppFailure>> getAgentHome(ZfaContext context) async {
+    final abort = context.abortFailure;
+    if (abort != null) return Result.err(abort);
     calls.add('getAgentHome');
-    return home;
+    return Result.ok(home);
   }
 
   @override
-  Future<String?> secureRead(String key) async {
+  Future<Result<String?, AppFailure>> secureRead(
+    String key,
+    ZfaContext context,
+  ) async {
+    final abort = context.abortFailure;
+    if (abort != null) return Result.err(abort);
     calls.add('secureRead:$key');
-    return store[key];
+    return Result.ok(store[key]);
   }
 
   @override
-  Future<void> secureWrite(String key, String value) async {
+  Future<Result<void, AppFailure>> secureWrite(
+    String key,
+    String value,
+    ZfaContext context,
+  ) async {
+    final abort = context.abortFailure;
+    if (abort != null) return Result.err(abort);
     calls.add('secureWrite:$key');
     store[key] = value;
+    return const Result.ok(null);
   }
 
   @override
-  Future<void> secureDelete(String key) async {
+  Future<Result<void, AppFailure>> secureDelete(
+    String key,
+    ZfaContext context,
+  ) async {
+    final abort = context.abortFailure;
+    if (abort != null) return Result.err(abort);
     calls.add('secureDelete:$key');
     store.remove(key);
+    return const Result.ok(null);
+  }
+
+  @override
+  Future<void> dispose() async {
+    disposed = true;
   }
 }
 
-/// Runs the checks every [ZuraffaAgentPlatform] implementation must pass.
-///
-/// A host-less implementation (the fake) proves the contract itself; an OS
-/// implementation with a live host also proves the channel round-trip. Throws
-/// [StateError] naming the broken expectation.
-Future<void> runZuraffaAgentPlatformConformance(
-  ZuraffaAgentPlatform platform,
-) async {
-  final home = await platform.getAgentHome();
-  if (home != null && home.trim().isEmpty) {
-    throw StateError('getAgentHome returned an empty path');
+/// The conformance subject for the platform contract: drives a registered
+/// port, a live and a cancelled context, the two platform error shapes, and a
+/// module whose [ZfaModule.stop] releases the registry.
+final class ZuraffaAgentPlatformConformanceSubject
+    implements ZfaPlatformConformanceSubject {
+  /// Creates the subject over [platform] (an [AgentPlatformFake] by default).
+  ZuraffaAgentPlatformConformanceSubject({ZuraffaAgentPlatformPort? platform})
+    : _platform = platform ?? AgentPlatformFake();
+
+  final ZuraffaAgentPlatformPort _platform;
+  final _ConformanceModule _module = const _ConformanceModule();
+
+  @override
+  String get name => 'zuraffa_agent_platform_interface';
+
+  @override
+  ZfaModule get module => _module;
+
+  @override
+  ZfaContext liveContext() => ZfaContext.root();
+
+  @override
+  ZfaContext cancelledContext() {
+    final token = CancellationToken()..cancel();
+    return ZfaContext.root(cancellation: token);
   }
-  await platform.secureWrite('conformance', 'value');
-  final read = await platform.secureRead('conformance');
-  if (read != 'value') {
-    throw StateError('secure store round-trip returned $read');
+
+  @override
+  Future<Result<Object?, AppFailure>> invoke(ZfaContext context) =>
+      _platform.getAgentHome(context);
+
+  @override
+  Map<Object, String> get platformErrors => <Object, String>{
+    PlatformException(code: 'secureStoreFailure'): zfaPlatformChannelErrorCode,
+    MissingPluginException('no implementation'): zfaPlatformMissingPluginCode,
+  };
+
+  @override
+  ZfaPlatformPort? registerWith() {
+    zuraffaAgentPlatformRegistry.register(_platform);
+    return zuraffaAgentPlatform;
   }
-  await platform.secureDelete('conformance');
-  final deleted = await platform.secureRead('conformance');
-  if (deleted != null) {
-    throw StateError('secureDelete left $deleted behind');
-  }
-  // The port lifecycle is idempotent by contract.
-  await platform.dispose();
-  await platform.dispose();
+
+  @override
+  int get liveResourceCount => 0;
+}
+
+/// Releases the registry on stop; idempotent, like every module teardown.
+final class _ConformanceModule extends ZfaModule {
+  const _ConformanceModule();
+
+  @override
+  String get id => 'zuraffa_agent_platform_conformance';
+
+  @override
+  Future<void> stop() => zuraffaAgentPlatformRegistry.resetForTesting();
 }

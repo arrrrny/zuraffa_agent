@@ -1,20 +1,26 @@
 name: zuraffa_agent_platform_interface
 description: >-
-  The platform contract of the zuraffa_agent federated plugin: a
-  token-verified PlatformInterface port over the dev.zuraffa/agent_platform
-  method channel, held in a resettable ZfaPlatformPortRegistry.
+  The platform contract of the zuraffa_agent federated plugin: a typed
+  ZfaPlatformPort registry (zuraffa_core) every OS implementation binds into.
 version: 8.0.0-dev.5
 homepage: https://zuraffa.com
 repository: https://github.com/arrrrny/zuraffa_agent
+resolution: workspace
 
 environment:
   sdk: ^3.14.0
   flutter: ">=3.47.0"
 
+flutter:
+  # Dart-only federated interface: the android/ios/macos packages carry
+  # the native plugin declarations.
+
 dependencies:
   flutter:
     sdk: flutter
-  plugin_platform_interface: ^2.1.8
+  # The Layer-1/2 kernel owns the platform-port contract this package
+  # extends: ZfaPlatformPort, ZfaPlatformPortRegistry and the call guard
+  # (arrrrny/zuraffa_core#362).
   zuraffa_core: ^8.0.0-dev.41
 
 dev_dependencies:
