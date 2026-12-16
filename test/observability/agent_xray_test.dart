@@ -378,6 +378,47 @@ void main() {
     expect(jsonTyped['kind'], 'all');
   });
 
+  test('stream poll and cancel need a string stream id', () {
+    AgentXray.attach();
+    for (final method in <String>['stream.poll', 'stream.cancel']) {
+      final answer = jsonDecode(
+        handleAgentXrayExtension('$agentXrayExtensionNamespace.$method', const {
+          'request': '{"streamId": 1}',
+        })!,
+      ) as Map<String, Object?>;
+      expect(answer['error'], contains('streamId'), reason: method);
+    }
+  });
+
+  test('a malformed request decodes as the empty query', () {
+    AgentXray.attach();
+    final answer = jsonDecode(
+      handleAgentXrayExtension('$agentXrayExtensionNamespace.query', const {
+        'request': '{not json',
+      })!,
+    ) as Map<String, Object?>;
+    expect(answer['kind'], 'all');
+  });
+
+  test('polling an unknown stream answers an error row', () {
+    AgentXray.attach(sessionId: 's1');
+    final answer = AgentXray.active!.pollStream('missing');
+    expect(answer['streamId'], 'missing');
+    expect(answer['error'], 'unknown or cancelled stream');
+  });
+
+  test('a non-encodable argument is stringified, never thrown', () {
+    AgentXray.attach(sessionId: 's1');
+    AgentXray.noteApprovalRequested(
+      toolName: 'odd',
+      tier: 'low',
+      deadline: const Duration(seconds: 1),
+      args: <String, Object?>{'f': () {}},
+    );
+    final approvals = XrayTestClient.inProcess().approvals();
+    expect(approvals.single['args'], contains('Closure'));
+  });
+
   test('an unknown extension method answers an error object', () {
     AgentXray.attach();
     final answer = handleAgentXrayExtension(

@@ -11,6 +11,8 @@
 //  * ToolApprovalPolicy.askUser pauses until approve/reject resolves it, and
 //    the pause is cancellable through the ZfaContext;
 //  * a successful call propagates a child context and records the execution.
+import 'dart:async';
+
 import 'package:test/test.dart';
 import 'package:zorphy_annotation/zorphy_annotation.dart';
 import 'package:zuraffa_core/zuraffa_core.dart'
@@ -378,6 +380,58 @@ void main() {
       expect(executed.single.url, 'https://zuraffa.com');
       expect(b.pendingApprovals, isEmpty);
     });
+
+    test('a wired port that denies rejects without executing', () async {
+      final port = InMemoryAgentApprovalPort(decision: ApprovalDecision.denied);
+      final b = bridge(
+        approvalPort: port,
+        tools: [
+          navigateTool(
+            approval: ToolApprovalAsk.fromTrusted(
+              toolNames: ['browser_navigate'],
+            ),
+          ),
+        ],
+      );
+
+      final result = await b.invoke(
+        name: 'browser_navigate',
+        toolCallId: 'call-17',
+        arguments: const {'url': 'https://zuraffa.com'},
+        context: ZfaContext.root(),
+      );
+
+      expect(result.details.isError, isTrue);
+      expect(result.details.approved, isFalse);
+      expect(_text(result), contains('rejected by the operator'));
+      expect(executed, isEmpty);
+    });
+
+    test('a wired port that never answers expires the gate', () async {
+      final b = bridge(
+        approvalPort: _SilentApprovalPort(),
+        approvalDeadline: const Duration(milliseconds: 5),
+        tools: [
+          navigateTool(
+            approval: ToolApprovalAsk.fromTrusted(
+              toolNames: ['browser_navigate'],
+            ),
+          ),
+        ],
+      );
+
+      final result = await b.invoke(
+        name: 'browser_navigate',
+        toolCallId: 'call-18',
+        arguments: const {'url': 'https://zuraffa.com'},
+        context: ZfaContext.root(),
+      );
+
+      expect(result.details.isError, isTrue);
+      expect(result.details.approved, isFalse);
+      expect(_text(result), contains('not approved within'));
+      expect(executed, isEmpty);
+    });
   });
 
   group('BuiltinPiUseCaseTools', () {
@@ -643,4 +697,157 @@ void main() {
       },
     );
   });
+
+  group('result rendering', () {
+    PiWireTool descriptorTool(ZorphyIntentDescriptor<_NavigateIntent> intent) =>
+        PiWireTool.useCase<_NavigateIntent>(
+          name: 'browser_navigate',
+          description: 'Navigate the active tab to a URL.',
+          parameters: const {
+            'type': 'object',
+            'properties': {
+              'url': {'type': 'string'},
+            },
+            'required': ['url'],
+          },
+          intent: intent,
+          execute: (intent, ctx) async {
+            executed.add(intent);
+            return Result<Object?, AppFailure>.ok('navigated to ${intent.url}');
+          },
+        );
+
+    test(
+      'a decode refusal without violations says the payload did not decode',
+      () async {
+        final b = bridge(
+          tools: [descriptorTool(const _EmptyViolationsDescriptor())],
+        );
+
+        final result = await b.invoke(
+          name: 'browser_navigate',
+          toolCallId: 'call-20',
+          arguments: const {'url': 'https://zuraffa.com'},
+          context: ZfaContext.root(),
+        );
+
+        expect(result.details.isError, isTrue);
+        expect(_text(result), contains('the payload did not decode'));
+        expect(executed, isEmpty);
+      },
+    );
+
+    test('a throwing decoder becomes an error result, never a crash', () async {
+      final b = bridge(tools: [descriptorTool(const _ThrowingDescriptor())]);
+
+      final result = await b.invoke(
+        name: 'browser_navigate',
+        toolCallId: 'call-21',
+        arguments: const {'url': 'https://zuraffa.com'},
+        context: ZfaContext.root(),
+      );
+
+      expect(result.details.isError, isTrue);
+      expect(_text(result), contains('failed unexpectedly'));
+      expect(_text(result), contains('decoder blew up'));
+      expect(executed, isEmpty);
+    });
+
+    test('a scalar result is rendered by its toString', () async {
+      final b = bridge(
+        tools: [
+          navigateTool(outcome: (_) => Result<Object?, AppFailure>.ok(42)),
+        ],
+      );
+
+      final result = await b.invoke(
+        name: 'browser_navigate',
+        toolCallId: 'call-22',
+        arguments: const {'url': 'https://zuraffa.com'},
+        context: ZfaContext.root(),
+      );
+
+      expect(result.details.isError, isFalse);
+      expect(_text(result), '42');
+    });
+
+    test('a map JSON cannot encode falls back to its toString', () async {
+      final unencodable = <String, Object?>{
+        's': <int>{1, 2},
+      };
+      final b = bridge(
+        tools: [navigateTool(outcome: (_) => Result.ok(unencodable))],
+      );
+
+      final result = await b.invoke(
+        name: 'browser_navigate',
+        toolCallId: 'call-23',
+        arguments: const {'url': 'https://zuraffa.com'},
+        context: ZfaContext.root(),
+      );
+
+      expect(result.details.isError, isFalse);
+      expect(_text(result), unencodable.toString());
+    });
+  });
+}
+
+/// An approval port that presents nothing: the gate must expire it.
+final class _SilentApprovalPort implements AgentApprovalPort {
+  @override
+  Future<ApprovalDecision> request(AgentApprovalRequest request) =>
+      Completer<ApprovalDecision>().future;
+}
+
+/// A descriptor whose decode refuses without naming a field violation.
+final class _EmptyViolationsDescriptor
+    implements ZorphyIntentDescriptor<_NavigateIntent> {
+  const _EmptyViolationsDescriptor();
+
+  @override
+  String get intentName => 'NavigateUrlIntent';
+
+  @override
+  bool get replaySafe => true;
+
+  @override
+  String get discriminator => 'kind';
+
+  @override
+  ZorphyBoundaryResult<_NavigateIntent> fromWire(Map<String, Object?> raw) =>
+      const BoundaryErr<_NavigateIntent>(
+        targetType: 'NavigateUrlIntent',
+        violations: [],
+      );
+
+  @override
+  ZorphyBoundaryResult<_NavigateIntent> fromWireWith(
+    Map<String, Object?> raw,
+    Map<Type, Object? Function(Object?)> decoders,
+  ) => fromWire(raw);
+}
+
+/// A descriptor whose decode throws: the bridge must contain it.
+final class _ThrowingDescriptor
+    implements ZorphyIntentDescriptor<_NavigateIntent> {
+  const _ThrowingDescriptor();
+
+  @override
+  String get intentName => 'NavigateUrlIntent';
+
+  @override
+  bool get replaySafe => true;
+
+  @override
+  String get discriminator => 'kind';
+
+  @override
+  ZorphyBoundaryResult<_NavigateIntent> fromWire(Map<String, Object?> raw) =>
+      throw StateError('decoder blew up');
+
+  @override
+  ZorphyBoundaryResult<_NavigateIntent> fromWireWith(
+    Map<String, Object?> raw,
+    Map<Type, Object? Function(Object?)> decoders,
+  ) => fromWire(raw);
 }

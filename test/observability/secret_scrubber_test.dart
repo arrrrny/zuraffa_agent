@@ -216,6 +216,12 @@ void main() {
       );
     });
 
+    test('SecretScrubberError names itself and keeps its cause', () {
+      final error = SecretScrubberError('bad', cause: StateError('why'));
+      expect(error.toString(), 'SecretScrubberError: bad');
+      expect(error.cause, isA<StateError>());
+    });
+
     test('an invalid pattern fails closed with SecretScrubberError', () {
       expect(
         () => SecretScrubber(

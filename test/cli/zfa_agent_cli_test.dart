@@ -42,7 +42,9 @@ AgentSessionDocument _seedDocument() => AgentSessionDocument.fromTrusted(
 /// A pi agent whose event stream the test drives by hand.
 final class _AgentRig {
   final StreamController<AgentEvent> events = StreamController<AgentEvent>();
-  late final Agent agent = Agent(streamFn: (context, config) => events.stream);
+  late final _RecordingAgent agent = _RecordingAgent(
+    streamFn: (context, config) => events.stream,
+  );
 
   void text(String value) {
     events.add(
@@ -54,6 +56,39 @@ final class _AgentRig {
     // A single-subscription controller with no listener never drains its done
     // event, so awaiting close() here would hang tests that never prompted.
     if (!events.isClosed) unawaited(events.close());
+  }
+}
+
+/// The text a command carried: the daemon forwards [UserMessage.text] frames.
+String _textOf(AgentMessage message) => (message as UserMessage).content
+    .whereType<TextBlock>()
+    .map((block) => block.text)
+    .join();
+
+/// An [Agent] that records the commands the daemon forwards to it.
+final class _RecordingAgent extends Agent {
+  _RecordingAgent({required super.streamFn});
+
+  final List<AgentMessage> steered = <AgentMessage>[];
+  final List<AgentMessage> followedUp = <AgentMessage>[];
+  int aborts = 0;
+
+  @override
+  void steer(AgentMessage message) {
+    steered.add(message);
+    super.steer(message);
+  }
+
+  @override
+  void followUp(AgentMessage message) {
+    followedUp.add(message);
+    super.followUp(message);
+  }
+
+  @override
+  void abort() {
+    aborts++;
+    super.abort();
   }
 }
 
@@ -374,9 +409,54 @@ void main() {
           ),
         ),
       );
+      expect(client.error?.code, 'unauthorized');
       await client.close();
       expect(daemon.clientCount, 0);
     });
+
+    test(
+      'a tool client attaches and its command frames reach the running agent',
+      () async {
+        final toolClient = await AgentDaemonClient.attachTool(
+          host: '127.0.0.1',
+          port: daemon.boundPort,
+          token: _token,
+        );
+        await toolClient.ready;
+        await _waitFor(() => daemon.clientCount == 1);
+
+        // A run must be in progress: with no turn active the agent may
+        // legitimately drop steer/follow-up/abort frames, so attach+detach
+        // alone would pass even if the frames went nowhere.
+        unawaited(daemon.prompt('go').then((_) {}, onError: (Object _) {}));
+        await _waitFor(
+          () => rig.agent.isRunning,
+          reason: 'the run should start',
+        );
+
+        toolClient.steer('go left');
+        toolClient.followUp('then right');
+        toolClient.abort('operator stop');
+
+        await _waitFor(
+          () =>
+              rig.agent.steered.length == 1 &&
+              rig.agent.followedUp.length == 1 &&
+              rig.agent.aborts == 1,
+          reason: 'every command frame should reach the agent',
+        );
+        expect(_textOf(rig.agent.steered.single), 'go left');
+        expect(_textOf(rig.agent.followedUp.single), 'then right');
+
+        // The aborted turn ends at the next event boundary; the hand-driven
+        // stream is the event source, so close it to let the run settle
+        // (pi clears its abort signal only when the run loop exits).
+        await rig.events.close();
+
+        await toolClient.close();
+        await _waitFor(() => daemon.clientCount == 0);
+      },
+    );
 
     test('a protocol mismatch is refused with protocol_mismatch', () async {
       final client = await AgentDaemonClient.attachSession(

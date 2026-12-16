@@ -327,6 +327,27 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: The coverage floor never goes down (base-branch ratchet)
+        # test/coverage_floor_ratchet_test.dart guards the in-repo high-water
+        # mark, but the floor and that mark live in the same commit: one edit
+        # could lower both and pass. Compare against what the base branch
+        # actually committed, so a PR can only raise the floor.
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if ! git fetch --no-tags --depth=1 origin "$BASE_REF"; then
+            echo "::warning::could not fetch $BASE_REF; skipping the base-floor comparison"
+            exit 0
+          fi
+          base="$(git show FETCH_HEAD:coverage-floor.txt 2>/dev/null || echo 0)"
+          current="$(cat coverage-floor.txt)"
+          if ! awk -v base="$base" -v current="$current" \
+              'BEGIN { exit !(current + 0 >= base + 0) }'; then
+            echo "::error::coverage floor lowered: $BASE_REF has $base, this PR has $current"
+            exit 1
+          fi
+          echo "coverage floor: $BASE_REF=$base current=$current (ok)"
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           # Pinned like the format gate: the coverage package's VM coverage
@@ -344,33 +365,17 @@ jobs:
             pub-${{ runner.os }}-3.14.0-
       - name: Pub get
         run: dart pub get --enforce-lockfile
-      - name: Test with coverage (issue #113)
-        # `dart test --coverage=DIR` APPENDS to an existing DIR and
-        # `format_coverage --in=DIR` collects it recursively, so isolate
-        # JSONs left by an earlier run would be merged into the number the
-        # gate checks (and can only ever raise it). Fresh runners hide this;
-        # a self-hosted runner, `act`, or a developer following the same
-        # commands does not.
-        run: |
-          rm -rf coverage
-          # Integration-tagged tests are skipped in the default unit lane
-          # (dart_test.yaml), but a skipped test still emits an EMPTY
-          # .vm.json that format_coverage cannot parse (FormatException:
-          # Unrecognized coverage JSON). Exclude the tier here — the
-          # measured surface is lib/ under unit-lane tests only.
-          dart test -j 2 --exclude-tags=integration --coverage=coverage
-      - name: Format lcov (issue #113)
-        run: dart run coverage:format_coverage --lcov --in=coverage --out=coverage/lcov.info --report-on=lib
-      - name: Coverage gate — min 80% over hand-written lib/ (issue #113)
-        # The measured-at-landing baseline (hand-written / generated / total)
-        # and the gating policy are documented in the header of
-        # `tool/check_coverage.dart` — the one place they are maintained.
-        # The tool prints the live numbers on every run; the previous run's
-        # numbers are in the `coverage-lcov` artifact of the last green
-        # pipeline. Do not restate the baseline here: a stale copy is worse
-        # than none, because it is what the next reviewer quotes when
-        # deciding whether the floor is still right.
-        run: dart run tool/check_coverage.dart coverage/lcov.info 80
+      - name: Coverage gate — zci coverage at the committed floor (issue #113)
+        # The fleet engine (zuraffa_ci) measures only this package's own lib/,
+        # adds the completeness bootstrap importing every non-generated source
+        # (a lib file no test imports is otherwise absent from the report and
+        # passes vacuously), and names every uncovered line. The floor lives in
+        # coverage-floor.txt and only ever moves up:
+        # test/coverage_floor_ratchet_test.dart fails a lowered floor.
+        run: >-
+          bash scripts/check_coverage.sh
+          --min "$(cat coverage-floor.txt)"
+          --lcov coverage/lcov.info
       - name: Upload lcov.info artifact (issue #113)
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

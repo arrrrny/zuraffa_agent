@@ -42,10 +42,10 @@ mergeable only when all of these status checks are green (issue #140):
 | Check | What it gates |
 |---|---|
 | `ci / dart` | shared `reusable-dart.yml`: `dart analyze --fatal-infos`, `dart format`, `zci manifest-check --profile ecosystem-dart`, `dart test -j 2` |
-| `ci / mutation` | shared `reusable-mutation.yml`: `zmutation_gate --auto-scope --auto-workspace --changed-only` over the PR diff, 100% kill floor |
+| `ci / mutation` | shared `reusable-mutation.yml`: `zmutation_gate` in diff mode over the committed `mutation-scope.xml` (auto-scope stays off until the runner inference is released), 100% kill floor |
 | `spec-pipeline / format` | `dart format .` produces no diff |
 | `spec-pipeline / verify` | `dart analyze --fatal-infos`, `dart test -j 2` (unit lane), runtime-purity and attribution gates |
-| `spec-pipeline / coverage` | `dart test -j 2 --coverage`, ≥ 80% over hand-written `lib/` |
+| `spec-pipeline / coverage` | `zci coverage` over this package's own `lib/`, at the committed floor in `coverage-floor.txt` (ratchet: `test/coverage_floor_ratchet_test.dart`) |
 | `spec-pipeline / pana` | pub.dev package score |
 | `spec-pipeline / osv-scanner` | dependency vulnerability scan |
 | `spec-pipeline / pipeline` | aggregate pipeline gate |

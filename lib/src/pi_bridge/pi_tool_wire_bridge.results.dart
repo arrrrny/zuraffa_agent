@@ -38,7 +38,10 @@ extension _PiToolWireResults on PiToolWireBridge {
     if (value is String) return value;
     if (value is Map || value is List) {
       try {
-        return jsonEncode(value);
+        // dart:convert explicitly: `package:pi` also exports a lenient
+        // `jsonEncode` that silently drops unsupported values, and the
+        // fallback below depends on the strict encoder throwing.
+        return JsonEncoder().convert(value);
       } on JsonUnsupportedObjectError {
         // Fall through to the debug representation.
       }

@@ -570,4 +570,38 @@ void main() {
     expect(doc.inputTokens, 7);
     expect(subject.session.value!.modelId, 'test-model');
   });
+
+  test('tool rows sort by turn index, then by tool call id', () {
+    ToolExecutionRecord row(String id, int turn) =>
+        ToolExecutionRecord.fromTrusted(
+          sessionId: 's1',
+          toolCallId: id,
+          toolName: id,
+          arguments: const <String, Object?>{},
+          isError: false,
+          turnIndex: turn,
+        );
+    // Inserted out of order: the same turn with two ids (the tie branch of the
+    // comparator) plus a later turn (the by-turn branch).
+    store.upsert(ToolExecutionRecord.descriptor, row('z', 1));
+    store.upsert(ToolExecutionRecord.descriptor, row('a', 2));
+    store.upsert(ToolExecutionRecord.descriptor, row('m', 1));
+
+    final subject = projector();
+    subject.project(
+      ToolExecutionStart(
+        toolCallId: 'b',
+        toolName: 'lookup',
+        args: const {'q': 'x'},
+      ),
+    );
+    runFrame();
+
+    expect(
+      subject.toolExecutions.value
+          .map((record) => '${record.turnIndex}/${record.toolCallId}')
+          .toList(),
+      ['1/b', '1/m', '1/z', '2/a'],
+    );
+  });
 }

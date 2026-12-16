@@ -68,6 +68,17 @@ void main() {
       );
     });
   });
+
+  test('the eval exceptions name themselves', () {
+    expect(
+      const EvalUnavailableException('no evals').toString(),
+      'EvalUnavailableException: no evals',
+    );
+    expect(
+      const CassetteException('bad tape').toString(),
+      'CassetteException: bad tape',
+    );
+  });
 }
 
 class _ThrowingEvalDelegate implements EvalDelegate {
