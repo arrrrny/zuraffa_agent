@@ -58,6 +58,13 @@ dependencies:
   zuraffa_agent: ^8.0.0-dev.5
 ```
 
+Flutter apps also add the platform implementation for their target OS
+(`zuraffa_agent_android`, `zuraffa_agent_ios`, `zuraffa_agent_macos`). The root
+stays pure Dart (issue #278), so it cannot depend on them, and the Flutter tool
+resolves the endorsed `default_package` wiring only for packages already in the
+app's dependency graph: an app depending on `zuraffa_agent` alone gets one
+`flutter pub get` warning per platform and no endorsement.
+
 ```dart
 import 'package:zuraffa_agent/zuraffa_agent.dart';
 ```

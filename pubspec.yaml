@@ -31,9 +31,12 @@ executables:
 
 environment:
   # Pure Dart: the browser/UI integration tests moved to the Flutter
-  # verification workspace, so no Flutter SDK constraint is forced on
-  # consumers (issue #278).
+  # verification workspace, so the root imports no Flutter SDK (issue
+  # #278). The `flutter` floor is pub metadata only: `pub publish` rejects
+  # the endorsed `flutter.plugin.platforms` key below without one, and the
+  # members it endorses require 3.47.0 (issue #277).
   sdk: ^3.14.0
+  flutter: ">=3.47.0"
 
 dependencies:
   # pi owns the agent runtime this package wraps (issue #204, FR-004/FR-005).
@@ -56,3 +59,16 @@ dev_dependencies:
   lints: ^6.1.0
   mocktail: ^1.0.5
   test: ^1.25.0
+# Endorsed federated implementations (spec 115, zuraffa_codegen#751): when a
+# Flutter app depends on this package, the Flutter tool resolves the matching
+# OS package through `default_package`. The package itself stays pure Dart, so
+# `dart pub get` never needs the Flutter SDK.
+flutter:
+  plugin:
+    platforms:
+      android:
+        default_package: zuraffa_agent_android
+      ios:
+        default_package: zuraffa_agent_ios
+      macos:
+        default_package: zuraffa_agent_macos
