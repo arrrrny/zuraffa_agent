@@ -1,17 +1,20 @@
 // dart format width=80
 part of 'agent_turn_intent.dart';
 
-// ignore_for_file: UNNECESSARY_CAST
 // ignore_for_file: type=lint
 String _boundaryDescribe(Object? value) {
-  if (value == null) return 'null';
+  if (value == null) {
+    return 'null';
+  }
   final text = value.toString();
   final clipped = text.length > 60 ? '${text.substring(0, 60)}…' : text;
   return '${value.runtimeType} ("$clipped")';
 }
 
 T? _boundaryAs<T>(Object? value, String path, List<FieldViolation> violations) {
-  if (value is T) return value;
+  if (value is T) {
+    return value;
+  }
   violations.add(
     FieldViolation(
       path: path,
@@ -20,6 +23,180 @@ T? _boundaryAs<T>(Object? value, String path, List<FieldViolation> violations) {
     ),
   );
   return null;
+}
+
+/// Typed lenses over [PromptAgentIntent] — one per writable field.
+///
+/// Compose with `then` to reach a nested value:
+/// `PromptAgentIntent.lenses.<field>.then(<Nested>.lenses.<leaf>)`.
+final class PromptAgentIntentLenses {
+  const PromptAgentIntentLenses();
+
+  ZorphyLens<PromptAgentIntent, String> get prompt =>
+      const ZorphyLens<PromptAgentIntent, String>(
+        path: PromptAgentIntent.promptPointer,
+        get: _getPrompt,
+        set: _setPrompt,
+      );
+
+  static String _getPrompt(PromptAgentIntent root) => root.prompt;
+
+  static PromptAgentIntent _setPrompt(PromptAgentIntent root, String value) =>
+      root.copyWith(prompt: value);
+
+  ZorphyLens<PromptAgentIntent, String> get sessionId =>
+      const ZorphyLens<PromptAgentIntent, String>(
+        path: PromptAgentIntent.sessionIdPointer,
+        get: _getSessionId,
+        set: _setSessionId,
+      );
+
+  static String _getSessionId(PromptAgentIntent root) => root.sessionId;
+
+  static PromptAgentIntent _setSessionId(
+    PromptAgentIntent root,
+    String value,
+  ) => root.copyWith(sessionId: value);
+
+  ZorphyLens<PromptAgentIntent, int> get turnIndex =>
+      const ZorphyLens<PromptAgentIntent, int>(
+        path: PromptAgentIntent.turnIndexPointer,
+        get: _getTurnIndex,
+        set: _setTurnIndex,
+      );
+
+  static int _getTurnIndex(PromptAgentIntent root) => root.turnIndex;
+
+  static PromptAgentIntent _setTurnIndex(PromptAgentIntent root, int value) =>
+      root.copyWith(turnIndex: value);
+}
+
+/// Typed lenses over [SteerAgentIntent] — one per writable field.
+///
+/// Compose with `then` to reach a nested value:
+/// `SteerAgentIntent.lenses.<field>.then(<Nested>.lenses.<leaf>)`.
+final class SteerAgentIntentLenses {
+  const SteerAgentIntentLenses();
+
+  ZorphyLens<SteerAgentIntent, String> get instruction =>
+      const ZorphyLens<SteerAgentIntent, String>(
+        path: SteerAgentIntent.instructionPointer,
+        get: _getInstruction,
+        set: _setInstruction,
+      );
+
+  static String _getInstruction(SteerAgentIntent root) => root.instruction;
+
+  static SteerAgentIntent _setInstruction(
+    SteerAgentIntent root,
+    String value,
+  ) => root.copyWith(instruction: value);
+
+  ZorphyLens<SteerAgentIntent, String> get sessionId =>
+      const ZorphyLens<SteerAgentIntent, String>(
+        path: SteerAgentIntent.sessionIdPointer,
+        get: _getSessionId,
+        set: _setSessionId,
+      );
+
+  static String _getSessionId(SteerAgentIntent root) => root.sessionId;
+
+  static SteerAgentIntent _setSessionId(SteerAgentIntent root, String value) =>
+      root.copyWith(sessionId: value);
+
+  ZorphyLens<SteerAgentIntent, int> get turnIndex =>
+      const ZorphyLens<SteerAgentIntent, int>(
+        path: SteerAgentIntent.turnIndexPointer,
+        get: _getTurnIndex,
+        set: _setTurnIndex,
+      );
+
+  static int _getTurnIndex(SteerAgentIntent root) => root.turnIndex;
+
+  static SteerAgentIntent _setTurnIndex(SteerAgentIntent root, int value) =>
+      root.copyWith(turnIndex: value);
+}
+
+/// Typed lenses over [FollowUpAgentIntent] — one per writable field.
+///
+/// Compose with `then` to reach a nested value:
+/// `FollowUpAgentIntent.lenses.<field>.then(<Nested>.lenses.<leaf>)`.
+final class FollowUpAgentIntentLenses {
+  const FollowUpAgentIntentLenses();
+
+  ZorphyLens<FollowUpAgentIntent, String> get prompt =>
+      const ZorphyLens<FollowUpAgentIntent, String>(
+        path: FollowUpAgentIntent.promptPointer,
+        get: _getPrompt,
+        set: _setPrompt,
+      );
+
+  static String _getPrompt(FollowUpAgentIntent root) => root.prompt;
+
+  static FollowUpAgentIntent _setPrompt(
+    FollowUpAgentIntent root,
+    String value,
+  ) => root.copyWith(prompt: value);
+
+  ZorphyLens<FollowUpAgentIntent, String> get sessionId =>
+      const ZorphyLens<FollowUpAgentIntent, String>(
+        path: FollowUpAgentIntent.sessionIdPointer,
+        get: _getSessionId,
+        set: _setSessionId,
+      );
+
+  static String _getSessionId(FollowUpAgentIntent root) => root.sessionId;
+
+  static FollowUpAgentIntent _setSessionId(
+    FollowUpAgentIntent root,
+    String value,
+  ) => root.copyWith(sessionId: value);
+
+  ZorphyLens<FollowUpAgentIntent, int> get turnIndex =>
+      const ZorphyLens<FollowUpAgentIntent, int>(
+        path: FollowUpAgentIntent.turnIndexPointer,
+        get: _getTurnIndex,
+        set: _setTurnIndex,
+      );
+
+  static int _getTurnIndex(FollowUpAgentIntent root) => root.turnIndex;
+
+  static FollowUpAgentIntent _setTurnIndex(
+    FollowUpAgentIntent root,
+    int value,
+  ) => root.copyWith(turnIndex: value);
+}
+
+/// Typed lenses over [AbortTurnIntent] — one per writable field.
+///
+/// Compose with `then` to reach a nested value:
+/// `AbortTurnIntent.lenses.<field>.then(<Nested>.lenses.<leaf>)`.
+final class AbortTurnIntentLenses {
+  const AbortTurnIntentLenses();
+
+  ZorphyLens<AbortTurnIntent, String> get sessionId =>
+      const ZorphyLens<AbortTurnIntent, String>(
+        path: AbortTurnIntent.sessionIdPointer,
+        get: _getSessionId,
+        set: _setSessionId,
+      );
+
+  static String _getSessionId(AbortTurnIntent root) => root.sessionId;
+
+  static AbortTurnIntent _setSessionId(AbortTurnIntent root, String value) =>
+      root.copyWith(sessionId: value);
+
+  ZorphyLens<AbortTurnIntent, int> get turnIndex =>
+      const ZorphyLens<AbortTurnIntent, int>(
+        path: AbortTurnIntent.turnIndexPointer,
+        get: _getTurnIndex,
+        set: _setTurnIndex,
+      );
+
+  static int _getTurnIndex(AbortTurnIntent root) => root.turnIndex;
+
+  static AbortTurnIntent _setTurnIndex(AbortTurnIntent root, int value) =>
+      root.copyWith(turnIndex: value);
 }
 
 sealed class AgentTurnIntent
@@ -35,6 +212,14 @@ sealed class AgentTurnIntent
 
   static const ZorphyIntentDescriptor<AgentTurnIntent> descriptor =
       _AgentTurnIntentDescriptor._();
+
+  static const String sessionIdPointer = '/sessionId';
+
+  static const String turnIndexPointer = '/turnIndex';
+
+  static const String promptPointer = '/prompt';
+
+  static const String instructionPointer = '/instruction';
 
   static ZorphyBoundaryResult<AgentTurnIntent> fromWire(
     Map<String, Object?> raw, {
@@ -132,9 +317,69 @@ sealed class AgentTurnIntent
     'sessionId': this.sessionId,
     'turnIndex': this.turnIndex,
   });
+
+  /// Resolves a JSON Pointer into a [ZorphyLens] over [AgentTurnIntent].
+  ///
+  /// One switch step per segment, so a pointer costs O(depth)
+  /// — no regex, no mirrors, no reflective lookup.
+  ///
+  /// A pointer this node does not carry answers `null`.
+  static ZorphyLens<AgentTurnIntent, Object?>? resolvePath(String pointer) {
+    return switch (pointer) {
+      sessionIdPointer => ZorphyLens<AgentTurnIntent, Object?>(
+        path: sessionIdPointer,
+        get: (root) => root.sessionId,
+        set: (root, value) => switch (root) {
+          PromptAgentIntent _node => _node.copyWith(sessionId: value as String),
+          SteerAgentIntent _node => _node.copyWith(sessionId: value as String),
+          FollowUpAgentIntent _node => _node.copyWith(
+            sessionId: value as String,
+          ),
+          AbortTurnIntent _node => _node.copyWith(sessionId: value as String),
+        },
+      ),
+      turnIndexPointer => ZorphyLens<AgentTurnIntent, Object?>(
+        path: turnIndexPointer,
+        get: (root) => root.turnIndex,
+        set: (root, value) => switch (root) {
+          PromptAgentIntent _node => _node.copyWith(turnIndex: value as int),
+          SteerAgentIntent _node => _node.copyWith(turnIndex: value as int),
+          FollowUpAgentIntent _node => _node.copyWith(turnIndex: value as int),
+          AbortTurnIntent _node => _node.copyWith(turnIndex: value as int),
+        },
+      ),
+      promptPointer => ZorphyLens<AgentTurnIntent, Object?>(
+        path: promptPointer,
+        get: (root) => switch (root) {
+          PromptAgentIntent _node => _node.prompt,
+          FollowUpAgentIntent _node => _node.prompt,
+          _ => null,
+        },
+        set: (root, value) => switch (root) {
+          PromptAgentIntent _node => _node.copyWith(prompt: value as String),
+          FollowUpAgentIntent _node => _node.copyWith(prompt: value as String),
+          _ => root,
+        },
+      ),
+      instructionPointer => ZorphyLens<AgentTurnIntent, Object?>(
+        path: instructionPointer,
+        get: (root) => switch (root) {
+          SteerAgentIntent _node => _node.instruction,
+          _ => null,
+        },
+        set: (root, value) => switch (root) {
+          SteerAgentIntent _node => _node.copyWith(
+            instruction: value as String,
+          ),
+          _ => root,
+        },
+      ),
+      _ => null,
+    };
+  }
 }
 
-class PromptAgentIntent
+final class PromptAgentIntent
     implements
         ZorphyIntentBase,
         ZorphyBoundedWireEncodable,
@@ -154,6 +399,14 @@ class PromptAgentIntent
 
   static const ZorphyIntentDescriptor<PromptAgentIntent> descriptor =
       _PromptAgentIntentDescriptor._();
+
+  static const PromptAgentIntentLenses lenses = PromptAgentIntentLenses();
+
+  static const String promptPointer = '/prompt';
+
+  static const String sessionIdPointer = '/sessionId';
+
+  static const String turnIndexPointer = '/turnIndex';
 
   static ZorphyBoundaryResult<PromptAgentIntent> fromWire(
     Map<String, Object?> raw, {
@@ -284,14 +537,80 @@ class PromptAgentIntent
     'sessionId': this.sessionId,
     'turnIndex': this.turnIndex,
   });
+
+  PromptAgentIntentCopyWith get copyWith => _PromptAgentIntentCopyWith(this);
+
+  @override
+  bool operator ==(Object other) {
+    if (_zorphyIntentIdentical(this, other)) return true;
+    return other is PromptAgentIntent &&
+        this.prompt == other.prompt &&
+        this.sessionId == other.sessionId &&
+        this.turnIndex == other.turnIndex;
+  }
+
+  @override
+  int get hashCode => Object.hashAll([prompt, sessionId, turnIndex]);
+
+  /// Resolves a JSON Pointer into a [ZorphyLens] over [PromptAgentIntent].
+  ///
+  /// One switch step per segment, so a pointer costs O(depth)
+  /// — no regex, no mirrors, no reflective lookup.
+  ///
+  /// A pointer this node does not carry answers `null`.
+  static ZorphyLens<PromptAgentIntent, Object?>? resolvePath(String pointer) {
+    return switch (pointer) {
+      promptPointer => ZorphyLens<PromptAgentIntent, Object?>(
+        path: promptPointer,
+        get: (root) => root.prompt,
+        set: (root, value) => root.copyWith(prompt: value as String),
+      ),
+      sessionIdPointer => ZorphyLens<PromptAgentIntent, Object?>(
+        path: sessionIdPointer,
+        get: (root) => root.sessionId,
+        set: (root, value) => root.copyWith(sessionId: value as String),
+      ),
+      turnIndexPointer => ZorphyLens<PromptAgentIntent, Object?>(
+        path: turnIndexPointer,
+        get: (root) => root.turnIndex,
+        set: (root, value) => root.copyWith(turnIndex: value as int),
+      ),
+      _ => null,
+    };
+  }
 }
 
-class SteerAgentIntent
+abstract interface class PromptAgentIntentCopyWith {
+  PromptAgentIntent call({String? prompt, String? sessionId, int? turnIndex});
+}
+
+final class _PromptAgentIntentCopyWith implements PromptAgentIntentCopyWith {
+  const _PromptAgentIntentCopyWith(this._value);
+
+  final PromptAgentIntent _value;
+
+  @override
+  PromptAgentIntent call({
+    Object? prompt,
+    Object? sessionId,
+    Object? turnIndex,
+  }) {
+    _value;
+    return PromptAgentIntent(
+      prompt: prompt == null ? _value.prompt : prompt as String,
+      sessionId: sessionId == null ? _value.sessionId : sessionId as String,
+      turnIndex: turnIndex == null ? _value.turnIndex : turnIndex as int,
+    );
+  }
+}
+
+final class SteerAgentIntent
     implements
         ZorphyIntentBase,
         ZorphyBoundedWireEncodable,
         ZorphyIntentDigestible,
-        AgentTurnIntent {
+        AgentTurnIntent,
+        ZfaReplayDeclaringIntent {
   SteerAgentIntent({
     required this.instruction,
     required this.sessionId,
@@ -306,6 +625,14 @@ class SteerAgentIntent
 
   static const ZorphyIntentDescriptor<SteerAgentIntent> descriptor =
       _SteerAgentIntentDescriptor._();
+
+  static const SteerAgentIntentLenses lenses = SteerAgentIntentLenses();
+
+  static const String instructionPointer = '/instruction';
+
+  static const String sessionIdPointer = '/sessionId';
+
+  static const String turnIndexPointer = '/turnIndex';
 
   static ZorphyBoundaryResult<SteerAgentIntent> fromWire(
     Map<String, Object?> raw, {
@@ -436,9 +763,80 @@ class SteerAgentIntent
     'sessionId': this.sessionId,
     'turnIndex': this.turnIndex,
   });
+
+  SteerAgentIntentCopyWith get copyWith => _SteerAgentIntentCopyWith(this);
+
+  @override
+  bool operator ==(Object other) {
+    if (_zorphyIntentIdentical(this, other)) return true;
+    return other is SteerAgentIntent &&
+        this.instruction == other.instruction &&
+        this.sessionId == other.sessionId &&
+        this.turnIndex == other.turnIndex;
+  }
+
+  @override
+  int get hashCode => Object.hashAll([instruction, sessionId, turnIndex]);
+
+  /// Resolves a JSON Pointer into a [ZorphyLens] over [SteerAgentIntent].
+  ///
+  /// One switch step per segment, so a pointer costs O(depth)
+  /// — no regex, no mirrors, no reflective lookup.
+  ///
+  /// A pointer this node does not carry answers `null`.
+  static ZorphyLens<SteerAgentIntent, Object?>? resolvePath(String pointer) {
+    return switch (pointer) {
+      instructionPointer => ZorphyLens<SteerAgentIntent, Object?>(
+        path: instructionPointer,
+        get: (root) => root.instruction,
+        set: (root, value) => root.copyWith(instruction: value as String),
+      ),
+      sessionIdPointer => ZorphyLens<SteerAgentIntent, Object?>(
+        path: sessionIdPointer,
+        get: (root) => root.sessionId,
+        set: (root, value) => root.copyWith(sessionId: value as String),
+      ),
+      turnIndexPointer => ZorphyLens<SteerAgentIntent, Object?>(
+        path: turnIndexPointer,
+        get: (root) => root.turnIndex,
+        set: (root, value) => root.copyWith(turnIndex: value as int),
+      ),
+      _ => null,
+    };
+  }
 }
 
-class FollowUpAgentIntent
+abstract interface class SteerAgentIntentCopyWith {
+  SteerAgentIntent call({
+    String? instruction,
+    String? sessionId,
+    int? turnIndex,
+  });
+}
+
+final class _SteerAgentIntentCopyWith implements SteerAgentIntentCopyWith {
+  const _SteerAgentIntentCopyWith(this._value);
+
+  final SteerAgentIntent _value;
+
+  @override
+  SteerAgentIntent call({
+    Object? instruction,
+    Object? sessionId,
+    Object? turnIndex,
+  }) {
+    _value;
+    return SteerAgentIntent(
+      instruction: instruction == null
+          ? _value.instruction
+          : instruction as String,
+      sessionId: sessionId == null ? _value.sessionId : sessionId as String,
+      turnIndex: turnIndex == null ? _value.turnIndex : turnIndex as int,
+    );
+  }
+}
+
+final class FollowUpAgentIntent
     implements
         ZorphyIntentBase,
         ZorphyBoundedWireEncodable,
@@ -458,6 +856,14 @@ class FollowUpAgentIntent
 
   static const ZorphyIntentDescriptor<FollowUpAgentIntent> descriptor =
       _FollowUpAgentIntentDescriptor._();
+
+  static const FollowUpAgentIntentLenses lenses = FollowUpAgentIntentLenses();
+
+  static const String promptPointer = '/prompt';
+
+  static const String sessionIdPointer = '/sessionId';
+
+  static const String turnIndexPointer = '/turnIndex';
 
   static ZorphyBoundaryResult<FollowUpAgentIntent> fromWire(
     Map<String, Object?> raw, {
@@ -588,14 +994,82 @@ class FollowUpAgentIntent
     'sessionId': this.sessionId,
     'turnIndex': this.turnIndex,
   });
+
+  FollowUpAgentIntentCopyWith get copyWith =>
+      _FollowUpAgentIntentCopyWith(this);
+
+  @override
+  bool operator ==(Object other) {
+    if (_zorphyIntentIdentical(this, other)) return true;
+    return other is FollowUpAgentIntent &&
+        this.prompt == other.prompt &&
+        this.sessionId == other.sessionId &&
+        this.turnIndex == other.turnIndex;
+  }
+
+  @override
+  int get hashCode => Object.hashAll([prompt, sessionId, turnIndex]);
+
+  /// Resolves a JSON Pointer into a [ZorphyLens] over [FollowUpAgentIntent].
+  ///
+  /// One switch step per segment, so a pointer costs O(depth)
+  /// — no regex, no mirrors, no reflective lookup.
+  ///
+  /// A pointer this node does not carry answers `null`.
+  static ZorphyLens<FollowUpAgentIntent, Object?>? resolvePath(String pointer) {
+    return switch (pointer) {
+      promptPointer => ZorphyLens<FollowUpAgentIntent, Object?>(
+        path: promptPointer,
+        get: (root) => root.prompt,
+        set: (root, value) => root.copyWith(prompt: value as String),
+      ),
+      sessionIdPointer => ZorphyLens<FollowUpAgentIntent, Object?>(
+        path: sessionIdPointer,
+        get: (root) => root.sessionId,
+        set: (root, value) => root.copyWith(sessionId: value as String),
+      ),
+      turnIndexPointer => ZorphyLens<FollowUpAgentIntent, Object?>(
+        path: turnIndexPointer,
+        get: (root) => root.turnIndex,
+        set: (root, value) => root.copyWith(turnIndex: value as int),
+      ),
+      _ => null,
+    };
+  }
 }
 
-class AbortTurnIntent
+abstract interface class FollowUpAgentIntentCopyWith {
+  FollowUpAgentIntent call({String? prompt, String? sessionId, int? turnIndex});
+}
+
+final class _FollowUpAgentIntentCopyWith
+    implements FollowUpAgentIntentCopyWith {
+  const _FollowUpAgentIntentCopyWith(this._value);
+
+  final FollowUpAgentIntent _value;
+
+  @override
+  FollowUpAgentIntent call({
+    Object? prompt,
+    Object? sessionId,
+    Object? turnIndex,
+  }) {
+    _value;
+    return FollowUpAgentIntent(
+      prompt: prompt == null ? _value.prompt : prompt as String,
+      sessionId: sessionId == null ? _value.sessionId : sessionId as String,
+      turnIndex: turnIndex == null ? _value.turnIndex : turnIndex as int,
+    );
+  }
+}
+
+final class AbortTurnIntent
     implements
         ZorphyIntentBase,
         ZorphyBoundedWireEncodable,
         ZorphyIntentDigestible,
-        AgentTurnIntent {
+        AgentTurnIntent,
+        ZfaReplayDeclaringIntent {
   AbortTurnIntent({required this.sessionId, required this.turnIndex});
 
   final String sessionId;
@@ -604,6 +1078,12 @@ class AbortTurnIntent
 
   static const ZorphyIntentDescriptor<AbortTurnIntent> descriptor =
       _AbortTurnIntentDescriptor._();
+
+  static const AbortTurnIntentLenses lenses = AbortTurnIntentLenses();
+
+  static const String sessionIdPointer = '/sessionId';
+
+  static const String turnIndexPointer = '/turnIndex';
 
   static ZorphyBoundaryResult<AbortTurnIntent> fromWire(
     Map<String, Object?> raw, {
@@ -717,6 +1197,60 @@ class AbortTurnIntent
     'sessionId': this.sessionId,
     'turnIndex': this.turnIndex,
   });
+
+  AbortTurnIntentCopyWith get copyWith => _AbortTurnIntentCopyWith(this);
+
+  @override
+  bool operator ==(Object other) {
+    if (_zorphyIntentIdentical(this, other)) return true;
+    return other is AbortTurnIntent &&
+        this.sessionId == other.sessionId &&
+        this.turnIndex == other.turnIndex;
+  }
+
+  @override
+  int get hashCode => Object.hashAll([sessionId, turnIndex]);
+
+  /// Resolves a JSON Pointer into a [ZorphyLens] over [AbortTurnIntent].
+  ///
+  /// One switch step per segment, so a pointer costs O(depth)
+  /// — no regex, no mirrors, no reflective lookup.
+  ///
+  /// A pointer this node does not carry answers `null`.
+  static ZorphyLens<AbortTurnIntent, Object?>? resolvePath(String pointer) {
+    return switch (pointer) {
+      sessionIdPointer => ZorphyLens<AbortTurnIntent, Object?>(
+        path: sessionIdPointer,
+        get: (root) => root.sessionId,
+        set: (root, value) => root.copyWith(sessionId: value as String),
+      ),
+      turnIndexPointer => ZorphyLens<AbortTurnIntent, Object?>(
+        path: turnIndexPointer,
+        get: (root) => root.turnIndex,
+        set: (root, value) => root.copyWith(turnIndex: value as int),
+      ),
+      _ => null,
+    };
+  }
+}
+
+abstract interface class AbortTurnIntentCopyWith {
+  AbortTurnIntent call({String? sessionId, int? turnIndex});
+}
+
+final class _AbortTurnIntentCopyWith implements AbortTurnIntentCopyWith {
+  const _AbortTurnIntentCopyWith(this._value);
+
+  final AbortTurnIntent _value;
+
+  @override
+  AbortTurnIntent call({Object? sessionId, Object? turnIndex}) {
+    _value;
+    return AbortTurnIntent(
+      sessionId: sessionId == null ? _value.sessionId : sessionId as String,
+      turnIndex: turnIndex == null ? _value.turnIndex : turnIndex as int,
+    );
+  }
 }
 
 class _AgentTurnIntentDescriptor
@@ -827,6 +1361,10 @@ class _AbortTurnIntentDescriptor
   ) {
     return AbortTurnIntent.fromWire(raw);
   }
+}
+
+bool _zorphyIntentIdentical(Object? a, Object? b) {
+  return identical(a, b);
 }
 
 class AgentTurnIntentMockData {

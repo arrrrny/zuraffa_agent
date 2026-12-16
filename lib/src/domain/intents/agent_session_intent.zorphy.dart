@@ -1,17 +1,20 @@
 // dart format width=80
 part of 'agent_session_intent.dart';
 
-// ignore_for_file: UNNECESSARY_CAST
 // ignore_for_file: type=lint
 String _boundaryDescribe(Object? value) {
-  if (value == null) return 'null';
+  if (value == null) {
+    return 'null';
+  }
   final text = value.toString();
   final clipped = text.length > 60 ? '${text.substring(0, 60)}…' : text;
   return '${value.runtimeType} ("$clipped")';
 }
 
 T? _boundaryAs<T>(Object? value, String path, List<FieldViolation> violations) {
-  if (value is T) return value;
+  if (value is T) {
+    return value;
+  }
   violations.add(
     FieldViolation(
       path: path,
@@ -20,6 +23,130 @@ T? _boundaryAs<T>(Object? value, String path, List<FieldViolation> violations) {
     ),
   );
   return null;
+}
+
+/// Typed lenses over [StartSessionIntent] — one per writable field.
+///
+/// Compose with `then` to reach a nested value:
+/// `StartSessionIntent.lenses.<field>.then(<Nested>.lenses.<leaf>)`.
+final class StartSessionIntentLenses {
+  const StartSessionIntentLenses();
+
+  ZorphyLens<StartSessionIntent, String> get workingDirectory =>
+      const ZorphyLens<StartSessionIntent, String>(
+        path: StartSessionIntent.workingDirectoryPointer,
+        get: _getWorkingDirectory,
+        set: _setWorkingDirectory,
+      );
+
+  static String _getWorkingDirectory(StartSessionIntent root) =>
+      root.workingDirectory;
+
+  static StartSessionIntent _setWorkingDirectory(
+    StartSessionIntent root,
+    String value,
+  ) => root.copyWith(workingDirectory: value);
+
+  ZorphyLens<StartSessionIntent, String> get modelId =>
+      const ZorphyLens<StartSessionIntent, String>(
+        path: StartSessionIntent.modelIdPointer,
+        get: _getModelId,
+        set: _setModelId,
+      );
+
+  static String _getModelId(StartSessionIntent root) => root.modelId;
+
+  static StartSessionIntent _setModelId(
+    StartSessionIntent root,
+    String value,
+  ) => root.copyWith(modelId: value);
+
+  ZorphyLens<StartSessionIntent, String> get sessionId =>
+      const ZorphyLens<StartSessionIntent, String>(
+        path: StartSessionIntent.sessionIdPointer,
+        get: _getSessionId,
+        set: _setSessionId,
+      );
+
+  static String _getSessionId(StartSessionIntent root) => root.sessionId;
+
+  static StartSessionIntent _setSessionId(
+    StartSessionIntent root,
+    String value,
+  ) => root.copyWith(sessionId: value);
+}
+
+/// Typed lenses over [ResumeSessionIntent] — one per writable field.
+///
+/// Compose with `then` to reach a nested value:
+/// `ResumeSessionIntent.lenses.<field>.then(<Nested>.lenses.<leaf>)`.
+final class ResumeSessionIntentLenses {
+  const ResumeSessionIntentLenses();
+
+  ZorphyLens<ResumeSessionIntent, String> get leafEntryId =>
+      const ZorphyLens<ResumeSessionIntent, String>(
+        path: ResumeSessionIntent.leafEntryIdPointer,
+        get: _getLeafEntryId,
+        set: _setLeafEntryId,
+      );
+
+  static String _getLeafEntryId(ResumeSessionIntent root) => root.leafEntryId;
+
+  static ResumeSessionIntent _setLeafEntryId(
+    ResumeSessionIntent root,
+    String value,
+  ) => root.copyWith(leafEntryId: value);
+
+  ZorphyLens<ResumeSessionIntent, String> get sessionId =>
+      const ZorphyLens<ResumeSessionIntent, String>(
+        path: ResumeSessionIntent.sessionIdPointer,
+        get: _getSessionId,
+        set: _setSessionId,
+      );
+
+  static String _getSessionId(ResumeSessionIntent root) => root.sessionId;
+
+  static ResumeSessionIntent _setSessionId(
+    ResumeSessionIntent root,
+    String value,
+  ) => root.copyWith(sessionId: value);
+}
+
+/// Typed lenses over [BranchSessionIntent] — one per writable field.
+///
+/// Compose with `then` to reach a nested value:
+/// `BranchSessionIntent.lenses.<field>.then(<Nested>.lenses.<leaf>)`.
+final class BranchSessionIntentLenses {
+  const BranchSessionIntentLenses();
+
+  ZorphyLens<BranchSessionIntent, String> get parentEntryId =>
+      const ZorphyLens<BranchSessionIntent, String>(
+        path: BranchSessionIntent.parentEntryIdPointer,
+        get: _getParentEntryId,
+        set: _setParentEntryId,
+      );
+
+  static String _getParentEntryId(BranchSessionIntent root) =>
+      root.parentEntryId;
+
+  static BranchSessionIntent _setParentEntryId(
+    BranchSessionIntent root,
+    String value,
+  ) => root.copyWith(parentEntryId: value);
+
+  ZorphyLens<BranchSessionIntent, String> get sessionId =>
+      const ZorphyLens<BranchSessionIntent, String>(
+        path: BranchSessionIntent.sessionIdPointer,
+        get: _getSessionId,
+        set: _setSessionId,
+      );
+
+  static String _getSessionId(BranchSessionIntent root) => root.sessionId;
+
+  static BranchSessionIntent _setSessionId(
+    BranchSessionIntent root,
+    String value,
+  ) => root.copyWith(sessionId: value);
 }
 
 sealed class AgentSessionIntent
@@ -33,6 +160,16 @@ sealed class AgentSessionIntent
 
   static const ZorphyIntentDescriptor<AgentSessionIntent> descriptor =
       _AgentSessionIntentDescriptor._();
+
+  static const String sessionIdPointer = '/sessionId';
+
+  static const String workingDirectoryPointer = '/workingDirectory';
+
+  static const String modelIdPointer = '/modelId';
+
+  static const String leafEntryIdPointer = '/leafEntryId';
+
+  static const String parentEntryIdPointer = '/parentEntryId';
 
   static ZorphyBoundaryResult<AgentSessionIntent> fromWire(
     Map<String, Object?> raw, {
@@ -114,9 +251,86 @@ sealed class AgentSessionIntent
 
   String intentDigest() =>
       ZorphyIntentDigest.compute(intentName, {'sessionId': this.sessionId});
+
+  /// Resolves a JSON Pointer into a [ZorphyLens] over [AgentSessionIntent].
+  ///
+  /// One switch step per segment, so a pointer costs O(depth)
+  /// — no regex, no mirrors, no reflective lookup.
+  ///
+  /// A pointer this node does not carry answers `null`.
+  static ZorphyLens<AgentSessionIntent, Object?>? resolvePath(String pointer) {
+    return switch (pointer) {
+      sessionIdPointer => ZorphyLens<AgentSessionIntent, Object?>(
+        path: sessionIdPointer,
+        get: (root) => root.sessionId,
+        set: (root, value) => switch (root) {
+          StartSessionIntent _node => _node.copyWith(
+            sessionId: value as String,
+          ),
+          ResumeSessionIntent _node => _node.copyWith(
+            sessionId: value as String,
+          ),
+          BranchSessionIntent _node => _node.copyWith(
+            sessionId: value as String,
+          ),
+        },
+      ),
+      workingDirectoryPointer => ZorphyLens<AgentSessionIntent, Object?>(
+        path: workingDirectoryPointer,
+        get: (root) => switch (root) {
+          StartSessionIntent _node => _node.workingDirectory,
+          _ => null,
+        },
+        set: (root, value) => switch (root) {
+          StartSessionIntent _node => _node.copyWith(
+            workingDirectory: value as String,
+          ),
+          _ => root,
+        },
+      ),
+      modelIdPointer => ZorphyLens<AgentSessionIntent, Object?>(
+        path: modelIdPointer,
+        get: (root) => switch (root) {
+          StartSessionIntent _node => _node.modelId,
+          _ => null,
+        },
+        set: (root, value) => switch (root) {
+          StartSessionIntent _node => _node.copyWith(modelId: value as String),
+          _ => root,
+        },
+      ),
+      leafEntryIdPointer => ZorphyLens<AgentSessionIntent, Object?>(
+        path: leafEntryIdPointer,
+        get: (root) => switch (root) {
+          ResumeSessionIntent _node => _node.leafEntryId,
+          _ => null,
+        },
+        set: (root, value) => switch (root) {
+          ResumeSessionIntent _node => _node.copyWith(
+            leafEntryId: value as String,
+          ),
+          _ => root,
+        },
+      ),
+      parentEntryIdPointer => ZorphyLens<AgentSessionIntent, Object?>(
+        path: parentEntryIdPointer,
+        get: (root) => switch (root) {
+          BranchSessionIntent _node => _node.parentEntryId,
+          _ => null,
+        },
+        set: (root, value) => switch (root) {
+          BranchSessionIntent _node => _node.copyWith(
+            parentEntryId: value as String,
+          ),
+          _ => root,
+        },
+      ),
+      _ => null,
+    };
+  }
 }
 
-class StartSessionIntent
+final class StartSessionIntent
     implements
         ZorphyIntentBase,
         ZorphyBoundedWireEncodable,
@@ -136,6 +350,14 @@ class StartSessionIntent
 
   static const ZorphyIntentDescriptor<StartSessionIntent> descriptor =
       _StartSessionIntentDescriptor._();
+
+  static const StartSessionIntentLenses lenses = StartSessionIntentLenses();
+
+  static const String workingDirectoryPointer = '/workingDirectory';
+
+  static const String modelIdPointer = '/modelId';
+
+  static const String sessionIdPointer = '/sessionId';
 
   static ZorphyBoundaryResult<StartSessionIntent> fromWire(
     Map<String, Object?> raw, {
@@ -266,14 +488,86 @@ class StartSessionIntent
     'modelId': this.modelId,
     'sessionId': this.sessionId,
   });
+
+  StartSessionIntentCopyWith get copyWith => _StartSessionIntentCopyWith(this);
+
+  @override
+  bool operator ==(Object other) {
+    if (_zorphyIntentIdentical(this, other)) return true;
+    return other is StartSessionIntent &&
+        this.workingDirectory == other.workingDirectory &&
+        this.modelId == other.modelId &&
+        this.sessionId == other.sessionId;
+  }
+
+  @override
+  int get hashCode => Object.hashAll([workingDirectory, modelId, sessionId]);
+
+  /// Resolves a JSON Pointer into a [ZorphyLens] over [StartSessionIntent].
+  ///
+  /// One switch step per segment, so a pointer costs O(depth)
+  /// — no regex, no mirrors, no reflective lookup.
+  ///
+  /// A pointer this node does not carry answers `null`.
+  static ZorphyLens<StartSessionIntent, Object?>? resolvePath(String pointer) {
+    return switch (pointer) {
+      workingDirectoryPointer => ZorphyLens<StartSessionIntent, Object?>(
+        path: workingDirectoryPointer,
+        get: (root) => root.workingDirectory,
+        set: (root, value) => root.copyWith(workingDirectory: value as String),
+      ),
+      modelIdPointer => ZorphyLens<StartSessionIntent, Object?>(
+        path: modelIdPointer,
+        get: (root) => root.modelId,
+        set: (root, value) => root.copyWith(modelId: value as String),
+      ),
+      sessionIdPointer => ZorphyLens<StartSessionIntent, Object?>(
+        path: sessionIdPointer,
+        get: (root) => root.sessionId,
+        set: (root, value) => root.copyWith(sessionId: value as String),
+      ),
+      _ => null,
+    };
+  }
 }
 
-class ResumeSessionIntent
+abstract interface class StartSessionIntentCopyWith {
+  StartSessionIntent call({
+    String? workingDirectory,
+    String? modelId,
+    String? sessionId,
+  });
+}
+
+final class _StartSessionIntentCopyWith implements StartSessionIntentCopyWith {
+  const _StartSessionIntentCopyWith(this._value);
+
+  final StartSessionIntent _value;
+
+  @override
+  StartSessionIntent call({
+    Object? workingDirectory,
+    Object? modelId,
+    Object? sessionId,
+  }) {
+    _value;
+    return StartSessionIntent(
+      workingDirectory: workingDirectory == null
+          ? _value.workingDirectory
+          : workingDirectory as String,
+      modelId: modelId == null ? _value.modelId : modelId as String,
+      sessionId: sessionId == null ? _value.sessionId : sessionId as String,
+    );
+  }
+}
+
+final class ResumeSessionIntent
     implements
         ZorphyIntentBase,
         ZorphyBoundedWireEncodable,
         ZorphyIntentDigestible,
-        AgentSessionIntent {
+        AgentSessionIntent,
+        ZfaReplayDeclaringIntent {
   ResumeSessionIntent({required this.leafEntryId, required this.sessionId});
 
   final String leafEntryId;
@@ -282,6 +576,12 @@ class ResumeSessionIntent
 
   static const ZorphyIntentDescriptor<ResumeSessionIntent> descriptor =
       _ResumeSessionIntentDescriptor._();
+
+  static const ResumeSessionIntentLenses lenses = ResumeSessionIntentLenses();
+
+  static const String leafEntryIdPointer = '/leafEntryId';
+
+  static const String sessionIdPointer = '/sessionId';
 
   static ZorphyBoundaryResult<ResumeSessionIntent> fromWire(
     Map<String, Object?> raw, {
@@ -395,14 +695,73 @@ class ResumeSessionIntent
     'leafEntryId': this.leafEntryId,
     'sessionId': this.sessionId,
   });
+
+  ResumeSessionIntentCopyWith get copyWith =>
+      _ResumeSessionIntentCopyWith(this);
+
+  @override
+  bool operator ==(Object other) {
+    if (_zorphyIntentIdentical(this, other)) return true;
+    return other is ResumeSessionIntent &&
+        this.leafEntryId == other.leafEntryId &&
+        this.sessionId == other.sessionId;
+  }
+
+  @override
+  int get hashCode => Object.hashAll([leafEntryId, sessionId]);
+
+  /// Resolves a JSON Pointer into a [ZorphyLens] over [ResumeSessionIntent].
+  ///
+  /// One switch step per segment, so a pointer costs O(depth)
+  /// — no regex, no mirrors, no reflective lookup.
+  ///
+  /// A pointer this node does not carry answers `null`.
+  static ZorphyLens<ResumeSessionIntent, Object?>? resolvePath(String pointer) {
+    return switch (pointer) {
+      leafEntryIdPointer => ZorphyLens<ResumeSessionIntent, Object?>(
+        path: leafEntryIdPointer,
+        get: (root) => root.leafEntryId,
+        set: (root, value) => root.copyWith(leafEntryId: value as String),
+      ),
+      sessionIdPointer => ZorphyLens<ResumeSessionIntent, Object?>(
+        path: sessionIdPointer,
+        get: (root) => root.sessionId,
+        set: (root, value) => root.copyWith(sessionId: value as String),
+      ),
+      _ => null,
+    };
+  }
 }
 
-class BranchSessionIntent
+abstract interface class ResumeSessionIntentCopyWith {
+  ResumeSessionIntent call({String? leafEntryId, String? sessionId});
+}
+
+final class _ResumeSessionIntentCopyWith
+    implements ResumeSessionIntentCopyWith {
+  const _ResumeSessionIntentCopyWith(this._value);
+
+  final ResumeSessionIntent _value;
+
+  @override
+  ResumeSessionIntent call({Object? leafEntryId, Object? sessionId}) {
+    _value;
+    return ResumeSessionIntent(
+      leafEntryId: leafEntryId == null
+          ? _value.leafEntryId
+          : leafEntryId as String,
+      sessionId: sessionId == null ? _value.sessionId : sessionId as String,
+    );
+  }
+}
+
+final class BranchSessionIntent
     implements
         ZorphyIntentBase,
         ZorphyBoundedWireEncodable,
         ZorphyIntentDigestible,
-        AgentSessionIntent {
+        AgentSessionIntent,
+        ZfaReplayDeclaringIntent {
   BranchSessionIntent({required this.parentEntryId, required this.sessionId});
 
   final String parentEntryId;
@@ -411,6 +770,12 @@ class BranchSessionIntent
 
   static const ZorphyIntentDescriptor<BranchSessionIntent> descriptor =
       _BranchSessionIntentDescriptor._();
+
+  static const BranchSessionIntentLenses lenses = BranchSessionIntentLenses();
+
+  static const String parentEntryIdPointer = '/parentEntryId';
+
+  static const String sessionIdPointer = '/sessionId';
 
   static ZorphyBoundaryResult<BranchSessionIntent> fromWire(
     Map<String, Object?> raw, {
@@ -527,6 +892,64 @@ class BranchSessionIntent
     'parentEntryId': this.parentEntryId,
     'sessionId': this.sessionId,
   });
+
+  BranchSessionIntentCopyWith get copyWith =>
+      _BranchSessionIntentCopyWith(this);
+
+  @override
+  bool operator ==(Object other) {
+    if (_zorphyIntentIdentical(this, other)) return true;
+    return other is BranchSessionIntent &&
+        this.parentEntryId == other.parentEntryId &&
+        this.sessionId == other.sessionId;
+  }
+
+  @override
+  int get hashCode => Object.hashAll([parentEntryId, sessionId]);
+
+  /// Resolves a JSON Pointer into a [ZorphyLens] over [BranchSessionIntent].
+  ///
+  /// One switch step per segment, so a pointer costs O(depth)
+  /// — no regex, no mirrors, no reflective lookup.
+  ///
+  /// A pointer this node does not carry answers `null`.
+  static ZorphyLens<BranchSessionIntent, Object?>? resolvePath(String pointer) {
+    return switch (pointer) {
+      parentEntryIdPointer => ZorphyLens<BranchSessionIntent, Object?>(
+        path: parentEntryIdPointer,
+        get: (root) => root.parentEntryId,
+        set: (root, value) => root.copyWith(parentEntryId: value as String),
+      ),
+      sessionIdPointer => ZorphyLens<BranchSessionIntent, Object?>(
+        path: sessionIdPointer,
+        get: (root) => root.sessionId,
+        set: (root, value) => root.copyWith(sessionId: value as String),
+      ),
+      _ => null,
+    };
+  }
+}
+
+abstract interface class BranchSessionIntentCopyWith {
+  BranchSessionIntent call({String? parentEntryId, String? sessionId});
+}
+
+final class _BranchSessionIntentCopyWith
+    implements BranchSessionIntentCopyWith {
+  const _BranchSessionIntentCopyWith(this._value);
+
+  final BranchSessionIntent _value;
+
+  @override
+  BranchSessionIntent call({Object? parentEntryId, Object? sessionId}) {
+    _value;
+    return BranchSessionIntent(
+      parentEntryId: parentEntryId == null
+          ? _value.parentEntryId
+          : parentEntryId as String,
+      sessionId: sessionId == null ? _value.sessionId : sessionId as String,
+    );
+  }
 }
 
 class _AgentSessionIntentDescriptor
@@ -615,6 +1038,10 @@ class _BranchSessionIntentDescriptor
   ) {
     return BranchSessionIntent.fromWire(raw);
   }
+}
+
+bool _zorphyIntentIdentical(Object? a, Object? b) {
+  return identical(a, b);
 }
 
 class AgentSessionIntentMockData {

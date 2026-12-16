@@ -1,17 +1,20 @@
 // dart format width=80
 part of 'tool_approval_intent.dart';
 
-// ignore_for_file: UNNECESSARY_CAST
 // ignore_for_file: type=lint
 String _boundaryDescribe(Object? value) {
-  if (value == null) return 'null';
+  if (value == null) {
+    return 'null';
+  }
   final text = value.toString();
   final clipped = text.length > 60 ? '${text.substring(0, 60)}…' : text;
   return '${value.runtimeType} ("$clipped")';
 }
 
 T? _boundaryAs<T>(Object? value, String path, List<FieldViolation> violations) {
-  if (value is T) return value;
+  if (value is T) {
+    return value;
+  }
   violations.add(
     FieldViolation(
       path: path,
@@ -20,6 +23,60 @@ T? _boundaryAs<T>(Object? value, String path, List<FieldViolation> violations) {
     ),
   );
   return null;
+}
+
+/// Typed lenses over [ApproveToolIntent] — one per writable field.
+///
+/// Compose with `then` to reach a nested value:
+/// `ApproveToolIntent.lenses.<field>.then(<Nested>.lenses.<leaf>)`.
+final class ApproveToolIntentLenses {
+  const ApproveToolIntentLenses();
+
+  ZorphyLens<ApproveToolIntent, String> get toolCallId =>
+      const ZorphyLens<ApproveToolIntent, String>(
+        path: ApproveToolIntent.toolCallIdPointer,
+        get: _getToolCallId,
+        set: _setToolCallId,
+      );
+
+  static String _getToolCallId(ApproveToolIntent root) => root.toolCallId;
+
+  static ApproveToolIntent _setToolCallId(
+    ApproveToolIntent root,
+    String value,
+  ) => root.copyWith(toolCallId: value);
+}
+
+/// Typed lenses over [RejectToolIntent] — one per writable field.
+///
+/// Compose with `then` to reach a nested value:
+/// `RejectToolIntent.lenses.<field>.then(<Nested>.lenses.<leaf>)`.
+final class RejectToolIntentLenses {
+  const RejectToolIntentLenses();
+
+  ZorphyLens<RejectToolIntent, String> get reason =>
+      const ZorphyLens<RejectToolIntent, String>(
+        path: RejectToolIntent.reasonPointer,
+        get: _getReason,
+        set: _setReason,
+      );
+
+  static String _getReason(RejectToolIntent root) => root.reason;
+
+  static RejectToolIntent _setReason(RejectToolIntent root, String value) =>
+      root.copyWith(reason: value);
+
+  ZorphyLens<RejectToolIntent, String> get toolCallId =>
+      const ZorphyLens<RejectToolIntent, String>(
+        path: RejectToolIntent.toolCallIdPointer,
+        get: _getToolCallId,
+        set: _setToolCallId,
+      );
+
+  static String _getToolCallId(RejectToolIntent root) => root.toolCallId;
+
+  static RejectToolIntent _setToolCallId(RejectToolIntent root, String value) =>
+      root.copyWith(toolCallId: value);
 }
 
 sealed class ToolApprovalIntent
@@ -33,6 +90,10 @@ sealed class ToolApprovalIntent
 
   static const ZorphyIntentDescriptor<ToolApprovalIntent> descriptor =
       _ToolApprovalIntentDescriptor._();
+
+  static const String toolCallIdPointer = '/toolCallId';
+
+  static const String reasonPointer = '/reason';
 
   static ZorphyBoundaryResult<ToolApprovalIntent> fromWire(
     Map<String, Object?> raw, {
@@ -101,9 +162,42 @@ sealed class ToolApprovalIntent
 
   String intentDigest() =>
       ZorphyIntentDigest.compute(intentName, {'toolCallId': this.toolCallId});
+
+  /// Resolves a JSON Pointer into a [ZorphyLens] over [ToolApprovalIntent].
+  ///
+  /// One switch step per segment, so a pointer costs O(depth)
+  /// — no regex, no mirrors, no reflective lookup.
+  ///
+  /// A pointer this node does not carry answers `null`.
+  static ZorphyLens<ToolApprovalIntent, Object?>? resolvePath(String pointer) {
+    return switch (pointer) {
+      toolCallIdPointer => ZorphyLens<ToolApprovalIntent, Object?>(
+        path: toolCallIdPointer,
+        get: (root) => root.toolCallId,
+        set: (root, value) => switch (root) {
+          ApproveToolIntent _node => _node.copyWith(
+            toolCallId: value as String,
+          ),
+          RejectToolIntent _node => _node.copyWith(toolCallId: value as String),
+        },
+      ),
+      reasonPointer => ZorphyLens<ToolApprovalIntent, Object?>(
+        path: reasonPointer,
+        get: (root) => switch (root) {
+          RejectToolIntent _node => _node.reason,
+          _ => null,
+        },
+        set: (root, value) => switch (root) {
+          RejectToolIntent _node => _node.copyWith(reason: value as String),
+          _ => root,
+        },
+      ),
+      _ => null,
+    };
+  }
 }
 
-class ApproveToolIntent
+final class ApproveToolIntent
     implements
         ZorphyIntentBase,
         ZorphyBoundedWireEncodable,
@@ -115,6 +209,10 @@ class ApproveToolIntent
 
   static const ZorphyIntentDescriptor<ApproveToolIntent> descriptor =
       _ApproveToolIntentDescriptor._();
+
+  static const ApproveToolIntentLenses lenses = ApproveToolIntentLenses();
+
+  static const String toolCallIdPointer = '/toolCallId';
 
   static ZorphyBoundaryResult<ApproveToolIntent> fromWire(
     Map<String, Object?> raw, {
@@ -219,14 +317,61 @@ class ApproveToolIntent
 
   String intentDigest() =>
       ZorphyIntentDigest.compute(intentName, {'toolCallId': this.toolCallId});
+
+  ApproveToolIntentCopyWith get copyWith => _ApproveToolIntentCopyWith(this);
+
+  @override
+  bool operator ==(Object other) {
+    if (_zorphyIntentIdentical(this, other)) return true;
+    return other is ApproveToolIntent && this.toolCallId == other.toolCallId;
+  }
+
+  @override
+  int get hashCode => Object.hashAll([toolCallId]);
+
+  /// Resolves a JSON Pointer into a [ZorphyLens] over [ApproveToolIntent].
+  ///
+  /// One switch step per segment, so a pointer costs O(depth)
+  /// — no regex, no mirrors, no reflective lookup.
+  ///
+  /// A pointer this node does not carry answers `null`.
+  static ZorphyLens<ApproveToolIntent, Object?>? resolvePath(String pointer) {
+    return switch (pointer) {
+      toolCallIdPointer => ZorphyLens<ApproveToolIntent, Object?>(
+        path: toolCallIdPointer,
+        get: (root) => root.toolCallId,
+        set: (root, value) => root.copyWith(toolCallId: value as String),
+      ),
+      _ => null,
+    };
+  }
 }
 
-class RejectToolIntent
+abstract interface class ApproveToolIntentCopyWith {
+  ApproveToolIntent call({String? toolCallId});
+}
+
+final class _ApproveToolIntentCopyWith implements ApproveToolIntentCopyWith {
+  const _ApproveToolIntentCopyWith(this._value);
+
+  final ApproveToolIntent _value;
+
+  @override
+  ApproveToolIntent call({Object? toolCallId}) {
+    _value;
+    return ApproveToolIntent(
+      toolCallId: toolCallId == null ? _value.toolCallId : toolCallId as String,
+    );
+  }
+}
+
+final class RejectToolIntent
     implements
         ZorphyIntentBase,
         ZorphyBoundedWireEncodable,
         ZorphyIntentDigestible,
-        ToolApprovalIntent {
+        ToolApprovalIntent,
+        ZfaReplayDeclaringIntent {
   RejectToolIntent({required this.reason, required this.toolCallId});
 
   final String reason;
@@ -235,6 +380,12 @@ class RejectToolIntent
 
   static const ZorphyIntentDescriptor<RejectToolIntent> descriptor =
       _RejectToolIntentDescriptor._();
+
+  static const RejectToolIntentLenses lenses = RejectToolIntentLenses();
+
+  static const String reasonPointer = '/reason';
+
+  static const String toolCallIdPointer = '/toolCallId';
 
   static ZorphyBoundaryResult<RejectToolIntent> fromWire(
     Map<String, Object?> raw, {
@@ -348,6 +499,60 @@ class RejectToolIntent
     'reason': this.reason,
     'toolCallId': this.toolCallId,
   });
+
+  RejectToolIntentCopyWith get copyWith => _RejectToolIntentCopyWith(this);
+
+  @override
+  bool operator ==(Object other) {
+    if (_zorphyIntentIdentical(this, other)) return true;
+    return other is RejectToolIntent &&
+        this.reason == other.reason &&
+        this.toolCallId == other.toolCallId;
+  }
+
+  @override
+  int get hashCode => Object.hashAll([reason, toolCallId]);
+
+  /// Resolves a JSON Pointer into a [ZorphyLens] over [RejectToolIntent].
+  ///
+  /// One switch step per segment, so a pointer costs O(depth)
+  /// — no regex, no mirrors, no reflective lookup.
+  ///
+  /// A pointer this node does not carry answers `null`.
+  static ZorphyLens<RejectToolIntent, Object?>? resolvePath(String pointer) {
+    return switch (pointer) {
+      reasonPointer => ZorphyLens<RejectToolIntent, Object?>(
+        path: reasonPointer,
+        get: (root) => root.reason,
+        set: (root, value) => root.copyWith(reason: value as String),
+      ),
+      toolCallIdPointer => ZorphyLens<RejectToolIntent, Object?>(
+        path: toolCallIdPointer,
+        get: (root) => root.toolCallId,
+        set: (root, value) => root.copyWith(toolCallId: value as String),
+      ),
+      _ => null,
+    };
+  }
+}
+
+abstract interface class RejectToolIntentCopyWith {
+  RejectToolIntent call({String? reason, String? toolCallId});
+}
+
+final class _RejectToolIntentCopyWith implements RejectToolIntentCopyWith {
+  const _RejectToolIntentCopyWith(this._value);
+
+  final RejectToolIntent _value;
+
+  @override
+  RejectToolIntent call({Object? reason, Object? toolCallId}) {
+    _value;
+    return RejectToolIntent(
+      reason: reason == null ? _value.reason : reason as String,
+      toolCallId: toolCallId == null ? _value.toolCallId : toolCallId as String,
+    );
+  }
 }
 
 class _ToolApprovalIntentDescriptor
@@ -414,6 +619,10 @@ class _RejectToolIntentDescriptor
   ) {
     return RejectToolIntent.fromWire(raw);
   }
+}
+
+bool _zorphyIntentIdentical(Object? a, Object? b) {
+  return identical(a, b);
 }
 
 class ToolApprovalIntentMockData {
