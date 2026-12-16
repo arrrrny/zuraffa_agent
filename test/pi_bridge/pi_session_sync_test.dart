@@ -352,10 +352,7 @@ void main() {
     await opened.session.appendMessage(UserMessage.text('hello'));
     final leaf = (await opened.session.getBranch()).first.id;
     // An empty registry: the projection cannot write its rows.
-    final sync = _sync(
-      opened.session,
-      ZfaStore(registry: ZfaTypeRegistry()),
-    );
+    final sync = _sync(opened.session, ZfaStore(registry: ZfaTypeRegistry()));
 
     final result = await sync.resumeFor(
       ResumeSessionIntent(sessionId: 's1', leafEntryId: leaf),
