@@ -88,6 +88,38 @@ void main() {
         expect(out.every((m) => m is UserMessage), isTrue);
       },
     );
+
+    test(
+      'afterToolCall chains in order and short-circuits on non-null',
+      () async {
+        final calls = <String>[];
+        final first = ZuraffaExtension(
+          id: 'first',
+          afterToolCall: (ctx, {isAborted}) async {
+            calls.add('first');
+            return null;
+          },
+        );
+        final second = ZuraffaExtension(
+          id: 'second',
+          afterToolCall: (ctx, {isAborted}) async {
+            calls.add('second');
+            return const AfterToolCallResult(isError: false);
+          },
+        );
+        final third = ZuraffaExtension(
+          id: 'third',
+          afterToolCall: (ctx, {isAborted}) async {
+            calls.add('third');
+            return null;
+          },
+        );
+        final hooks = bootstrap.compose([first, second, third]);
+        final result = await hooks.afterToolCall!(_afterCtx());
+        expect(calls, ['first', 'second']); // third never runs after the stop
+        expect(result?.isError, isFalse);
+      },
+    );
   });
 
   group('factory -> adapter wiring', () {
@@ -128,6 +160,16 @@ BeforeToolCallContext _beforeCtx() => BeforeToolCallContext(
   toolName: 'x',
   args: const {},
   overrideArgs: (_) {},
+);
+
+AfterToolCallContext _afterCtx() => AfterToolCallContext(
+  toolCallId: 'call-1',
+  toolName: 'x',
+  args: const {},
+  result: const AgentToolResult<Object?>(
+    content: <ContentBlock>[],
+    details: null,
+  ),
 );
 
 AgentRuntimeConfig _config() => AgentRuntimeConfig.fromTrusted(

@@ -378,6 +378,13 @@ void main() {
     expect(jsonTyped['kind'], 'all');
   });
 
+  test('polling an unknown stream answers an error row', () {
+    AgentXray.attach(sessionId: 's1');
+    final answer = AgentXray.active!.pollStream('missing');
+    expect(answer['streamId'], 'missing');
+    expect(answer['error'], 'unknown or cancelled stream');
+  });
+
   test('an unknown extension method answers an error object', () {
     AgentXray.attach();
     final answer = handleAgentXrayExtension(

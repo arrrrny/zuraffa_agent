@@ -43,6 +43,31 @@ void main() {
       );
     });
 
+    test(
+      'a missing delegate yields typed mcpUnavailable on callTool',
+      () async {
+        final telemetry = InMemoryAgentTelemetryPort();
+        final adapter = McpAdapter(delegate: null, telemetry: telemetry);
+        await expectLater(
+          adapter.callTool('t1', const {'x': 1}),
+          throwsA(isA<McpUnavailableException>()),
+        );
+        expect(
+          telemetry.events.any(
+            (e) => e.attributes['outcome'] == 'mcpUnavailable',
+          ),
+          isTrue,
+        );
+      },
+    );
+
+    test('the unavailable exception names itself', () {
+      expect(
+        const McpUnavailableException('pi-mcp is unavailable').toString(),
+        'McpUnavailableException: pi-mcp is unavailable',
+      );
+    });
+
     test('governance tool-name prefixing is mcp__server__tool', () {
       expect(McpAdapter.prefix('github', 'search'), 'mcp__github__search');
     });
