@@ -15,6 +15,13 @@ git checkout -b fix/<issue>-<short-slug>
 dart pub get
 ```
 
+Optional git hooks (format the staged files on commit; analyze + unit lane on
+push) are managed by `hooksman`:
+
+```bash
+dart run hooksman register   # after clone; HOOKSMAN=0 skips a hook
+```
+
 > If `pubspec.yaml` carries a `dependency_overrides:` section with `path:`
 > entries, those point at local copies that only exist on the maintainer's
 > machine — remove them before `pub get` on a fresh clone.
@@ -29,11 +36,13 @@ dart pub get
 
 ## Required status checks
 
-Branch protection on `master` mirrors the `spec-pipeline` workflow — a PR is
+Branch protection on `master` mirrors the CI workflows — a PR is
 mergeable only when all of these status checks are green (issue #140):
 
 | Check | What it gates |
 |---|---|
+| `ci / dart` | shared `reusable-dart.yml`: `dart analyze --fatal-infos`, `dart format`, `zci manifest-check --profile ecosystem-dart`, `dart test -j 2` |
+| `ci / mutation` | shared `reusable-mutation.yml`: `zmutation_gate --auto-scope --auto-workspace --changed-only` over the PR diff, 100% kill floor |
 | `spec-pipeline / format` | `dart format .` produces no diff |
 | `spec-pipeline / verify` | `dart analyze --fatal-infos`, `dart test -j 2` (unit lane), runtime-purity and attribution gates |
 | `spec-pipeline / coverage` | `dart test -j 2 --coverage`, ≥ 80% over hand-written `lib/` |
@@ -44,8 +53,11 @@ mergeable only when all of these status checks are green (issue #140):
 The `nightly-verification` workflow (mutation, load, fixture-drift, and the
 `dart test -P integration` integration lane) runs on a schedule; it is the
 only lane that exercises the integration tier and stays advisory for PRs.
-Keep this table in sync with `.github/workflows/pipeline.yml` when jobs are
-added, removed, or renamed.
+Keep this table in sync with `.github/workflows/` when jobs are added,
+removed, or renamed. `reusable-federated-plugin.yml` is not wired into
+`ci.yml` yet: the published `zuraffa_ci` does not carry the `federated-plugin`
+manifest profile, so the `packages/` workspace keeps its `spec-pipeline /
+federated` job instead.
 
 ## `.zfa/` and `.workflow/`: source vs generated
 

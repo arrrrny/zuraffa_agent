@@ -31,3 +31,6 @@
 # raw VM coverage JSONs; format_coverage adds lcov.info. Generated per CI
 # run, uploaded as artifacts, never committed.
 coverage/
+
+# hooksman managed shims (dart run hooksman register)
+hooks/_/
