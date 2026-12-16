@@ -425,6 +425,49 @@ void main() {
       expect(adapter.spanId, isNot('trace-1'));
     });
   });
+
+  group('PiContextAdapter exposure', () {
+    test('bridges the context and its live counters', () {
+      final context = ZfaContext.root();
+      final adapter = PiContextAdapter(context: context, onAbort: () {});
+
+      expect(adapter.context, same(context));
+      expect(adapter.isCancelled, isFalse);
+      expect(adapter.turnTokens, 0);
+      expect(adapter.recordedTokens, 0);
+      expect(adapter.recordedUsd, 0);
+
+      context.cancellation.cancel('stop');
+      expect(adapter.isCancelled, isTrue);
+    });
+
+    test('checkpoint names a deadline only the adapter clock reached', () {
+      final realNow = DateTime.now();
+      var now = realNow;
+      final context = ZfaContext.root(
+        deadline: realNow.add(const Duration(hours: 1)),
+      );
+      final adapter = PiContextAdapter(
+        context: context,
+        onAbort: () {},
+        now: () => now,
+        deadlineScheduler: _FakeDeadlineScheduler(),
+      );
+
+      // The context's own clock has not expired; the adapter's has.
+      now = now.add(const Duration(hours: 2));
+      expect(
+        adapter.checkpoint,
+        throwsA(
+          isA<ZfaContextAbortedException>().having(
+            (error) => error.message,
+            'message',
+            'Deadline exceeded',
+          ),
+        ),
+      );
+    });
+  });
 }
 
 ZfaCostLedger _ledger() => ZfaCostLedger(limits: const CostBudget.unlimited());
