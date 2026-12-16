@@ -374,9 +374,31 @@ void main() {
           ),
         ),
       );
+      expect(client.error?.code, 'unauthorized');
       await client.close();
       expect(daemon.clientCount, 0);
     });
+
+    test(
+      'a tool client attaches and command frames reach the daemon',
+      () async {
+        final toolClient = await AgentDaemonClient.attachTool(
+          host: '127.0.0.1',
+          port: daemon.boundPort,
+          token: _token,
+        );
+        await toolClient.ready;
+        await _waitFor(() => daemon.clientCount == 1);
+
+        toolClient.steer('go left');
+        toolClient.followUp('then right');
+        toolClient.abort('operator stop');
+        await pumpEventQueue();
+
+        await toolClient.close();
+        await _waitFor(() => daemon.clientCount == 0);
+      },
+    );
 
     test('a protocol mismatch is refused with protocol_mismatch', () async {
       final client = await AgentDaemonClient.attachSession(
