@@ -33,3 +33,33 @@ final class MissingPluginException implements Exception {
   @override
   String toString() => 'MissingPluginException($message)';
 }
+
+/// Mirror of a host's `PlatformError` spelling: the OS side answered an
+/// error. Same defect as [PlatformException], newer name.
+final class PlatformError implements Exception {
+  /// Creates the mirror with the OS-side [code] and [message].
+  const PlatformError({required this.code, this.message});
+
+  /// The OS-side error code.
+  final String code;
+
+  /// The OS-side error message.
+  final String? message;
+
+  @override
+  String toString() => 'PlatformError($code, $message)';
+}
+
+/// Mirror of a host's `MissingPluginError` spelling: no implementation is
+/// registered for this OS. Same defect as [MissingPluginException], newer
+/// name.
+final class MissingPluginError implements Exception {
+  /// Creates the mirror with the registration error [message].
+  const MissingPluginError([this.message]);
+
+  /// The registration error detail.
+  final String? message;
+
+  @override
+  String toString() => 'MissingPluginError($message)';
+}
