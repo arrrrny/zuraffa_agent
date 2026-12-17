@@ -7,10 +7,14 @@
 // driven through a recorded channel transport here. The real MethodChannel
 // transport is exercised by the Flutter OS implementation packages.
 import 'package:test/test.dart';
-import 'package:zuraffa_agent_platform_interface/src/platform_errors.dart';
 import 'package:zuraffa_agent_platform_interface/zuraffa_agent_platform_interface.dart';
 import 'package:zuraffa_core/runtime.dart';
 import 'package:zuraffa_core/testing.dart';
+
+// The mirrors are internal test shapes, not public contract: reach them
+// relatively so the test does not read as a consumer of its own package.
+// ignore: avoid_relative_lib_imports
+import '../lib/src/platform_errors.dart';
 
 void main() {
   group('channel contract (spec 115 FR-005)', () {
