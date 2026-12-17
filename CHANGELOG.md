@@ -1,7 +1,3 @@
-## 8.0.0-dev.46 - 2026-12-17
-
-feat(store): ZfaTypeRegistry, ZfaStore & ZorphyField-typed ZfaQuery<T> (#2156)
-
 ## Unreleased
 
 - **Pi-wrapper architecture guide** (issue #226, ZAG-018): new
