@@ -1,3 +1,5 @@
+// zci-manifest-check: ignore-file
+// This guard names the symbols and imports it bans as data.
 // Governance-slice guard (SC-010, SC-012, FR-008, FR-012).
 //
 // The 205 governance slice must not reintroduce a parallel runtime, a second

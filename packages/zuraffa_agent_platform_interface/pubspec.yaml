@@ -9,21 +9,14 @@ resolution: workspace
 
 environment:
   sdk: ^3.14.0
-  flutter: ">=3.47.0"
-
-flutter:
-  # Dart-only federated interface: the android/ios/macos packages carry
-  # the native plugin declarations.
 
 dependencies:
-  flutter:
-    sdk: flutter
   # The Layer-1/2 kernel owns the platform-port contract this package
   # extends: ZfaPlatformPort, ZfaPlatformPortRegistry and the call guard
-  # (arrrrny/zuraffa_core#362).
+  # (arrrrny/zuraffa_core#362). This package is deliberately Flutter-free:
+  # the MethodChannel transport lives in the OS implementation packages.
   zuraffa_core: ^8.0.0-dev.41
 
 dev_dependencies:
-  flutter_lints: ^6.0.0
-  flutter_test:
-    sdk: flutter
+  lints: ^6.1.0
+  test: ^1.25.0

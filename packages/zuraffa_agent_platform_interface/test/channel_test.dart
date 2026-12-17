@@ -3,48 +3,37 @@
 // ZfaPlatformPort registry lifecycle (zuraffa_core#362), and the kernel's
 // platform conformance suite.
 //
-// Runs under `flutter test` (binding-required).
-import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
+// Pure Dart: this package is the Flutter-free contract, so the bridge is
+// driven through a recorded channel transport here. The real MethodChannel
+// transport is exercised by the Flutter OS implementation packages.
+import 'package:test/test.dart';
+import 'package:zuraffa_agent_platform_interface/src/platform_errors.dart';
 import 'package:zuraffa_agent_platform_interface/zuraffa_agent_platform_interface.dart';
 import 'package:zuraffa_core/runtime.dart';
 import 'package:zuraffa_core/testing.dart';
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
-
   group('channel contract (spec 115 FR-005)', () {
-    late List<MethodCall> recorded;
+    late List<(String, Object?)> recorded;
+    late ZfaAgentChannelInvoke invoke;
 
     setUp(() {
-      recorded = <MethodCall>[];
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(
-            const MethodChannel(ZuraffaAgentMethodChannelPlatform.channelName),
-            (call) async {
-              recorded.add(call);
-              switch (call.method) {
-                case 'getAgentHome':
-                  return '/support';
-                case 'secureRead':
-                  return 'sk-test-value';
-                default:
-                  return null;
-              }
-            },
-          );
-    });
-
-    tearDown(() {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(
-            const MethodChannel(ZuraffaAgentMethodChannelPlatform.channelName),
-            null,
-          );
+      recorded = <(String, Object?)>[];
+      invoke = <T>(String method, [Object? arguments]) async {
+        recorded.add((method, arguments));
+        switch (method) {
+          case 'getAgentHome':
+            return '/support' as T?;
+          case 'secureRead':
+            return 'sk-test-value' as T?;
+          default:
+            return null;
+        }
+      };
     });
 
     test('method names + argument shapes', () async {
-      final platform = ZuraffaAgentMethodChannelPlatform();
+      final platform = ZuraffaAgentMethodChannelPlatform(invoke);
       final context = ZfaContext.root();
 
       expect((await platform.getAgentHome(context)).valueOrNull, '/support');
@@ -58,42 +47,45 @@ void main() {
       );
       expect((await platform.secureDelete('openai', context)).isOk, isTrue);
 
-      expect(recorded.map((call) => call.method), [
+      expect(recorded.map((call) => call.$1), [
         'getAgentHome',
         'secureRead',
         'secureWrite',
         'secureDelete',
       ]);
-      expect(recorded[1].arguments, {'key': 'openai'});
-      expect(recorded[2].arguments, {'key': 'openai', 'value': 'sk-new'});
-      expect(recorded[3].arguments, {'key': 'openai'});
+      expect(recorded[1].$2, {'key': 'openai'});
+      expect(recorded[2].$2, {'key': 'openai', 'value': 'sk-new'});
+      expect(recorded[3].$2, {'key': 'openai'});
     });
 
     test('a channel error answers a typed platform failure', () async {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(
-            const MethodChannel(ZuraffaAgentMethodChannelPlatform.channelName),
-            (call) async => throw PlatformException(code: 'secureStoreFailure'),
-          );
-      final result = await ZuraffaAgentMethodChannelPlatform().secureRead(
-        'openai',
-        ZfaContext.root(),
-      );
+      invoke = <T>(String method, [Object? arguments]) async =>
+          throw const PlatformException(code: 'secureStoreFailure');
+      final result = await ZuraffaAgentMethodChannelPlatform(invoke)
+          .secureRead('openai', ZfaContext.root());
       expect(result.isOk, isFalse);
       expect(result.errorOrNull?.code, zfaPlatformChannelErrorCode);
     });
 
+    test('a missing plugin answers a typed not-found failure', () async {
+      invoke = <T>(String method, [Object? arguments]) async =>
+          throw const MissingPluginException('no implementation');
+      final result = await ZuraffaAgentMethodChannelPlatform(invoke)
+          .getAgentHome(ZfaContext.root());
+      expect(result.isOk, isFalse);
+      expect(result.errorOrNull?.code, zfaPlatformMissingPluginCode);
+    });
+
     test('a cancelled context never reaches the channel', () async {
       final token = CancellationToken()..cancel();
-      final result = await ZuraffaAgentMethodChannelPlatform().getAgentHome(
-        ZfaContext.root(cancellation: token),
-      );
+      final result = await ZuraffaAgentMethodChannelPlatform(invoke)
+          .getAgentHome(ZfaContext.root(cancellation: token));
       expect(result.errorOrNull, isA<CancelledFailure>());
       expect(recorded, isEmpty);
     });
 
     test('validation runs before the channel (FR-003)', () {
-      final platform = ZuraffaAgentMethodChannelPlatform();
+      final platform = ZuraffaAgentMethodChannelPlatform(invoke);
       final context = ZfaContext.root();
       expect(() => platform.secureRead(' ', context), throwsArgumentError);
       expect(() => platform.secureWrite('', 'v', context), throwsArgumentError);

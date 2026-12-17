@@ -1,3 +1,5 @@
+// zci-manifest-check: ignore-file
+// This guard names the symbols and imports it bans as data.
 // Forbidden-import / no-parallel-runtime guard (SC-003, SC-004, FR-004, FR-008).
 //
 // The next-major wrapper must carry no re-implementation of the agent loop,

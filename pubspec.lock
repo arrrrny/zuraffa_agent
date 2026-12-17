@@ -741,10 +741,10 @@ packages:
     dependency: "direct dev"
     description:
       name: zuraffa_ci
-      sha256: "74b6c69c739b356fdabac5d7627778766818c7e88863987d7091789691af402d"
+      sha256: "6d0921ea45f1c858bb2d452216235628d177be3720f963a7ce1a38b77cf7a122"
       url: "https://pub.dev"
     source: hosted
-    version: "1.0.0"
+    version: "1.1.0"
   zuraffa_core:
     dependency: "direct main"
     description:

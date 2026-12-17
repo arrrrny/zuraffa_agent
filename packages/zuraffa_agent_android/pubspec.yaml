@@ -28,3 +28,5 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  # Imported directly by the channel contract test (ZfaContext).
+  zuraffa_core: ^8.0.0-dev.41

@@ -3267,7 +3267,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 --------------------------------------------------------------------------------
-Package:  zuraffa_ci 1.0.0
+Package:  zuraffa_ci 1.1.0
 Source:   https://pub.dev/packages/zuraffa_ci
 License:  MIT — verbatim text from the package archive:
 --------------------------------------------------------------------------------
