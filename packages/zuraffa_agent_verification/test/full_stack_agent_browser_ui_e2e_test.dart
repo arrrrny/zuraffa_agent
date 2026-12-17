@@ -3,15 +3,12 @@
 // One suite that drives the real stack together instead of checking imports:
 //
 //  * pi          — the agent loop (`turnLoop`) with a scripted provider,
-//                  running a coding tool and a browser tool in one turn loop;
+//                  running a coding tool and an inspection tool in one turn loop;
 //  * zorphy v3   — a generated intent's `fromWire` trust boundary, reached
 //                  through a corrupt LLM tool call;
 //  * zuraffa v8  — the durable kernel: `ZfaStore`, the JSONL WAL journal and
 //                  the `ZfaSupervisor`-backed `AgentSupervisorRunner`,
 //                  including a simulated worker crash and restart;
-//  * zuraffa_browser_core — the pure-Dart `MockBrowserDriver` engine: tab
-//                  lifecycle, navigation, JS bridge and the raw-bridge
-//                  boundary (a corrupted envelope is rejected, not trusted);
 //  * zuraffa_ui  — the v8 boundary parser validating the live-progress
 //                  document the run produces (the render half of the UI is a
 //                  Flutter suite, run in packages/zuraffa_agent_workspace).
@@ -24,15 +21,8 @@ import 'dart:io';
 import 'package:test/test.dart';
 import 'package:zorphy_annotation/zorphy_annotation.dart';
 import 'package:zuraffa/zuraffa.dart';
-import 'package:zuraffa_agent/testing.dart' hide MockScenarioPolicy;
+import 'package:zuraffa_agent/testing.dart';
 import 'package:zuraffa_agent/zuraffa_agent.dart';
-// zuraffa_browser_core publishes no public barrel beyond testing.dart, so the
-// driver contract and its intents are only reachable through src.
-// ignore: implementation_imports
-import 'package:zuraffa_browser_core/src/domain/intents/tab_lifecycle_intent.dart';
-// ignore: implementation_imports
-import 'package:zuraffa_browser_core/src/platform/browser_engine_driver.dart';
-import 'package:zuraffa_browser_core/testing.dart';
 // zuraffa_ui is Flutter-only at the render layer; its boundary parser is the
 // pure-Dart half of the same trust boundary, and it has no public library.
 // ignore: implementation_imports
@@ -223,17 +213,9 @@ void main() {
     if (scratch.existsSync()) await scratch.delete(recursive: true);
   });
 
-  group('full stack: pi coding + zuraffa_browser_core workflow', () {
-    test('one pi loop writes code and inspects a real mock page', () async {
+  group('full stack: pi coding + inspection workflow', () {
+    test('one pi loop writes code and inspects the result', () async {
       final source = File('${scratch.path}/main.dart');
-      final driver = MockBrowserDriver();
-      const url = 'https://example.test/';
-      driver.registerRoute(
-        url,
-        title: 'Example Domain',
-        html: '<h1>Example</h1>',
-      );
-      driver.registerJsHandler('document.title', 'Example Domain');
 
       String? inspectedTitle;
       final writeFile = _tool(
@@ -256,18 +238,13 @@ void main() {
         parameters: const <String, Object?>{
           'type': 'object',
           'properties': {
-            'url': {'type': 'string'},
+            'path': {'type': 'string'},
           },
         },
         run: (params) async {
-          final tab = await driver.openTab(
-            OpenTabIntent(url: params['url'] as String),
-            ZfaContext.root(),
-          );
-          inspectedTitle = tab.title;
-          final jsTitle = driver.evaluateJs(tab.tabId, 'document.title');
-          expect(jsTitle, 'Example Domain');
-          return 'title=$jsTitle url=${tab.url}';
+          final text = File(params['path'] as String).readAsStringSync();
+          inspectedTitle = text;
+          return 'content=$text';
         },
       );
 
@@ -282,9 +259,9 @@ void main() {
           ),
           MockTurn.toolCall(
             name: 'inspect_page',
-            arguments: <String, dynamic>{'url': url},
+            arguments: <String, dynamic>{'path': source.path},
           ),
-          MockTurn.text('coding + browser workflow complete'),
+          MockTurn.text('coding + inspection workflow complete'),
         ],
       );
 
@@ -295,46 +272,12 @@ void main() {
       ).toList();
 
       expect(source.readAsStringSync(), 'void main() => print("e2e");');
-      expect(inspectedTitle, 'Example Domain');
-      expect(driver.openCalls, 1);
+      expect(inspectedTitle, 'void main() => print("e2e");');
       expect(
         events.whereType<ToolExecutionEnd>().map((event) => event.isError),
         everyElement(isFalse),
       );
       expect(provider.callCount, 3);
-    });
-
-    test('the raw bridge boundary rejects a corrupted envelope', () async {
-      final driver = MockBrowserDriver(
-        policy: const MockScenarioPolicy.corruptBridge(
-          reason: 'scripted corruption',
-        ),
-      );
-      const url = 'https://example.test/bridge';
-      driver.registerRoute(url);
-      final tab = await driver.openTab(
-        OpenTabIntent(url: url),
-        ZfaContext.root(),
-      );
-
-      final messages = driver
-          .watchRawBridgeMessages(tab.tabId, ZfaContext.root())
-          .take(1)
-          .toList();
-      driver.simulateJsBridgeMessage(
-        tab.tabId,
-        RawBridgeProtocol.encode(sequence: 1, channel: 'title', payload: {}),
-      );
-      final wire = (await messages).single;
-
-      final decoded = RawBridgeProtocol.decode(wire);
-      expect(decoded, isA<BoundaryErr<Map<String, Object?>>>());
-      final violations =
-          (decoded as BoundaryErr<Map<String, Object?>>).violations;
-      expect(
-        violations.map((violation) => violation.path),
-        contains('/${RawBridgeProtocol.schemaVersionKey}'),
-      );
     });
   });
 

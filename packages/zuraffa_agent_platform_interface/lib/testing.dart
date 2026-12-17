@@ -2,11 +2,11 @@
 // in-memory port and the ZfaPlatformConformanceSuite subject every OS
 // implementation can reuse (spec 115, zuraffa_core#362).
 
-import 'package:flutter/services.dart';
 import 'package:zuraffa_core/durable.dart';
 import 'package:zuraffa_core/runtime.dart';
 import 'package:zuraffa_core/testing.dart';
 
+import 'src/platform_errors.dart';
 import 'zuraffa_agent_platform_interface.dart';
 
 /// In-memory [ZuraffaAgentPlatformPort]: a fixed home, a map-backed secure
@@ -111,8 +111,10 @@ final class ZuraffaAgentPlatformConformanceSubject
 
   @override
   Map<Object, String> get platformErrors => <Object, String>{
-    PlatformException(code: 'secureStoreFailure'): zfaPlatformChannelErrorCode,
-    MissingPluginException('no implementation'): zfaPlatformMissingPluginCode,
+    const PlatformException(code: 'secureStoreFailure'):
+        zfaPlatformChannelErrorCode,
+    const MissingPluginException('no implementation'):
+        zfaPlatformMissingPluginCode,
   };
 
   @override

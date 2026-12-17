@@ -6,39 +6,43 @@
 //
 // Every call runs under the kernel's ZfaPlatformCallGuard (zuraffa_core#362):
 // the caller's ZfaContext bounds it, and errors leave as typed AppFailures.
+//
+// This package is the Flutter-free contract (federated-plugin profile): the
+// channel itself is injected as [ZfaAgentChannelInvoke], and the OS
+// implementation packages - which are Flutter plugins - pass their
+// MethodChannel through it.
 
-import 'package:flutter/services.dart';
 import 'package:zuraffa_core/runtime.dart';
 
 import 'zuraffa_agent_platform.dart';
 
+/// The transport a MethodChannel-backed host supplies: Flutter's
+/// `MethodChannel.invokeMethod`, or a recorded fake in tests.
+typedef ZfaAgentChannelInvoke = Future<T?> Function<T>(
+  String method, [
+  Object? arguments,
+]);
+
 /// MethodChannel implementation of [ZuraffaAgentPlatformPort].
 ///
-/// `base`: each OS package extends it and only adds its registration, so the
-/// channel contract is written once.
+/// `base`: each OS package extends it and only adds its registration and its
+/// [MethodChannel] transport, so the channel contract is written once.
 base class ZuraffaAgentMethodChannelPlatform
     implements ZuraffaAgentPlatformPort {
+  /// Creates the platform over the host's channel transport.
+  const ZuraffaAgentMethodChannelPlatform(this.invokeMethod);
+
   /// The pinned channel name (spec 115 FR-005).
   static const String channelName = 'dev.zuraffa/agent_platform';
 
   static const ZfaPlatformCallGuard _guard = ZfaPlatformCallGuard();
 
-  /// The channel — injectable for tests.
-  final MethodChannel channel;
-
-  /// Creates the platform over [channelName].
-  ZuraffaAgentMethodChannelPlatform()
-    : channel = const MethodChannel(channelName);
-
-  /// Test-only constructor with a custom channel.
-  ZuraffaAgentMethodChannelPlatform.forChannel(this.channel);
+  /// The channel transport every call runs through.
+  final ZfaAgentChannelInvoke invokeMethod;
 
   @override
   Future<Result<String?, AppFailure>> getAgentHome(ZfaContext context) =>
-      _guard.run(
-        () => channel.invokeMethod<String>('getAgentHome'),
-        context: context,
-      );
+      _guard.run(() => invokeMethod<String>('getAgentHome'), context: context);
 
   @override
   Future<Result<String?, AppFailure>> secureRead(
@@ -47,9 +51,7 @@ base class ZuraffaAgentMethodChannelPlatform
   ) {
     validateSecureStoreKey(key);
     return _guard.run(
-      () => channel.invokeMethod<String>('secureRead', <String, Object>{
-        'key': key,
-      }),
+      () => invokeMethod<String>('secureRead', <String, Object>{'key': key}),
       context: context,
     );
   }
@@ -62,7 +64,7 @@ base class ZuraffaAgentMethodChannelPlatform
   ) {
     validateSecureStoreKey(key);
     return _guard.run(
-      () => channel.invokeMethod<void>('secureWrite', <String, Object>{
+      () => invokeMethod<void>('secureWrite', <String, Object>{
         'key': key,
         'value': value,
       }),
@@ -77,14 +79,12 @@ base class ZuraffaAgentMethodChannelPlatform
   ) {
     validateSecureStoreKey(key);
     return _guard.run(
-      () => channel.invokeMethod<void>('secureDelete', <String, Object>{
-        'key': key,
-      }),
+      () => invokeMethod<void>('secureDelete', <String, Object>{'key': key}),
       context: context,
     );
   }
 
-  /// The channel owns no resources beyond the engine's messenger.
+  /// The channel owns no resources beyond the host's messenger.
   @override
   Future<void> dispose() async {}
 }

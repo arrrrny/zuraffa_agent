@@ -4,11 +4,6 @@ name: ci
 # only the wiring, the reusable workflows carry the steps. The repository
 # declares zuraffa_ci in dev_dependencies, so `dart run zuraffa_ci:zci`
 # resolves from its own package config.
-#
-# `reusable-federated-plugin.yml` is not wired yet: the published zuraffa_ci
-# (1.0.0) does not carry the `federated-plugin` manifest profile yet, so the
-# call would be red. The packages/ workspace keeps its own pipeline job until
-# a zuraffa_ci release ships the profile.
 
 on:
   pull_request:
@@ -27,6 +22,15 @@ jobs:
     uses: arrrrny/zuraffa_ci/.github/workflows/reusable-dart.yml@653458f21623ecd0094ec8b79be2f4713bc8b0ab
     with:
       manifest-profile: ecosystem-dart
+      test-concurrency: 2
+
+  federated:
+    # The federated-plugin profile (zuraffa_ci 1.1.0): the whole tree from the
+    # repository root, so the app-facing package and the packages/ family are
+    # in scope together. Its workspace job covers the root package only - the
+    # packages/ workspace keeps its own pipeline job (pipeline.yml `federated`).
+    uses: arrrrny/zuraffa_ci/.github/workflows/reusable-federated-plugin.yml@96aefcbb40c859aafb86a997a6a018be511b0067
+    with:
       test-concurrency: 2
 
   mutation:
