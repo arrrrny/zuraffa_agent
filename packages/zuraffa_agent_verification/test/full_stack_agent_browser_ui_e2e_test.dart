@@ -217,7 +217,7 @@ void main() {
     test('one pi loop writes code and inspects the result', () async {
       final source = File('${scratch.path}/main.dart');
 
-      String? inspectedTitle;
+      String? inspectedContent;
       final writeFile = _tool(
         'write_file',
         parameters: const <String, Object?>{
@@ -240,10 +240,11 @@ void main() {
           'properties': {
             'path': {'type': 'string'},
           },
+          'required': ['path'],
         },
         run: (params) async {
           final text = File(params['path'] as String).readAsStringSync();
-          inspectedTitle = text;
+          inspectedContent = text;
           return 'content=$text';
         },
       );
@@ -272,7 +273,7 @@ void main() {
       ).toList();
 
       expect(source.readAsStringSync(), 'void main() => print("e2e");');
-      expect(inspectedTitle, 'void main() => print("e2e");');
+      expect(inspectedContent, 'void main() => print("e2e");');
       expect(
         events.whereType<ToolExecutionEnd>().map((event) => event.isError),
         everyElement(isFalse),
