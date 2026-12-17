@@ -1,3 +1,7 @@
+## 8.0.0-dev.46 - 2026-12-17
+
+8.0.0-dev.46: carry the closed-upstream fix #2156 so locked consumers can proceed
+
 ## 8.0.0-dev.5 - 2026-12-16
 
 - v8 lockstep migration (arrrrny/zuraffa_agent#282): the platform contract is
