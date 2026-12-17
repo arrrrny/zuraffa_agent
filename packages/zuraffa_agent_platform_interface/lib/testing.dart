@@ -115,6 +115,9 @@ final class ZuraffaAgentPlatformConformanceSubject
         zfaPlatformChannelErrorCode,
     const MissingPluginException('no implementation'):
         zfaPlatformMissingPluginCode,
+    const PlatformError(code: 'secureStoreFailure'):
+        zfaPlatformChannelErrorCode,
+    const MissingPluginError('no implementation'): zfaPlatformMissingPluginCode,
   };
 
   @override
