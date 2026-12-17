@@ -4,7 +4,7 @@ description: >-
   integration tests (issue #278): the root package stays pure Dart, and the
   tests that need zuraffa_ui run here.
 publish_to: none
-version: 8.0.0-dev.46
+version: 8.0.0-dev.47
 
 environment:
   sdk: ^3.14.0
@@ -22,11 +22,12 @@ dev_dependencies:
   lints: ^6.1.0
   test: ^1.25.0
   zorphy_annotation: ^3.8.3
-  zuraffa: ^8.0.0-dev.46
-  zuraffa_ui: ^8.0.0-dev.46
+  zuraffa: ^8.0.0-dev.47
+  zuraffa_ui: ^8.0.0-dev.47
 
 # Fleet dev policy: xml pinned to the latest release; sibling fleet
 # checkouts resolve not-yet-published constraints locally.
 # dependency_overrides are stripped on publish.
 dependency_overrides:
   xml: 7.1.0
+
