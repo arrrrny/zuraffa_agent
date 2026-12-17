@@ -12,7 +12,7 @@ description: >-
   one seam, and returns pi's own conversations, submissions, watches, tasks,
   and outcomes. pi owns every agent loop, provider call, transcript, and
   durable scheduler; this package carries none of them.
-version: 8.0.0-dev.5
+version: 8.0.0-dev.46
 homepage: https://zuraffa.com
 documentation: https://github.com/arrrrny/zuraffa_agent#readme
 repository: https://github.com/arrrrny/zuraffa_agent
@@ -74,3 +74,9 @@ flutter:
         default_package: zuraffa_agent_ios
       macos:
         default_package: zuraffa_agent_macos
+
+# Fleet dev policy: xml pinned to the latest release; sibling fleet
+# checkouts resolve not-yet-published constraints locally.
+# dependency_overrides are stripped on publish.
+dependency_overrides:
+  xml: 7.1.0

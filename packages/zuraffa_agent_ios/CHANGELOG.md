@@ -1,3 +1,7 @@
+## 8.0.0-dev.46 - 2026-12-17
+
+feat(store): ZfaTypeRegistry, ZfaStore & ZorphyField-typed ZfaQuery<T> (#2156)
+
 ## 8.0.0-dev.5 - 2026-12-16
 
 - v8 lockstep migration (arrrrny/zuraffa_agent#282): `ZuraffaAgentIos.registerWith()`
