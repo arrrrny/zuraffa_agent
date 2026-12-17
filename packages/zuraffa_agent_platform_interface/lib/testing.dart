@@ -113,10 +113,10 @@ final class ZuraffaAgentPlatformConformanceSubject
   Map<Object, String> get platformErrors => <Object, String>{
     const PlatformException(code: 'secureStoreFailure'):
         zfaPlatformChannelErrorCode,
-    const PlatformError(code: 'secureStoreFailure'):
-        zfaPlatformChannelErrorCode,
     const MissingPluginException('no implementation'):
         zfaPlatformMissingPluginCode,
+    const PlatformError(code: 'secureStoreFailure'):
+        zfaPlatformChannelErrorCode,
     const MissingPluginError('no implementation'): zfaPlatformMissingPluginCode,
   };
 

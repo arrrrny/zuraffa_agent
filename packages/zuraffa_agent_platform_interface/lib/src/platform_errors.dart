@@ -21,8 +21,21 @@ final class PlatformException implements Exception {
   String toString() => 'PlatformException($code, $message)';
 }
 
-/// Mirror of the `PlatformError` spelling of a channel error: the same OS-side
-/// error shape under the name a newer host reports.
+/// Mirror of Flutter's `MissingPluginException`: no implementation is
+/// registered for this OS.
+final class MissingPluginException implements Exception {
+  /// Creates the mirror with the registration error [message].
+  const MissingPluginException([this.message]);
+
+  /// The registration error detail.
+  final String? message;
+
+  @override
+  String toString() => 'MissingPluginException($message)';
+}
+
+/// Mirror of a host's `PlatformError` spelling: the OS side answered an
+/// error. Same defect as [PlatformException], newer name.
 final class PlatformError implements Exception {
   /// Creates the mirror with the OS-side [code] and [message].
   const PlatformError({required this.code, this.message});
@@ -37,21 +50,9 @@ final class PlatformError implements Exception {
   String toString() => 'PlatformError($code, $message)';
 }
 
-/// Mirror of Flutter's `MissingPluginException`: no implementation is
-/// registered for this OS.
-final class MissingPluginException implements Exception {
-  /// Creates the mirror with the registration error [message].
-  const MissingPluginException([this.message]);
-
-  /// The registration error detail.
-  final String? message;
-
-  @override
-  String toString() => 'MissingPluginException($message)';
-}
-
-/// Mirror of the `MissingPluginError` spelling of a missing implementation:
-/// the same registration defect under the name a newer host reports.
+/// Mirror of a host's `MissingPluginError` spelling: no implementation is
+/// registered for this OS. Same defect as [MissingPluginException], newer
+/// name.
 final class MissingPluginError implements Exception {
   /// Creates the mirror with the registration error [message].
   const MissingPluginError([this.message]);
