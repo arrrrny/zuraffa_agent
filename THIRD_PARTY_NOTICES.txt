@@ -17,7 +17,7 @@ whose license could not be resolved are marked UNKNOWN — treat them
 as unlicensed third-party code and resolve before distributing.
 
 --------------------------------------------------------------------------------
-Package:  _fe_analyzer_shared 111.0.0
+Package:  _fe_analyzer_shared 112.0.0
 Source:   https://pub.dev/packages/_fe_analyzer_shared
 License:  BSD-3-Clause — verbatim text from the package archive:
 --------------------------------------------------------------------------------
@@ -50,7 +50,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 --------------------------------------------------------------------------------
-Package:  analyzer 14.7.0
+Package:  analyzer 14.8.0
 Source:   https://pub.dev/packages/analyzer
 License:  BSD-3-Clause — verbatim text from the package archive:
 --------------------------------------------------------------------------------
@@ -355,7 +355,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 --------------------------------------------------------------------------------
-Package:  build_runner 2.17.1
+Package:  build_runner 2.17.2
 Source:   https://pub.dev/packages/build_runner
 License:  BSD-3-Clause — verbatim text from the package archive:
 --------------------------------------------------------------------------------
@@ -3100,7 +3100,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 --------------------------------------------------------------------------------
-Package:  xml 7.2.0
+Package:  xml 7.1.0
 Source:   https://pub.dev/packages/xml
 License:  MIT — verbatim text from the package archive:
 --------------------------------------------------------------------------------
@@ -3213,7 +3213,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 --------------------------------------------------------------------------------
-Package:  zorphy 3.9.2
+Package:  zorphy 3.9.6
 Source:   https://pub.dev/packages/zorphy
 License:  MIT — verbatim text from the package archive:
 --------------------------------------------------------------------------------
@@ -3240,7 +3240,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 --------------------------------------------------------------------------------
-Package:  zorphy_annotation 3.9.2
+Package:  zorphy_annotation 3.9.6
 Source:   https://pub.dev/packages/zorphy_annotation
 License:  MIT — verbatim text from the package archive:
 --------------------------------------------------------------------------------
