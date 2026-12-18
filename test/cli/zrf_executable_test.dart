@@ -31,6 +31,20 @@ Map<String, String> _declaredExecutables() {
   return executables;
 }
 
+/// The `version:` this package's pubspec.yaml declares.
+///
+/// The CLI must report exactly this value (issue #310): comparing against the
+/// implementation's own constant can never catch the constant drifting from
+/// the release version.
+String _pubspecVersion() {
+  final match = RegExp(
+    r'^version:\s*(\S+)\s*$',
+    multiLine: true,
+  ).firstMatch(File('pubspec.yaml').readAsStringSync());
+  if (match == null) throw StateError('pubspec.yaml declares no version');
+  return match.group(1)!;
+}
+
 void main() {
   test('pubspec declares exactly zrf -> zfa_agent', () {
     expect(_declaredExecutables(), <String, String>{'zrf': 'zfa_agent'});
@@ -53,7 +67,18 @@ void main() {
       '--version',
     ], host: cli.ZfaAgentCliHost(out: out.write, err: err.write));
     expect(code, ZfaAgentExitCodes.success);
-    expect(out.toString(), contains(cli.zfaAgentVersion));
+    expect(out.toString(), 'zrf ${_pubspecVersion()}\n');
+    expect(err.toString(), isEmpty);
+  });
+
+  test('version answers on stdout with the package version', () async {
+    final out = StringBuffer();
+    final err = StringBuffer();
+    final code = await cli.runZfaAgentCli(<String>[
+      'version',
+    ], host: cli.ZfaAgentCliHost(out: out.write, err: err.write));
+    expect(code, ZfaAgentExitCodes.success);
+    expect(out.toString(), 'zrf ${_pubspecVersion()}\n');
     expect(err.toString(), isEmpty);
   });
 
