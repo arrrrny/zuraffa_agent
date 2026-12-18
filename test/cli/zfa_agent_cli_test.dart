@@ -256,6 +256,59 @@ void main() {
     });
   });
 
+  group('modelFromEnvironment', () {
+    test('reads the model descriptor from ZFA_AGENT_*', () {
+      final model = cli.modelFromEnvironment(<String, String>{
+        'ZFA_AGENT_MODEL_PROVIDER': 'subq',
+        'ZFA_AGENT_MODEL_ID': 'savant-1.4',
+        'ZFA_AGENT_BASE_URL': 'https://api.subq.ai/v1',
+        'ZFA_AGENT_CONTEXT_WINDOW': '4194304',
+        'ZFA_AGENT_SUPPORTS_VISION': 'true',
+        'ZFA_AGENT_SUPPORTS_THINKING': 'true',
+        'ZFA_AGENT_SUPPORTS_TOOLS': 'false',
+      });
+
+      expect(model.provider, 'subq');
+      expect(model.modelId, 'savant-1.4');
+      expect(model.baseUrl, 'https://api.subq.ai/v1');
+      expect(model.contextWindow, 4194304);
+      expect(model.supportsVision, isTrue);
+      expect(model.supportsThinking, isTrue);
+      expect(model.supportsTools, isFalse);
+    });
+
+    test('unset descriptor variables keep pi\'s defaults', () {
+      final model = cli.modelFromEnvironment(<String, String>{
+        'ZFA_AGENT_MODEL_ID': 'savant-1.4',
+        'ZFA_AGENT_BASE_URL': '',
+      });
+
+      expect(model.provider, 'openai');
+      expect(model.baseUrl, isNull);
+      expect(model.contextWindow, 128000);
+      expect(model.supportsVision, isFalse);
+      expect(model.supportsThinking, isFalse);
+      expect(model.supportsTools, isTrue);
+    });
+
+    test('a missing model id is a usage error', () {
+      expect(
+        () => cli.modelFromEnvironment(<String, String>{}),
+        throwsA(isA<cli.ZfaAgentUsageException>()),
+      );
+    });
+
+    test('a non-boolean capability is a usage error', () {
+      expect(
+        () => cli.modelFromEnvironment(<String, String>{
+          'ZFA_AGENT_MODEL_ID': 'savant-1.4',
+          'ZFA_AGENT_SUPPORTS_VISION': 'maybe',
+        }),
+        throwsA(isA<cli.ZfaAgentUsageException>()),
+      );
+    });
+  });
+
   group('daemon', () {
     late _AgentRig rig;
     late AgentDaemonServer daemon;

@@ -20,6 +20,11 @@ final class AgentRuntimeConfig
     this.thinkingLevel,
     required List<String> toolNames,
     this.market,
+    this.baseUrl,
+    this.contextWindow,
+    this.supportsVision,
+    this.supportsThinking,
+    this.supportsTools,
   }) : toolNames = List<String>.unmodifiable(toolNames);
 
   final String modelProvider;
@@ -34,7 +39,20 @@ final class AgentRuntimeConfig
 
   final ZfaMarketContext? market;
 
+  final String? baseUrl;
+
+  final int? contextWindow;
+
+  final bool? supportsVision;
+
+  final bool? supportsThinking;
+
+  final bool? supportsTools;
+
   static const AgentRuntimeConfigLenses lenses = AgentRuntimeConfigLenses();
+
+  static const ZorphyValueDescriptor<AgentRuntimeConfig> descriptor =
+      _AgentRuntimeConfigDescriptor._();
 
   static const String modelProviderPointer = '/modelProvider';
 
@@ -48,6 +66,16 @@ final class AgentRuntimeConfig
 
   static const String marketPointer = '/market';
 
+  static const String baseUrlPointer = '/baseUrl';
+
+  static const String contextWindowPointer = '/contextWindow';
+
+  static const String supportsVisionPointer = '/supportsVision';
+
+  static const String supportsThinkingPointer = '/supportsThinking';
+
+  static const String supportsToolsPointer = '/supportsTools';
+
   AgentRuntimeConfigCopyWith get copyWith => _AgentRuntimeConfigCopyWith(this);
 
   @override
@@ -59,7 +87,12 @@ final class AgentRuntimeConfig
         this.systemPrompt == other.systemPrompt &&
         this.thinkingLevel == other.thinkingLevel &&
         ZorphyCollections.equals(this.toolNames, other.toolNames) &&
-        this.market == other.market;
+        this.market == other.market &&
+        this.baseUrl == other.baseUrl &&
+        this.contextWindow == other.contextWindow &&
+        this.supportsVision == other.supportsVision &&
+        this.supportsThinking == other.supportsThinking &&
+        this.supportsTools == other.supportsTools;
   }
 
   @override
@@ -70,11 +103,16 @@ final class AgentRuntimeConfig
     thinkingLevel,
     ZorphyCollections.hash(toolNames),
     market,
+    baseUrl,
+    contextWindow,
+    supportsVision,
+    supportsThinking,
+    supportsTools,
   ]);
 
   @override
   String toString() =>
-      'AgentRuntimeConfig(modelProvider: ${modelProvider}, modelId: ${modelId}, systemPrompt: ${systemPrompt}, thinkingLevel: ${thinkingLevel}, toolNames: ${toolNames}, market: ${market})';
+      'AgentRuntimeConfig(modelProvider: ${modelProvider}, modelId: ${modelId}, systemPrompt: ${systemPrompt}, thinkingLevel: ${thinkingLevel}, toolNames: ${toolNames}, market: ${market}, baseUrl: ${baseUrl}, contextWindow: ${contextWindow}, supportsVision: ${supportsVision}, supportsThinking: ${supportsThinking}, supportsTools: ${supportsTools})';
 
   static ZorphyBoundaryResult<AgentRuntimeConfig> fromWire(
     Map<String, Object?> raw, {
@@ -129,6 +167,11 @@ final class AgentRuntimeConfig
           'thinkingLevel',
           'toolNames',
           'market',
+          'baseUrl',
+          'contextWindow',
+          'supportsVision',
+          'supportsThinking',
+          'supportsTools',
         }.contains(key)) {
           violations.add(
             FieldViolation(
@@ -213,6 +256,47 @@ final class AgentRuntimeConfig
         );
       }
     }
+    final Object? raw_baseUrl = rawMap['baseUrl'];
+    String? _baseUrl;
+    if (raw_baseUrl != null) {
+      _baseUrl = _boundaryAs<String>(raw_baseUrl, baseUrlPointer, violations);
+    }
+    final Object? raw_contextWindow = rawMap['contextWindow'];
+    int? _contextWindow;
+    if (raw_contextWindow != null) {
+      _contextWindow = _boundaryAs<int>(
+        raw_contextWindow,
+        contextWindowPointer,
+        violations,
+      );
+    }
+    final Object? raw_supportsVision = rawMap['supportsVision'];
+    bool? _supportsVision;
+    if (raw_supportsVision != null) {
+      _supportsVision = _boundaryAs<bool>(
+        raw_supportsVision,
+        supportsVisionPointer,
+        violations,
+      );
+    }
+    final Object? raw_supportsThinking = rawMap['supportsThinking'];
+    bool? _supportsThinking;
+    if (raw_supportsThinking != null) {
+      _supportsThinking = _boundaryAs<bool>(
+        raw_supportsThinking,
+        supportsThinkingPointer,
+        violations,
+      );
+    }
+    final Object? raw_supportsTools = rawMap['supportsTools'];
+    bool? _supportsTools;
+    if (raw_supportsTools != null) {
+      _supportsTools = _boundaryAs<bool>(
+        raw_supportsTools,
+        supportsToolsPointer,
+        violations,
+      );
+    }
     if (violations.isNotEmpty) {
       return BoundaryErr<AgentRuntimeConfig>(
         targetType: 'AgentRuntimeConfig',
@@ -227,6 +311,11 @@ final class AgentRuntimeConfig
         thinkingLevel: _thinkingLevel,
         toolNames: _toolNames!,
         market: _market,
+        baseUrl: _baseUrl,
+        contextWindow: _contextWindow,
+        supportsVision: _supportsVision,
+        supportsThinking: _supportsThinking,
+        supportsTools: _supportsTools,
       ),
     );
   }
@@ -252,6 +341,26 @@ final class AgentRuntimeConfig
     final _market = this.market;
     if (_market != null) {
       map['market'] = _market.toWire(depth: depth + 1, maxDepth: maxDepth);
+    }
+    final _baseUrl = this.baseUrl;
+    if (_baseUrl != null) {
+      map['baseUrl'] = _baseUrl;
+    }
+    final _contextWindow = this.contextWindow;
+    if (_contextWindow != null) {
+      map['contextWindow'] = _contextWindow;
+    }
+    final _supportsVision = this.supportsVision;
+    if (_supportsVision != null) {
+      map['supportsVision'] = _supportsVision;
+    }
+    final _supportsThinking = this.supportsThinking;
+    if (_supportsThinking != null) {
+      map['supportsThinking'] = _supportsThinking;
+    }
+    final _supportsTools = this.supportsTools;
+    if (_supportsTools != null) {
+      map['supportsTools'] = _supportsTools;
     }
     return map;
   }
@@ -304,6 +413,31 @@ final class AgentRuntimeConfig
         get: (root) => root.market,
         set: (root, value) => root.copyWith(market: value as ZfaMarketContext?),
       ),
+      baseUrlPointer => ZorphyLens<AgentRuntimeConfig, Object?>(
+        path: baseUrlPointer,
+        get: (root) => root.baseUrl,
+        set: (root, value) => root.copyWith(baseUrl: value as String?),
+      ),
+      contextWindowPointer => ZorphyLens<AgentRuntimeConfig, Object?>(
+        path: contextWindowPointer,
+        get: (root) => root.contextWindow,
+        set: (root, value) => root.copyWith(contextWindow: value as int?),
+      ),
+      supportsVisionPointer => ZorphyLens<AgentRuntimeConfig, Object?>(
+        path: supportsVisionPointer,
+        get: (root) => root.supportsVision,
+        set: (root, value) => root.copyWith(supportsVision: value as bool?),
+      ),
+      supportsThinkingPointer => ZorphyLens<AgentRuntimeConfig, Object?>(
+        path: supportsThinkingPointer,
+        get: (root) => root.supportsThinking,
+        set: (root, value) => root.copyWith(supportsThinking: value as bool?),
+      ),
+      supportsToolsPointer => ZorphyLens<AgentRuntimeConfig, Object?>(
+        path: supportsToolsPointer,
+        get: (root) => root.supportsTools,
+        set: (root, value) => root.copyWith(supportsTools: value as bool?),
+      ),
       _ => null,
     };
   }
@@ -317,6 +451,11 @@ abstract interface class AgentRuntimeConfigCopyWith {
     String? thinkingLevel,
     List<String>? toolNames,
     ZfaMarketContext? market,
+    String? baseUrl,
+    int? contextWindow,
+    bool? supportsVision,
+    bool? supportsThinking,
+    bool? supportsTools,
   });
 }
 
@@ -333,6 +472,11 @@ final class _AgentRuntimeConfigCopyWith implements AgentRuntimeConfigCopyWith {
     Object? thinkingLevel = _sentinel,
     Object? toolNames,
     Object? market = _sentinel,
+    Object? baseUrl = _sentinel,
+    Object? contextWindow = _sentinel,
+    Object? supportsVision = _sentinel,
+    Object? supportsThinking = _sentinel,
+    Object? supportsTools = _sentinel,
   }) {
     _value;
     return AgentRuntimeConfig.fromTrusted(
@@ -352,6 +496,21 @@ final class _AgentRuntimeConfigCopyWith implements AgentRuntimeConfigCopyWith {
       market: _zorphyCopyWithIdentical(market, _sentinel)
           ? _value.market
           : market as ZfaMarketContext?,
+      baseUrl: _zorphyCopyWithIdentical(baseUrl, _sentinel)
+          ? _value.baseUrl
+          : baseUrl as String?,
+      contextWindow: _zorphyCopyWithIdentical(contextWindow, _sentinel)
+          ? _value.contextWindow
+          : contextWindow as int?,
+      supportsVision: _zorphyCopyWithIdentical(supportsVision, _sentinel)
+          ? _value.supportsVision
+          : supportsVision as bool?,
+      supportsThinking: _zorphyCopyWithIdentical(supportsThinking, _sentinel)
+          ? _value.supportsThinking
+          : supportsThinking as bool?,
+      supportsTools: _zorphyCopyWithIdentical(supportsTools, _sentinel)
+          ? _value.supportsTools
+          : supportsTools as bool?,
     );
   }
 }
@@ -366,6 +525,11 @@ class AgentRuntimeConfigMockData {
       systemPrompt: 'systemprompt-${seed}',
       thinkingLevel: 'thinkinglevel-${seed}',
       toolNames: ['toolnames-${seed}'],
+      baseUrl: 'baseurl-${seed}',
+      contextWindow: seed % 97 + 895,
+      supportsVision: seed.isEven,
+      supportsThinking: seed.isEven,
+      supportsTools: (seed + 271) % 2 == 0,
     );
   }
 
@@ -555,6 +719,78 @@ final class AgentRuntimeConfigLenses {
     AgentRuntimeConfig root,
     ZfaMarketContext? value,
   ) => root.copyWith(market: value);
+
+  ZorphyLens<AgentRuntimeConfig, String?> get baseUrl =>
+      const ZorphyLens<AgentRuntimeConfig, String?>(
+        path: AgentRuntimeConfig.baseUrlPointer,
+        get: _getBaseUrl,
+        set: _setBaseUrl,
+      );
+
+  static String? _getBaseUrl(AgentRuntimeConfig root) => root.baseUrl;
+
+  static AgentRuntimeConfig _setBaseUrl(
+    AgentRuntimeConfig root,
+    String? value,
+  ) => root.copyWith(baseUrl: value);
+
+  ZorphyLens<AgentRuntimeConfig, int?> get contextWindow =>
+      const ZorphyLens<AgentRuntimeConfig, int?>(
+        path: AgentRuntimeConfig.contextWindowPointer,
+        get: _getContextWindow,
+        set: _setContextWindow,
+      );
+
+  static int? _getContextWindow(AgentRuntimeConfig root) => root.contextWindow;
+
+  static AgentRuntimeConfig _setContextWindow(
+    AgentRuntimeConfig root,
+    int? value,
+  ) => root.copyWith(contextWindow: value);
+
+  ZorphyLens<AgentRuntimeConfig, bool?> get supportsVision =>
+      const ZorphyLens<AgentRuntimeConfig, bool?>(
+        path: AgentRuntimeConfig.supportsVisionPointer,
+        get: _getSupportsVision,
+        set: _setSupportsVision,
+      );
+
+  static bool? _getSupportsVision(AgentRuntimeConfig root) =>
+      root.supportsVision;
+
+  static AgentRuntimeConfig _setSupportsVision(
+    AgentRuntimeConfig root,
+    bool? value,
+  ) => root.copyWith(supportsVision: value);
+
+  ZorphyLens<AgentRuntimeConfig, bool?> get supportsThinking =>
+      const ZorphyLens<AgentRuntimeConfig, bool?>(
+        path: AgentRuntimeConfig.supportsThinkingPointer,
+        get: _getSupportsThinking,
+        set: _setSupportsThinking,
+      );
+
+  static bool? _getSupportsThinking(AgentRuntimeConfig root) =>
+      root.supportsThinking;
+
+  static AgentRuntimeConfig _setSupportsThinking(
+    AgentRuntimeConfig root,
+    bool? value,
+  ) => root.copyWith(supportsThinking: value);
+
+  ZorphyLens<AgentRuntimeConfig, bool?> get supportsTools =>
+      const ZorphyLens<AgentRuntimeConfig, bool?>(
+        path: AgentRuntimeConfig.supportsToolsPointer,
+        get: _getSupportsTools,
+        set: _setSupportsTools,
+      );
+
+  static bool? _getSupportsTools(AgentRuntimeConfig root) => root.supportsTools;
+
+  static AgentRuntimeConfig _setSupportsTools(
+    AgentRuntimeConfig root,
+    bool? value,
+  ) => root.copyWith(supportsTools: value);
 }
 
 /// Typed field descriptors over [AgentRuntimeConfig] — one
@@ -619,6 +855,51 @@ abstract final class AgentRuntimeConfigFields {
         set: _setMarket,
       );
 
+  static const ZorphyField<AgentRuntimeConfig, String?> baseUrl =
+      ZorphyField<AgentRuntimeConfig, String?>(
+        name: 'baseUrl',
+        jsonKey: 'baseUrl',
+        pointer: AgentRuntimeConfig.baseUrlPointer,
+        get: _getBaseUrl,
+        set: _setBaseUrl,
+      );
+
+  static const ZorphyField<AgentRuntimeConfig, int?> contextWindow =
+      ZorphyField<AgentRuntimeConfig, int?>(
+        name: 'contextWindow',
+        jsonKey: 'contextWindow',
+        pointer: AgentRuntimeConfig.contextWindowPointer,
+        get: _getContextWindow,
+        set: _setContextWindow,
+      );
+
+  static const ZorphyField<AgentRuntimeConfig, bool?> supportsVision =
+      ZorphyField<AgentRuntimeConfig, bool?>(
+        name: 'supportsVision',
+        jsonKey: 'supportsVision',
+        pointer: AgentRuntimeConfig.supportsVisionPointer,
+        get: _getSupportsVision,
+        set: _setSupportsVision,
+      );
+
+  static const ZorphyField<AgentRuntimeConfig, bool?> supportsThinking =
+      ZorphyField<AgentRuntimeConfig, bool?>(
+        name: 'supportsThinking',
+        jsonKey: 'supportsThinking',
+        pointer: AgentRuntimeConfig.supportsThinkingPointer,
+        get: _getSupportsThinking,
+        set: _setSupportsThinking,
+      );
+
+  static const ZorphyField<AgentRuntimeConfig, bool?> supportsTools =
+      ZorphyField<AgentRuntimeConfig, bool?>(
+        name: 'supportsTools',
+        jsonKey: 'supportsTools',
+        pointer: AgentRuntimeConfig.supportsToolsPointer,
+        get: _getSupportsTools,
+        set: _setSupportsTools,
+      );
+
   static final List<ZorphyField<AgentRuntimeConfig, Object?>> all =
       List.unmodifiable([
         modelProvider.asObject,
@@ -627,6 +908,11 @@ abstract final class AgentRuntimeConfigFields {
         thinkingLevel.asObject,
         toolNames.asObject,
         market.asObject,
+        baseUrl.asObject,
+        contextWindow.asObject,
+        supportsVision.asObject,
+        supportsThinking.asObject,
+        supportsTools.asObject,
       ]);
 
   static String _getModelProvider(AgentRuntimeConfig root) =>
@@ -672,4 +958,132 @@ abstract final class AgentRuntimeConfigFields {
     AgentRuntimeConfig root,
     ZfaMarketContext? value,
   ) => root.copyWith(market: value);
+
+  static String? _getBaseUrl(AgentRuntimeConfig root) => root.baseUrl;
+
+  static AgentRuntimeConfig _setBaseUrl(
+    AgentRuntimeConfig root,
+    String? value,
+  ) => root.copyWith(baseUrl: value);
+
+  static int? _getContextWindow(AgentRuntimeConfig root) => root.contextWindow;
+
+  static AgentRuntimeConfig _setContextWindow(
+    AgentRuntimeConfig root,
+    int? value,
+  ) => root.copyWith(contextWindow: value);
+
+  static bool? _getSupportsVision(AgentRuntimeConfig root) =>
+      root.supportsVision;
+
+  static AgentRuntimeConfig _setSupportsVision(
+    AgentRuntimeConfig root,
+    bool? value,
+  ) => root.copyWith(supportsVision: value);
+
+  static bool? _getSupportsThinking(AgentRuntimeConfig root) =>
+      root.supportsThinking;
+
+  static AgentRuntimeConfig _setSupportsThinking(
+    AgentRuntimeConfig root,
+    bool? value,
+  ) => root.copyWith(supportsThinking: value);
+
+  static bool? _getSupportsTools(AgentRuntimeConfig root) => root.supportsTools;
+
+  static AgentRuntimeConfig _setSupportsTools(
+    AgentRuntimeConfig root,
+    bool? value,
+  ) => root.copyWith(supportsTools: value);
+}
+
+/// The reflection-free value descriptor for [AgentRuntimeConfig] (arrrrny/zorphy#1167).
+final class _AgentRuntimeConfigDescriptor
+    implements ZorphyValueDescriptor<AgentRuntimeConfig> {
+  const _AgentRuntimeConfigDescriptor._();
+
+  String get typeName {
+    return 'AgentRuntimeConfig';
+  }
+
+  List<Field<AgentRuntimeConfig, Object?>> get fields {
+    return [
+      Field<AgentRuntimeConfig, Object?>(
+        'modelProvider',
+        (entity) => entity.modelProvider,
+        (entity, value) => entity.copyWith(modelProvider: value as String),
+      ),
+      Field<AgentRuntimeConfig, Object?>(
+        'modelId',
+        (entity) => entity.modelId,
+        (entity, value) => entity.copyWith(modelId: value as String),
+      ),
+      Field<AgentRuntimeConfig, Object?>(
+        'systemPrompt',
+        (entity) => entity.systemPrompt,
+        (entity, value) => entity.copyWith(systemPrompt: value as String?),
+      ),
+      Field<AgentRuntimeConfig, Object?>(
+        'thinkingLevel',
+        (entity) => entity.thinkingLevel,
+        (entity, value) => entity.copyWith(thinkingLevel: value as String?),
+      ),
+      Field<AgentRuntimeConfig, Object?>(
+        'toolNames',
+        (entity) => entity.toolNames,
+        (entity, value) => entity.copyWith(toolNames: value as List<String>),
+      ),
+      Field<AgentRuntimeConfig, Object?>(
+        'market',
+        (entity) => entity.market,
+        (entity, value) => entity.copyWith(market: value as ZfaMarketContext?),
+      ),
+      Field<AgentRuntimeConfig, Object?>(
+        'baseUrl',
+        (entity) => entity.baseUrl,
+        (entity, value) => entity.copyWith(baseUrl: value as String?),
+      ),
+      Field<AgentRuntimeConfig, Object?>(
+        'contextWindow',
+        (entity) => entity.contextWindow,
+        (entity, value) => entity.copyWith(contextWindow: value as int?),
+      ),
+      Field<AgentRuntimeConfig, Object?>(
+        'supportsVision',
+        (entity) => entity.supportsVision,
+        (entity, value) => entity.copyWith(supportsVision: value as bool?),
+      ),
+      Field<AgentRuntimeConfig, Object?>(
+        'supportsThinking',
+        (entity) => entity.supportsThinking,
+        (entity, value) => entity.copyWith(supportsThinking: value as bool?),
+      ),
+      Field<AgentRuntimeConfig, Object?>(
+        'supportsTools',
+        (entity) => entity.supportsTools,
+        (entity, value) => entity.copyWith(supportsTools: value as bool?),
+      ),
+    ];
+  }
+
+  Map<String, Object?> toWire(AgentRuntimeConfig entity) {
+    return entity.toWire();
+  }
+
+  ZorphyBoundaryResult<AgentRuntimeConfig> fromWire(
+    Map<String, Object?> raw, {
+    ZorphyWireMode mode = ZorphyWireMode.tolerant,
+  }) {
+    return AgentRuntimeConfig.fromWire(raw, mode: mode);
+  }
+
+  Field<AgentRuntimeConfig, Object?>? fieldByPath(String jsonPointer) {
+    final name = jsonPointer.startsWith('/')
+        ? jsonPointer.substring(1)
+        : jsonPointer;
+    for (final field in fields) {
+      if (field.name == name) return field;
+    }
+    return null;
+  }
 }

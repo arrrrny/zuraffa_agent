@@ -31,9 +31,9 @@ abstract class PiRuntimeAdapter {
 /// The default [PiRuntimeAdapter], building a pi [Conversation] over the
 /// injected storage and credentials and installing the composed hooks.
 class DefaultPiRuntimeAdapter implements PiRuntimeAdapter {
-  /// Context window (tokens) stamped onto the pi [Model]. The wrapper's config
-  /// carries no context window (data-model.md), so the adapter picks pi's own
-  /// default — a construction detail this boundary absorbs (FR-005).
+  /// Context window (tokens) stamped onto the pi [Model] when the config
+  /// carries none (#308): [AgentRuntimeConfig.contextWindow] is the source,
+  /// and this is the fallback for a host that predates it.
   static const int defaultContextWindow = 128000;
 
   const DefaultPiRuntimeAdapter();
@@ -50,7 +50,11 @@ class DefaultPiRuntimeAdapter implements PiRuntimeAdapter {
       model: Model(
         provider: config.modelProvider,
         modelId: config.modelId,
-        contextWindow: defaultContextWindow,
+        contextWindow: config.contextWindow ?? defaultContextWindow,
+        supportsVision: config.supportsVision ?? false,
+        supportsThinking: config.supportsThinking ?? false,
+        supportsTools: config.supportsTools ?? true,
+        baseUrl: config.baseUrl,
       ),
       systemPrompt: config.systemPrompt,
       thinkingLevel: _parseThinkingLevel(config.thinkingLevel),
