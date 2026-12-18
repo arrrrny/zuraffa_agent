@@ -66,7 +66,10 @@ class DefaultPiRuntimeAdapter implements PiRuntimeAdapter {
     final tools = (toolRegistry ?? PiToolRegistry.empty).resolve(
       config.toolNames,
     );
-    final toolBridge = PiToolWireBridge(tools: tools);
+    final toolBridge = PiToolWireBridge(
+      tools: tools,
+      approvalPort: ports.approvals,
+    );
     final storage = await ports.storage.open();
     final conversation = await Conversation.create(
       storage,
@@ -79,7 +82,7 @@ class DefaultPiRuntimeAdapter implements PiRuntimeAdapter {
       thinkingLevel: _parseThinkingLevel(config.thinkingLevel),
       getApiKey: ports.credentials.resolveApiKey,
       tools: toolBridge.toPiTools(
-        context: toolContext != null ? toolContext!() : ZfaContext.root(),
+        context: toolContext?.call() ?? ZfaContext.root(),
       ),
     );
 

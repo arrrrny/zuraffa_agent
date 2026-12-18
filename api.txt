@@ -2384,7 +2384,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
     tools (getter: Iterable<PiWireTool>)
     turnIndex (getter: int)
     approve (method: String? Function(String, {bool rememberForSession = false}))
-    invoke (method: Future<AgentToolResult<PiToolWireDetails>> Function({required Map<String, Object?> arguments, required ZfaContext context, required String name, required String toolCallId}))
+    invoke (method: Future<AgentToolResult<PiToolWireDetails>> Function({required Map<String, Object?> arguments, required ZfaContext context, bool Function()? isAborted, required String name, required String toolCallId}))
     mount (method: void Function(PiWireTool))
     reject (method: String? Function(String, {String? reason, bool rememberForSession = false}))
     toPiTools (method: List<AgentTool<dynamic, PiToolWireDetails>> Function({required ZfaContext context}))

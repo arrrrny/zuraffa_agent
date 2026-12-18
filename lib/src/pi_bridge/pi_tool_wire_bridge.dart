@@ -118,17 +118,33 @@ final class PiToolWireBridge {
           toolCallId: toolCallId,
           arguments: arguments,
           context: context,
+          isAborted: isAborted,
         ),
       ),
   ];
 
   /// Runs one tool call through validation, approval, and execution.
+  ///
+  /// [isAborted] is pi's abort signal for the call, when the caller has one:
+  /// it is checked before the call's side effects (before validation and
+  /// again before execution), so an aborted call returns an error result
+  /// instead of running.
   Future<AgentToolResult<PiToolWireDetails>> invoke({
     required String name,
     required String toolCallId,
     required Map<String, Object?> arguments,
     required ZfaContext context,
+    bool Function()? isAborted,
   }) async {
+    if (isAborted?.call() ?? false) {
+      return _error(
+        toolName: name,
+        toolCallId: toolCallId,
+        arguments: arguments,
+        message: 'tool "$name" was aborted before it ran.',
+      );
+    }
+
     final tool = _tools[name];
     if (tool == null) {
       // Default-deny: the catalog is closed, an unknown name never runs.
@@ -178,6 +194,7 @@ final class PiToolWireBridge {
             toolCallId: toolCallId,
             arguments: arguments,
             context: context,
+            isAborted: isAborted,
           );
       }
     } on Object catch (error) {
@@ -207,6 +224,7 @@ final class PiToolWireBridge {
     required String toolCallId,
     required Map<String, Object?> arguments,
     required ZfaContext context,
+    bool Function()? isAborted,
   }) async {
     bool? approved;
     switch (tool.approval) {
@@ -239,6 +257,16 @@ final class PiToolWireBridge {
             message: denial,
           );
         }
+    }
+
+    if (isAborted?.call() ?? false) {
+      return _error(
+        toolName: tool.name,
+        toolCallId: toolCallId,
+        arguments: arguments,
+        approved: approved,
+        message: 'tool "${tool.name}" was aborted before execution.',
+      );
     }
 
     final child = context.child(

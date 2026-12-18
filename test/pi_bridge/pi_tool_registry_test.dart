@@ -65,7 +65,10 @@ final class _EchoDescriptor implements ZorphyIntentDescriptor<_EchoIntent> {
 }
 
 /// One echo tool; [executed] records every call's text.
-PiWireTool _echoTool(List<String> executed) => PiWireTool.useCase<_EchoIntent>(
+PiWireTool _echoTool(
+  List<String> executed, {
+  ToolApprovalPolicy approval = const ToolApprovalAuto(),
+}) => PiWireTool.useCase<_EchoIntent>(
   name: 'echo',
   description: 'Echo text back.',
   parameters: const {
@@ -76,6 +79,7 @@ PiWireTool _echoTool(List<String> executed) => PiWireTool.useCase<_EchoIntent>(
     'required': ['text'],
   },
   intent: const _EchoDescriptor(),
+  approval: approval,
   execute: (intent, ctx) async {
     executed.add(intent.text);
     return Result<Object?, AppFailure>.ok('echoed: ${intent.text}');
@@ -100,15 +104,34 @@ AgentRuntimeConfig _config({List<String> toolNames = const []}) =>
       toolNames: toolNames,
     );
 
-AgentPortRegistry _ports() => AgentPortRegistry(
+AgentPortRegistry _ports({
+  AgentStoragePort? storage,
+  AgentApprovalPort? approvals,
+}) => AgentPortRegistry(
   credentials: InMemoryAgentCredentialPort(),
-  storage: InMemoryAgentStoragePort(),
+  storage: storage ?? InMemoryAgentStoragePort(),
   egress: InMemoryAgentEgressPort(),
   telemetry: InMemoryAgentTelemetryPort(),
   artifacts: InMemoryAgentArtifactPort(),
-  approvals: InMemoryAgentApprovalPort(),
+  approvals: approvals ?? InMemoryAgentApprovalPort(),
   lifecycle: InMemoryAgentLifecyclePort(),
 );
+
+/// An [AgentStoragePort] that records how often it was opened, so a test can
+/// assert a failing resolve never touched storage.
+final class _RecordingStoragePort implements AgentStoragePort {
+  final InMemoryAgentStoragePort _inner = InMemoryAgentStoragePort();
+  int openCount = 0;
+
+  @override
+  Future<SessionStorage> open() {
+    openCount++;
+    return _inner.open();
+  }
+
+  @override
+  Future<void> close() => _inner.close();
+}
 
 void main() {
   group('PiToolRegistry', () {
@@ -199,11 +222,12 @@ void main() {
 
     test('an unknown configured tool fails the open loudly', () async {
       const adapter = DefaultPiRuntimeAdapter();
+      final storage = _RecordingStoragePort();
 
       await expectLater(
         adapter.open(
           _config(toolNames: ['search']),
-          _ports(),
+          _ports(storage: storage),
           AgentExtensionHooks.none,
         ),
         throwsA(
@@ -213,6 +237,11 @@ void main() {
             ['search'],
           ),
         ),
+      );
+      expect(
+        storage.openCount,
+        0,
+        reason: 'an unknown tool name must fail before storage opens',
       );
     });
   });
@@ -266,6 +295,42 @@ void main() {
             .map((block) => block.text),
         contains('done'),
       );
+    });
+
+    test('an ask-policy tool is granted through the adapter port', () async {
+      final executed = <String>[];
+      final approvals = InMemoryAgentApprovalPort();
+      final provider = MockPiProvider(
+        turns: <MockTurn>[
+          MockTurn.toolCall(
+            name: 'echo',
+            arguments: const <String, Object?>{'text': 'gated'},
+          ),
+          MockTurn.text('done'),
+        ],
+      );
+      final factory = AgentRuntimeFactory(
+        config: _config(toolNames: ['echo']),
+        ports: _ports(approvals: approvals),
+        adapter: DefaultPiRuntimeAdapter(
+          toolRegistry: PiToolRegistry([
+            _echoTool(
+              executed,
+              approval: ToolApprovalAsk.fromTrusted(toolNames: ['echo']),
+            ),
+          ]),
+        ),
+      );
+      final conversation = await factory.open();
+      addTearDown(conversation.close);
+      conversation.agent.streamFn = (context, config) =>
+          turnLoop(context, config, streamFn: provider.call);
+
+      await conversation.prompt('say gated');
+
+      expect(approvals.requests, hasLength(1));
+      expect(approvals.requests.single.id, 'echo');
+      expect(executed, ['gated']);
     });
 
     test('a tool call under a live context runs in a child span', () async {
