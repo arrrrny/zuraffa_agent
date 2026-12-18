@@ -34,3 +34,9 @@ coverage/
 
 # hooksman managed shims (dart run hooksman register)
 hooks/_/
+
+# Flutter test writes a kernel dill cache here on every run; the tracked copy
+# churned the tree and tripped publish dry-run's "checked-in files are
+# modified" gate. The package's native_assets/ and unit_test_assets/ stay
+# committed (tests need them), the cache does not.
+packages/zuraffa_agent_verification/build/test_cache/
