@@ -13,11 +13,14 @@
 library;
 
 import 'package:pi/pi.dart';
+import 'package:zuraffa_core/zuraffa_core.dart' show ZfaContext;
 
 import '../config/agent_port_registry.dart';
 import '../domain/entities/agent_runtime_config/agent_runtime_config.dart';
 import '../extensions/agent_extension_hooks.dart';
 import '../resilience/provider_backoff.dart';
+import 'pi_tool_registry.dart';
+import 'pi_tool_wire_bridge.dart';
 
 /// Builds and opens pi's runtime.
 abstract class PiRuntimeAdapter {
@@ -39,10 +42,27 @@ class DefaultPiRuntimeAdapter implements PiRuntimeAdapter {
 
   /// Creates the adapter.
   ///
+  /// [toolRegistry] is the catalog [AgentRuntimeConfig.toolNames] resolves
+  /// against; it defaults to [PiToolRegistry.empty], so a configured name
+  /// fails the open loudly until the host mounts that tool.
+  ///
+  /// [toolContext] supplies the run context each installed tool call executes
+  /// under; it defaults to a fresh [ZfaContext.root] per opened conversation.
+  ///
   /// [backoff] is the progressive retry policy for 429/transient provider
   /// responses (issue #314); [ProviderBackoffPolicy.none] restores pi's
   /// no-retry behavior.
-  const DefaultPiRuntimeAdapter({this.backoff = const ProviderBackoffPolicy()});
+  const DefaultPiRuntimeAdapter({
+    this.toolRegistry,
+    this.toolContext,
+    this.backoff = const ProviderBackoffPolicy(),
+  });
+
+  /// The tool catalog configured tool names resolve against.
+  final PiToolRegistry? toolRegistry;
+
+  /// The run context factory for installed tool calls.
+  final ZfaContext Function()? toolContext;
 
   /// The retry policy composed around pi's provider call.
   final ProviderBackoffPolicy backoff;
@@ -53,6 +73,15 @@ class DefaultPiRuntimeAdapter implements PiRuntimeAdapter {
     AgentPortRegistry ports,
     AgentExtensionHooks hooks,
   ) async {
+    // Resolve first: an unknown configured name fails before storage opens,
+    // so a bad configuration leaves no half-opened runtime behind.
+    final tools = (toolRegistry ?? PiToolRegistry.empty).resolve(
+      config.toolNames,
+    );
+    final toolBridge = PiToolWireBridge(
+      tools: tools,
+      approvalPort: ports.approvals,
+    );
     final storage = await ports.storage.open();
     final conversation = await Conversation.create(
       storage,
@@ -69,6 +98,9 @@ class DefaultPiRuntimeAdapter implements PiRuntimeAdapter {
       thinkingLevel: _parseThinkingLevel(config.thinkingLevel),
       loopStreamFn: retryingLoopStreamFn(inner: streamLLM, policy: backoff),
       getApiKey: ports.credentials.resolveApiKey,
+      tools: toolBridge.toPiTools(
+        context: toolContext?.call() ?? ZfaContext.root(),
+      ),
     );
 
     // Conversation.create exposes convertToLlm/beforeToolCall/afterToolCall but
