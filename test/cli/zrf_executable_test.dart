@@ -31,6 +31,20 @@ Map<String, String> _declaredExecutables() {
   return executables;
 }
 
+/// The `version:` this package's pubspec.yaml declares.
+///
+/// The CLI must report exactly this value (issue #310): comparing against the
+/// implementation's own constant can never catch the constant drifting from
+/// the release version.
+String _pubspecVersion() {
+  final match = RegExp(
+    r'^version:\s*(\S+)\s*$',
+    multiLine: true,
+  ).firstMatch(File('pubspec.yaml').readAsStringSync());
+  if (match == null) throw StateError('pubspec.yaml declares no version');
+  return match.group(1)!;
+}
+
 void main() {
   test('pubspec declares exactly zrf -> zfa_agent', () {
     expect(_declaredExecutables(), <String, String>{'zrf': 'zfa_agent'});
@@ -53,7 +67,18 @@ void main() {
       '--version',
     ], host: cli.ZfaAgentCliHost(out: out.write, err: err.write));
     expect(code, ZfaAgentExitCodes.success);
-    expect(out.toString(), contains(cli.zfaAgentVersion));
+    expect(out.toString(), 'zrf ${_pubspecVersion()}\n');
+    expect(err.toString(), isEmpty);
+  });
+
+  test('version answers on stdout with the package version', () async {
+    final out = StringBuffer();
+    final err = StringBuffer();
+    final code = await cli.runZfaAgentCli(<String>[
+      'version',
+    ], host: cli.ZfaAgentCliHost(out: out.write, err: err.write));
+    expect(code, ZfaAgentExitCodes.success);
+    expect(out.toString(), 'zrf ${_pubspecVersion()}\n');
     expect(err.toString(), isEmpty);
   });
 
@@ -63,7 +88,42 @@ void main() {
       '--help',
     ], host: cli.ZfaAgentCliHost(out: out.write, err: (_) {}));
     expect(code, ZfaAgentExitCodes.success);
+    expect(out.toString().split('\n').first, 'zrf ${_pubspecVersion()}');
     expect(out.toString(), contains('Usage: zrf'));
     expect(out.toString(), contains('--version'));
+  });
+
+  group('versionFromPubspec', () {
+    late Directory dir;
+
+    setUp(() => dir = Directory.systemTemp.createTempSync('zrf-pubspec-'));
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    File pubspec(String contents) =>
+        File('${dir.path}/pubspec.yaml')..writeAsStringSync(contents);
+
+    test('reads this package version', () {
+      expect(
+        cli.versionFromPubspec(
+          pubspec('name: zuraffa_agent\nversion: 1.2.3\n'),
+        ),
+        '1.2.3',
+      );
+    });
+
+    test('ignores a stray pubspec of another package', () {
+      expect(
+        cli.versionFromPubspec(pubspec('name: someone_else\nversion: 9.9.9\n')),
+        isNull,
+      );
+    });
+
+    test('answers null when the version line is missing', () {
+      expect(cli.versionFromPubspec(pubspec('name: zuraffa_agent\n')), isNull);
+    });
+
+    test('answers null when the pubspec does not exist', () {
+      expect(cli.versionFromPubspec(File('${dir.path}/absent.yaml')), isNull);
+    });
   });
 }

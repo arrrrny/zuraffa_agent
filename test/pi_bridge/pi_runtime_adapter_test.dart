@@ -31,6 +31,46 @@ void main() {
       expect(conversation.agent.state.systemPrompt, 'You are a test.');
     });
 
+    test('the configured model descriptor reaches pi\'s Model', () async {
+      const adapter = DefaultPiRuntimeAdapter();
+      final conversation = await adapter.open(
+        _config(
+          baseUrl: 'http://127.0.0.1:9/v1',
+          contextWindow: 4194304,
+          supportsVision: true,
+          supportsThinking: true,
+          supportsTools: false,
+        ),
+        _ports(),
+        AgentExtensionHooks.none,
+      );
+      addTearDown(conversation.close);
+
+      final model = conversation.agent.state.model;
+      expect(model.baseUrl, 'http://127.0.0.1:9/v1');
+      expect(model.contextWindow, 4194304);
+      expect(model.supportsVision, isTrue);
+      expect(model.supportsThinking, isTrue);
+      expect(model.supportsTools, isFalse);
+    });
+
+    test('an unset model descriptor keeps pi\'s defaults', () async {
+      const adapter = DefaultPiRuntimeAdapter();
+      final conversation = await adapter.open(
+        _config(),
+        _ports(),
+        AgentExtensionHooks.none,
+      );
+      addTearDown(conversation.close);
+
+      final model = conversation.agent.state.model;
+      expect(model.baseUrl, isNull);
+      expect(model.contextWindow, DefaultPiRuntimeAdapter.defaultContextWindow);
+      expect(model.supportsVision, isFalse);
+      expect(model.supportsThinking, isFalse);
+      expect(model.supportsTools, isTrue);
+    });
+
     test('a known thinkingLevel maps onto pi\'s enum', () async {
       const adapter = DefaultPiRuntimeAdapter();
       final conversation = await adapter.open(
@@ -111,14 +151,25 @@ void main() {
   });
 }
 
-AgentRuntimeConfig _config({String? thinkingLevel}) =>
-    AgentRuntimeConfig.fromTrusted(
-      modelProvider: 'scripted',
-      modelId: 'scripted-model',
-      systemPrompt: 'You are a test.',
-      toolNames: const [],
-      thinkingLevel: thinkingLevel,
-    );
+AgentRuntimeConfig _config({
+  String? thinkingLevel,
+  String? baseUrl,
+  int? contextWindow,
+  bool? supportsVision,
+  bool? supportsThinking,
+  bool? supportsTools,
+}) => AgentRuntimeConfig.fromTrusted(
+  modelProvider: 'scripted',
+  modelId: 'scripted-model',
+  systemPrompt: 'You are a test.',
+  toolNames: const [],
+  thinkingLevel: thinkingLevel,
+  baseUrl: baseUrl,
+  contextWindow: contextWindow,
+  supportsVision: supportsVision,
+  supportsThinking: supportsThinking,
+  supportsTools: supportsTools,
+);
 
 AgentPortRegistry _ports() => AgentPortRegistry(
   credentials: InMemoryAgentCredentialPort(),
