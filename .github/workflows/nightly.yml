@@ -163,15 +163,44 @@ jobs:
           KIMI_API_KEY: ${{ secrets.KIMI_API_KEY }}
           LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
           LLM_MODEL: ${{ secrets.LLM_MODEL }}
+          # The real-provider e2e lane (test/e2e/, issue #313) reads only the
+          # SUBQ_* names, resolved by test/e2e/support/subq_e2e.dart. The
+          # endpoint is often the same one the LLM_*/KIMI_API_KEY secrets
+          # already carry, so each SUBQ name falls back to its existing
+          # counterpart; a dedicated SUBQ secret wins when the operator has
+          # set one. No secret set at all leaves the lane self-skipping.
+          SUBQ_API_KEY: ${{ secrets.SUBQ_API_KEY || secrets.KIMI_API_KEY }}
+          SUBQ_BASE_URL: ${{ secrets.SUBQ_BASE_URL || secrets.LLM_BASE_URL }}
+          SUBQ_MODEL: ${{ secrets.SUBQ_MODEL || secrets.LLM_MODEL }}
         run: |
-          dart test -j 2 -P integration --reporter=expanded \
+          # Serial on purpose: -P integration already pins concurrency 1
+          # (dart_test.yaml), and the real-provider e2e lane must never
+          # become a load test on a shared runner. Do not add `-j N` here:
+          # it overrides the preset.
+          dart test -P integration --concurrency=1 --reporter=expanded \
+            --file-reporter json:integration-tests.json \
             2>&1 | tee integration-tests.log
+      - name: Summarize integration results
+        # Runs even when the lane failed, so the artifact always says which
+        # e2e files skipped, passed or failed (issue #313).
+        if: always()
+        shell: bash
+        run: |
+          if [ -f integration-tests.json ]; then
+            dart run tool/summarize_test_json.dart integration-tests.json \
+              | tee -a integration-tests.log
+          else
+            echo "no integration-tests.json was produced" \
+              | tee -a integration-tests.log
+          fi
       - name: Upload integration log
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: integration-tests-log
-          path: integration-tests.log
+          path: |
+            integration-tests.log
+            integration-tests.json
           if-no-files-found: ignore
 
   eval:
