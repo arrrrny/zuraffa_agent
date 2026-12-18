@@ -286,6 +286,28 @@ void main() {
       },
     );
 
+    test('transformContext applies a policy redaction rule (#309)', () async {
+      final ext = GovernanceExtension.create(
+        _policy(
+          allow: ['t'],
+          rules: [
+            RedactionRule.fromTrusted(
+              name: 'employee-id',
+              pattern: r'EMP-\d{6}',
+              replacement: '[redacted-employee-id]',
+            ),
+          ],
+        ),
+      );
+      final out = await ext.transformContext!([
+        UserMessage.text('badge EMP-123456'),
+      ]);
+      final text =
+          ((out.single as UserMessage).content.single as TextBlock).text;
+      expect(text, contains('[redacted-employee-id]'));
+      expect(text, isNot(contains('EMP-123456')));
+    });
+
     test(
       'a scrubber failure throws (no egress) and records failClosed',
       () async {
