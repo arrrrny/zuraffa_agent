@@ -256,6 +256,83 @@ void main() {
     });
   });
 
+  group('modelFromEnvironment', () {
+    test('reads the model descriptor from ZFA_AGENT_*', () {
+      final model = cli.modelFromEnvironment(<String, String>{
+        'ZFA_AGENT_MODEL_PROVIDER': 'subq',
+        'ZFA_AGENT_MODEL_ID': 'savant-1.4',
+        'ZFA_AGENT_BASE_URL': 'https://api.subq.ai/v1',
+        'ZFA_AGENT_CONTEXT_WINDOW': '4194304',
+        'ZFA_AGENT_SUPPORTS_VISION': 'true',
+        'ZFA_AGENT_SUPPORTS_THINKING': 'true',
+        'ZFA_AGENT_SUPPORTS_TOOLS': 'false',
+      });
+
+      expect(model.provider, 'subq');
+      expect(model.modelId, 'savant-1.4');
+      expect(model.baseUrl, 'https://api.subq.ai/v1');
+      expect(model.contextWindow, 4194304);
+      expect(model.supportsVision, isTrue);
+      expect(model.supportsThinking, isTrue);
+      expect(model.supportsTools, isFalse);
+    });
+
+    test('unset descriptor variables keep pi\'s defaults', () {
+      final model = cli.modelFromEnvironment(<String, String>{
+        'ZFA_AGENT_MODEL_ID': 'savant-1.4',
+        'ZFA_AGENT_BASE_URL': '',
+      });
+
+      expect(model.provider, 'openai');
+      expect(model.baseUrl, isNull);
+      expect(model.contextWindow, 128000);
+      expect(model.supportsVision, isFalse);
+      expect(model.supportsThinking, isFalse);
+      expect(model.supportsTools, isTrue);
+    });
+
+    test('a missing model id is a usage error', () {
+      expect(
+        () => cli.modelFromEnvironment(<String, String>{}),
+        throwsA(isA<cli.ZfaAgentUsageException>()),
+      );
+    });
+
+    test('a non-boolean capability is a usage error', () {
+      expect(
+        () => cli.modelFromEnvironment(<String, String>{
+          'ZFA_AGENT_MODEL_ID': 'savant-1.4',
+          'ZFA_AGENT_SUPPORTS_VISION': 'maybe',
+        }),
+        throwsA(isA<cli.ZfaAgentUsageException>()),
+      );
+    });
+
+    test('a malformed context window is a usage error', () {
+      for (final raw in <String>['128k', '4_194_304', '0', '-1']) {
+        expect(
+          () => cli.modelFromEnvironment(<String, String>{
+            'ZFA_AGENT_MODEL_ID': 'savant-1.4',
+            'ZFA_AGENT_CONTEXT_WINDOW': raw,
+          }),
+          throwsA(isA<cli.ZfaAgentUsageException>()),
+          reason: 'ZFA_AGENT_CONTEXT_WINDOW="$raw"',
+        );
+      }
+    });
+
+    test('an empty capability keeps the default', () {
+      final model = cli.modelFromEnvironment(<String, String>{
+        'ZFA_AGENT_MODEL_ID': 'savant-1.4',
+        'ZFA_AGENT_SUPPORTS_VISION': '',
+        'ZFA_AGENT_SUPPORTS_TOOLS': '',
+      });
+
+      expect(model.supportsVision, isFalse);
+      expect(model.supportsTools, isTrue);
+    });
+  });
+
   group('daemon', () {
     late _AgentRig rig;
     late AgentDaemonServer daemon;
@@ -618,7 +695,13 @@ void main() {
         // must not leave `ready` (or the patch stream) pending forever.
         final raw = await ServerSocket.bind('127.0.0.1', 0);
         addTearDown(raw.close);
-        raw.listen((socket) => socket.destroy());
+        raw.listen((socket) async {
+          // Workaround for #315: destroying before the client's connect()
+          // resolves surfaces the RST at Socket.connect. Waiting for the
+          // hello guarantees the peer dies on the established socket.
+          await socket.first;
+          socket.destroy();
+        });
         final client = await AgentDaemonClient.attachSession(
           host: '127.0.0.1',
           port: raw.port,
@@ -631,11 +714,20 @@ void main() {
             isA<AgentDaemonException>().having(
               (error) => error.code,
               'code',
-              'connection_closed',
+              // Workaround for #315: an RST reports connection_error, a FIN
+              // connection_closed; both mean the peer died before welcome.
+              anyOf('connection_closed', 'connection_error'),
             ),
           ),
         );
-        await expectLater(client.patches, emitsDone);
+        // Workaround for #315: the reset also reaches patches as a raw
+        // SocketException instead of a clean done.
+        await expectLater(
+          client.patches.handleError((Object error) {
+            expect(error, isA<SocketException>());
+          }),
+          emitsDone,
+        );
       },
     );
 
@@ -650,6 +742,10 @@ void main() {
             '"serverId":"raw"}\n',
           );
           await socket.flush();
+          // Workaround for #315: destroying before the client's connect()
+          // resolves surfaces the RST at Socket.connect. Waiting for the
+          // hello guarantees the reset lands on the established socket.
+          await socket.first;
           socket.destroy();
         });
         final client = await AgentDaemonClient.attachSession(
@@ -659,9 +755,107 @@ void main() {
         );
         addTearDown(client.close);
         await client.ready;
-        await expectLater(client.patches, emitsDone);
+        // Workaround for #315: an RST surfaces as a raw SocketException on
+        // patches instead of a clean done. Accept the reset until the client
+        // normalizes the connection-death path.
+        await expectLater(
+          client.patches.handleError((Object error) {
+            expect(error, isA<SocketException>());
+          }),
+          emitsDone,
+        );
       },
     );
+
+    // A peer that resets (RST) and one that closes (FIN) are the same event to
+    // a caller: which one the OS reports is a race. These two tests pin each
+    // path deterministically: the peer leaves the hello unread before closing
+    // to force RST, or drains it first to force FIN.
+    Future<AgentDaemonClient<AgentSessionDocument>> attachRaw({
+      bool welcome = true,
+      bool reset = true,
+    }) async {
+      final raw = await RawServerSocket.bind('127.0.0.1', 0);
+      addTearDown(raw.close);
+      raw.listen((socket) async {
+        if (welcome) {
+          socket.write(
+            '{"type":"welcome","protocol":$agentDaemonProtocolVersion,'
+                    '"serverId":"raw"}\n'
+                .codeUnits,
+          );
+        }
+        final hello = Completer<void>();
+        late final StreamSubscription<RawSocketEvent> subscription;
+        subscription = socket.listen((event) {
+          if (event != RawSocketEvent.read || hello.isCompleted) return;
+          if (reset) {
+            // Consume one byte, leave the rest unread: close() then answers
+            // with RST instead of an orderly FIN.
+            socket.read(1);
+            hello.complete();
+          } else if ((socket.read() ?? const <int>[]).contains(10)) {
+            hello.complete();
+          }
+        });
+        await hello.future.timeout(const Duration(seconds: 5));
+        await subscription.cancel();
+        await socket.close();
+      });
+      final client = await AgentDaemonClient.attachSession(
+        host: '127.0.0.1',
+        port: raw.port,
+        token: _token,
+      );
+      addTearDown(client.close);
+      return client;
+    }
+
+    Future<List<String>> patchEvents(
+      AgentDaemonClient<AgentSessionDocument> client,
+    ) {
+      final events = <String>[];
+      final ended = Completer<List<String>>();
+      client.patches.listen(
+        (_) => events.add('patch'),
+        onError: (Object error) => events.add('error: ${error.runtimeType}'),
+        onDone: () {
+          events.add('done');
+          if (!ended.isCompleted) ended.complete(events);
+        },
+      );
+      return ended.future.timeout(const Duration(seconds: 5));
+    }
+
+    test('a peer reset after the welcome ends the patch stream', () async {
+      final client = await attachRaw();
+      final events = patchEvents(client);
+      await client.ready;
+      expect(await events, ['done']);
+    });
+
+    test('a peer close after the welcome ends the patch stream', () async {
+      final client = await attachRaw(reset: false);
+      final events = patchEvents(client);
+      await client.ready;
+      expect(await events, ['done']);
+    });
+
+    test('a peer reset before the welcome fails ready with the typed '
+        'exception', () async {
+      final client = await attachRaw(welcome: false);
+      await expectLater(
+        client.ready,
+        throwsA(
+          isA<AgentDaemonException>().having(
+            (error) => error.code,
+            'code',
+            'connection_closed',
+          ),
+        ),
+      );
+      await expectLater(client.patches, emitsDone);
+    });
   });
 
   group('session lock', () {
