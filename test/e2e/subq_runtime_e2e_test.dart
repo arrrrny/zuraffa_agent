@@ -110,11 +110,7 @@ void main() {
       final credentials = InMemoryAgentCredentialPort();
       await credentials.storeApiKey('subq', 'subq-test-key');
       final factory = AgentRuntimeFactory(
-        config: _stubConfig(
-          baseUrl: server.baseUrl,
-          supportsTools: true,
-          tools: ['leak'],
-        ),
+        config: _stubConfig(baseUrl: server.baseUrl, supportsTools: true),
         ports: _ports(credentials: credentials),
         adapter: const DefaultPiRuntimeAdapter(),
       );
@@ -190,11 +186,7 @@ void main() {
         final credentials = InMemoryAgentCredentialPort();
         await credentials.storeApiKey('subq', 'subq-test-key');
         final factory = AgentRuntimeFactory(
-          config: _stubConfig(
-            baseUrl: server.baseUrl,
-            supportsTools: true,
-            tools: ['leak'],
-          ),
+          config: _stubConfig(baseUrl: server.baseUrl, supportsTools: true),
           ports: _ports(credentials: credentials),
           adapter: const DefaultPiRuntimeAdapter(),
         );
