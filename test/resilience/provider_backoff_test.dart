@@ -450,6 +450,29 @@ void main() {
       expect(delays, <Duration>[const Duration(seconds: 2)]);
     });
 
+    test('a Retry-After hint is capped by maxDelay', () async {
+      const policy = ProviderBackoffPolicy(maxDelay: Duration(seconds: 5));
+      final calls = <int>[];
+      final delays = <Duration>[];
+      final fn = retryingLoopStreamFn(
+        inner: _scripted(<_Attempt>[
+          () => Stream<AgentEvent>.error(
+            const LlmProviderError(
+              statusCode: 429,
+              message: 'slow down',
+              retryAfterHeader: '3600',
+            ),
+          ),
+          () => _textTurn('ok'),
+        ], calls),
+        policy: policy,
+        delay: (delay) async => delays.add(delay),
+      );
+      await _collect(fn);
+      expect(calls, hasLength(2));
+      expect(delays, <Duration>[policy.maxDelay]);
+    });
+
     test('a host retryAfter extractor is consulted', () async {
       final calls = <int>[];
       final delays = <Duration>[];

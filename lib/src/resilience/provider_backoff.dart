@@ -236,9 +236,15 @@ LoopStreamFn retryingLoopStreamFn({
         }
         return;
       }
-      final backoff =
-          (failedError == null ? null : hint(failedError)) ??
-          policy.delayFor(attempt);
+      final hintDelay = failedError == null ? null : hint(failedError);
+      final backoff = hintDelay == null
+          ? policy.delayFor(attempt)
+          : Duration(
+              microseconds: math.min(
+                hintDelay.inMicroseconds,
+                policy.maxDelay.inMicroseconds,
+              ),
+            );
       if (!await _waitThroughAbort(wait, backoff, abortSignal)) return;
     }
   };
