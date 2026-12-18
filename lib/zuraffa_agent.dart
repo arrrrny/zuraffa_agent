@@ -144,6 +144,8 @@ export 'src/observability/secret_scrubber.dart';
 // LLM/provider resilience: failure normalization + guarded failover
 // (issue #279).
 export 'src/resilience/llm_resilience.dart';
+// Progressive backoff for 429/transient provider responses (issue #314).
+export 'src/resilience/provider_backoff.dart';
 
 // Approval gate (issue #205, FR-004, pi#12-gated).
 export 'src/approvals/approval_gate.dart';
