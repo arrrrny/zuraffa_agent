@@ -16,7 +16,7 @@ dependencies:
   flutter:
     sdk: flutter
   zorphy_annotation: ^3.9.1
-  zuraffa_ui: ^8.0.0-dev.47
+  zuraffa_ui: ^8.0.0-dev.51
 
 dev_dependencies:
   build_runner: ^2.12.2
@@ -25,6 +25,6 @@ dev_dependencies:
   lints: ^6.1.0
   # Imported directly by the contract test (durable.dart, runtime.dart);
   # resolved at the constraint zuraffa_ui already pins in pubspec.lock.
-  zuraffa_core: ^8.0.0-dev.40
+  zuraffa_core: ^8.0.0-dev.51
   zorphy: ^3.9.1
 

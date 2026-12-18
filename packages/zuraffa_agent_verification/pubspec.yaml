@@ -22,6 +22,6 @@ dev_dependencies:
   lints: ^6.1.0
   test: ^1.25.0
   zorphy_annotation: ^3.8.3
-  zuraffa: ^8.0.0-dev.47
-  zuraffa_ui: ^8.0.0-dev.47
+  zuraffa: ^8.0.0-dev.51
+  zuraffa_ui: ^8.0.0-dev.51
 

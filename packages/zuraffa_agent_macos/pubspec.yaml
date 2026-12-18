@@ -23,13 +23,13 @@ flutter:
 dependencies:
   flutter:
     sdk: flutter
-  zuraffa_agent_platform_interface: ^8.0.0-dev.49
+  zuraffa_agent_platform_interface: ^8.0.0-dev.51
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   # Imported directly by the channel contract test (ZfaContext).
-  zuraffa_core: ^8.0.0-dev.41
+  zuraffa_core: ^8.0.0-dev.51
 
 # Fleet dev policy: xml pinned to the latest release; sibling fleet
 # checkouts resolve not-yet-published constraints locally.
