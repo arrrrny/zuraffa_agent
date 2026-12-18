@@ -158,6 +158,24 @@ void main() {
       },
     );
 
+    test(
+      'after dispose, dispatch is policy-denied and patchUiState no-ops',
+      () async {
+        final subject = controller();
+        subject.dispose();
+
+        final result = await subject.dispatch(
+          PromptAgentIntent(prompt: 'hi', sessionId: 's1', turnIndex: 0),
+          ZfaContext.root(),
+        );
+        expect(result.isErr, isTrue);
+        expect(result.errorOrNull?.code, 'controller.disposed');
+
+        // The disposed signal throws on access; the guard must no-op instead.
+        expect(() => subject.patchUiState((ui) => ui), returnsNormally);
+      },
+    );
+
     test('dispose releases the state signal subscribers', () async {
       final detector = ZfaSignalLeakDetector();
       // The controller stays reachable for the whole test: it is the
