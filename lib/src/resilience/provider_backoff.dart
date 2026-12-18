@@ -63,7 +63,11 @@ final class ProviderBackoffPolicy {
     if (jitter == 0) return Duration(microseconds: capped.round());
     final spread = capped * jitter;
     final fraction = ((attempt * 2654435761) % 1000) / 1000;
-    return Duration(microseconds: (capped + spread * fraction).round());
+    final jittered = math.min<double>(
+      capped + spread * fraction,
+      maxDelay.inMicroseconds.toDouble(),
+    );
+    return Duration(microseconds: jittered.round());
   }
 }
 
@@ -76,8 +80,9 @@ bool isTransientProviderFailure(AssistantMessage message) {
   if (message.stopReason != StopReason.refused) return false;
   final text = message.text.toLowerCase();
   if (!text.contains('llm error')) return false;
-  const statuses = ['429', '500', '502', '503', '504'];
-  if (statuses.any(text.contains)) return true;
+  // pi folds an HTTP refusal as `LLM error: <status> - <body>`; anchor on that
+  // token so a 4xx body that merely contains the digits is not retried.
+  if (RegExp(r'llm error:\s*(429|5\d\d)\b').hasMatch(text)) return true;
   const markers = [
     'rate limit',
     'too many requests',
@@ -133,7 +138,9 @@ LoopStreamFn retryingLoopStreamFn({
               attempt < policy.maxAttempts &&
               isRetryable(message)) {
             failure = message;
-            continue;
+            // Abandon the failed attempt: nothing the inner stream emits
+            // after the retryable end may reach the agent loop.
+            break;
           }
         }
         yield event;

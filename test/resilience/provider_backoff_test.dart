@@ -78,6 +78,18 @@ void main() {
       );
     });
 
+    test('jitter never exceeds the documented ceiling', () {
+      const policy = ProviderBackoffPolicy(
+        maxAttempts: 5,
+        initialDelay: Duration(seconds: 5),
+        maxDelay: Duration(seconds: 1),
+        jitter: 1,
+      );
+      for (var attempt = 1; attempt <= 9; attempt++) {
+        expect(policy.delayFor(attempt), lessThanOrEqualTo(policy.maxDelay));
+      }
+    });
+
     test('none disables retries', () {
       expect(ProviderBackoffPolicy.none.maxAttempts, 1);
     });
@@ -90,6 +102,15 @@ void main() {
       expect(isTransientProviderFailure(_failure('401 - bad key')), isFalse);
       expect(
         isTransientProviderFailure(_failure('400 - bad request')),
+        isFalse,
+      );
+    });
+
+    test('a 4xx body merely containing a status digit is not retried', () {
+      expect(
+        isTransientProviderFailure(
+          _failure('400 - bad request: token count 429 exceeds the limit'),
+        ),
         isFalse,
       );
     });
@@ -136,6 +157,27 @@ void main() {
       final ends = events.whereType<MessageEnd>().toList();
       expect(ends, hasLength(1));
       expect((ends.single.message as AssistantMessage).text, 'hello');
+    });
+
+    test('abandons the failed attempt before retrying', () async {
+      final calls = <int>[];
+      final fn = retryingLoopStreamFn(
+        inner: _scripted([
+          [
+            MessageEnd(message: _failure('429 - slow down')),
+            MessageEnd(message: _answer('stale tail of the failed attempt')),
+          ],
+          [MessageEnd(message: _answer('ok'))],
+        ], calls: calls),
+        sleep: (delay) async {},
+      );
+
+      final events = await _run(fn);
+
+      expect(calls, [1, 2]);
+      final ends = events.whereType<MessageEnd>().toList();
+      expect(ends, hasLength(1));
+      expect((ends.single.message as AssistantMessage).text, 'ok');
     });
 
     test('a provider retry hint replaces the policy delay', () async {

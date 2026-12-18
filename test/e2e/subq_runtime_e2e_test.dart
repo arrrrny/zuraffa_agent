@@ -533,6 +533,9 @@ void _installTool(Conversation conversation, AgentTool<dynamic, dynamic> tool) {
 AgentLoopConfig _forceModel(AgentLoopConfig config, Model model) =>
     AgentLoopConfig(
       model: model,
+      maxTokens: config.maxTokens,
+      temperature: config.temperature,
+      topP: config.topP,
       toolExecution: config.toolExecution,
       convertToLlm: config.convertToLlm,
       transformContext: config.transformContext,

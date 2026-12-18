@@ -66,8 +66,11 @@ void main() {
       final turn = await runTurn(agent, 'Reply with exactly: BACKOFF');
 
       expect(turn.finalText, contains('BACKOFF'));
-      expect(attempts, 2);
-      expect(delays, [const Duration(milliseconds: 500)]);
+      // A second live 429 is correct behavior, not a failure: the wrapper
+      // keeps retrying up to the policy's attempts.
+      expect(attempts, greaterThanOrEqualTo(2));
+      expect(delays, hasLength(attempts - 1));
+      expect(delays.first, const Duration(milliseconds: 500));
     },
     skip: skip,
   );

@@ -125,8 +125,18 @@ SubqE2eConfig? resolveSubqE2eConfig() {
     apiKey ??= subq['api_key'];
     final resolvedModel = modelId ?? 'subq-savant-1.4';
     contextWindow ??= int.tryParse(
-      sections['models."SUBQ/$resolvedModel"']?['max_context_size'] ?? '',
+      sections['models.SUBQ/$resolvedModel']?['max_context_size'] ?? '',
     );
+    if (apiKey == null && subq.isNotEmpty) {
+      // A SUBQ section exists but no key could be read from it: fail loudly
+      // instead of skipping the whole lane as if no credentials were set.
+      throw StateError(
+        'SUBQ is configured in ${file!.path} but no API key could be read '
+        'from it (active_api_key_id='
+        '${subq['active_api_key_id'] ?? 'unset'}); set SUBQ_API_KEY or fix '
+        'the config shape the e2e reader expects.',
+      );
+    }
   }
 
   if (baseUrl == null || apiKey == null) return null;
@@ -145,28 +155,77 @@ File? _kimiConfigFile() {
   return File('$home/.kimi-code/config.toml');
 }
 
-/// A deliberately small TOML reader: sections, `key = value` pairs and
-/// double-quoted strings are all the kimi config needs here.
+/// A deliberately small TOML reader: sections, `key = value` pairs, quoted
+/// keys, single- or double-quoted strings and trailing comments are all the
+/// kimi config needs here.
+///
+/// Section names are normalized by dropping their quote characters, so
+/// `[models."SUBQ/x"]` reads as `models.SUBQ/x` and
+/// `[providers.SUBQ.api_keys."key1"]` as `providers.SUBQ.api_keys.key1`.
 Map<String, Map<String, String>> _readTomlSections(String toml) {
   final sections = <String, Map<String, String>>{};
   var current = '';
   for (final rawLine in toml.split('\n')) {
-    final line = rawLine.trim();
-    if (line.isEmpty || line.startsWith('#')) continue;
+    final line = _stripComment(rawLine).trim();
+    if (line.isEmpty) continue;
     if (line.startsWith('[') && line.endsWith(']')) {
-      current = line.substring(1, line.length - 1).trim();
+      current = _unquoteSegments(line.substring(1, line.length - 1).trim());
       continue;
     }
     final equals = line.indexOf('=');
     if (equals < 0) continue;
-    final key = line.substring(0, equals).trim();
-    var value = line.substring(equals + 1).trim();
-    if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
-      value = value.substring(1, value.length - 1);
-    }
+    final key = _unquote(line.substring(0, equals).trim());
+    final value = _unquote(line.substring(equals + 1).trim());
     sections.putIfAbsent(current, () => <String, String>{})[key] = value;
   }
   return sections;
+}
+
+/// Drops a `#` comment that is not inside a quoted string.
+String _stripComment(String line) {
+  String? quote;
+  for (var i = 0; i < line.length; i++) {
+    final char = line[i];
+    if (quote != null) {
+      if (char == quote) quote = null;
+    } else if (char == '"' || char == "'") {
+      quote = char;
+    } else if (char == '#') {
+      return line.substring(0, i);
+    }
+  }
+  return line;
+}
+
+/// Removes the surrounding quotes of a value or key, if present.
+String _unquote(String value) {
+  final quoted =
+      value.length >= 2 &&
+      ((value.startsWith('"') && value.endsWith('"')) ||
+          (value.startsWith("'") && value.endsWith("'")));
+  return quoted ? value.substring(1, value.length - 1) : value;
+}
+
+/// Removes the quote characters of each dotted segment of a section name,
+/// keeping dots that live inside quotes: `models."SUBQ/x"` -> `models.SUBQ/x`.
+String _unquoteSegments(String section) {
+  final out = StringBuffer();
+  String? quote;
+  for (var i = 0; i < section.length; i++) {
+    final char = section[i];
+    if (quote != null) {
+      if (char == quote) {
+        quote = null;
+      } else {
+        out.write(char);
+      }
+    } else if (char == '"' || char == "'") {
+      quote = char;
+    } else {
+      out.write(char);
+    }
+  }
+  return out.toString();
 }
 
 /// Everything one real turn emitted, kept for assertions.
