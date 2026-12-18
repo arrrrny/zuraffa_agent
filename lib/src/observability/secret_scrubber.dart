@@ -55,10 +55,42 @@ class SecretScrubber {
   }) : _compiled = _compile(rules, validators);
 
   /// The default rule set: spec 109's six secret patterns plus email/phone.
-  factory SecretScrubber.defaults() => SecretScrubber._(
-    rules: _baseRules(),
-    validators: <String, _SecretMatchValidator>{'phone': _plausiblePhone},
-  );
+  ///
+  /// [policyRules] are the rules a host's governance policy declares. They are
+  /// applied BEFORE the defaults, and a policy rule shadows a PII default of
+  /// the same name ([_shadowableDefaults]) so the policy replacement is the
+  /// one that wins on text both would match (#309). A policy rule named after
+  /// a secret detector never disables it: redaction only ever widens.
+  factory SecretScrubber.defaults({
+    List<RedactionRule> policyRules = const [],
+  }) {
+    final policyNames = {for (final rule in policyRules) rule.name};
+    return SecretScrubber._(
+      rules: [
+        ...policyRules,
+        ..._baseRules().where(
+          (rule) =>
+              !(_shadowableDefaults.contains(rule.name) &&
+                  policyNames.contains(rule.name)),
+        ),
+      ],
+      validators: <String, _SecretMatchValidator>{
+        // The phone validator belongs to the DEFAULT phone rule. A policy rule
+        // that reuses the name is not a phone, and inheriting the heuristics
+        // would silently reject its own matches (a date-shaped policy pattern
+        // is exactly what _plausiblePhone throws away).
+        if (!policyNames.contains('phone')) 'phone': _plausiblePhone,
+      },
+    );
+  }
+
+  /// The default rule names a policy rule may shadow.
+  ///
+  /// Only the PII defaults: their replacement token is a labeling choice. A
+  /// shadowed secret detector would silently weaken redaction, so secret
+  /// rules always keep running — the policy rule is first in the list and
+  /// still wins on the text it matches.
+  static const Set<String> _shadowableDefaults = {'email', 'phone'};
 
   /// The commerce-safe rule set (issue #279).
   ///
