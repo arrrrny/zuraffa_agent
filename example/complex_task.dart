@@ -9,6 +9,7 @@
 //   dart run example/complex_task.dart
 //
 // Set KEEP_WORKSPACE=1 to keep the scratch directory after the run.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:zuraffa_agent/zuraffa_agent.dart';
@@ -124,13 +125,44 @@ Future<Result<Object?, AppFailure>> _execute(
     switch (tool) {
       case BuiltinPiUseCaseTools.bash:
         final command = arguments['command'] as String;
-        final result = await Process.run('bash', [
-          '-lc',
-          command,
-        ], workingDirectory: workspace.path);
-        final output = '${result.stdout}${result.stderr}'.trim();
+        final seconds = (arguments['timeout'] as num?)?.toInt() ?? 120;
+        final process = await Process.start(
+          'bash',
+          ['-c', command],
+          workingDirectory: workspace.path,
+          includeParentEnvironment: false,
+          environment: {
+            'PATH': Platform.environment['PATH'] ?? '/usr/bin:/bin',
+            'HOME': workspace.path,
+            'TMPDIR': workspace.path,
+          },
+        );
+        final out = StringBuffer();
+        final err = StringBuffer();
+        final outSub = process.stdout.transform(utf8.decoder).listen(out.write);
+        final errSub = process.stderr.transform(utf8.decoder).listen(err.write);
+        var timedOut = false;
+        final rc = await process.exitCode.timeout(
+          Duration(seconds: seconds),
+          onTimeout: () {
+            timedOut = true;
+            process.kill(ProcessSignal.sigkill);
+            return -1;
+          },
+        );
+        await Future.wait([outSub.asFuture<void>(), errSub.asFuture<void>()])
+            .timeout(
+              const Duration(seconds: 5),
+              onTimeout: () {
+                outSub.cancel();
+                errSub.cancel();
+                return const <void>[];
+              },
+            );
+        final output = '$out$err'.trim();
         return _ok(
-          'exit ${result.exitCode}${output.isEmpty ? '' : '\n$output'}',
+          'exit $rc${timedOut ? ' (timed out after ${seconds}s)' : ''}'
+          '${output.isEmpty ? '' : '\n$output'}',
         );
       case BuiltinPiUseCaseTools.read:
         final file = _workspaceFile(workspace, arguments['path'] as String);
@@ -164,14 +196,39 @@ Future<Result<Object?, AppFailure>> _execute(
 }
 
 File _workspaceFile(Directory workspace, String path) {
-  final candidate = File(
-    path.startsWith('/') ? path : '${workspace.path}/$path',
-  );
-  final root = workspace.absolute.path;
-  if (!candidate.absolute.path.startsWith('$root/')) {
+  final root = _normalized(workspace.absolute.path);
+  final target = _normalized(path.startsWith('/') ? path : '$root/$path');
+  if (target != root && !target.startsWith('$root/')) {
     throw ArgumentError.value(path, 'path', 'escapes the workspace');
   }
-  return candidate;
+  final realRoot = _realPath(root);
+  final realTarget = _realPath(target);
+  if (realTarget != realRoot && !realTarget.startsWith('$realRoot/')) {
+    throw ArgumentError.value(path, 'path', 'escapes the workspace');
+  }
+  return File(target);
+}
+
+String _normalized(String path) => Uri.file(path).normalizePath().toFilePath();
+
+/// Resolves symlinks in the longest existing prefix of [path]; the
+/// not-yet-existing tail is appended unchanged.
+String _realPath(String path) {
+  final normalized = _normalized(path);
+  var existing = normalized;
+  final tail = <String>[];
+  while (FileSystemEntity.typeSync(existing, followLinks: false) ==
+      FileSystemEntityType.notFound) {
+    final parent = File(existing).parent.path;
+    if (parent == existing) return normalized;
+    tail.insert(0, existing.substring(parent.length + 1));
+    existing = parent;
+  }
+  var resolved = _normalized(File(existing).resolveSymbolicLinksSync());
+  for (final segment in tail) {
+    resolved = _normalized('$resolved/$segment');
+  }
+  return resolved;
 }
 
 Result<Object?, AppFailure> _ok(String message) =>
@@ -243,8 +300,9 @@ Future<void> _verify(Directory workspace) async {
     'fizz.dart',
   ], workingDirectory: workspace.path);
   stdout.writeln('dart run fizz.dart -> exit ${result.exitCode}');
-  stdout.write('${result.stdout}${result.stderr}');
-  if (result.exitCode != 0) {
+  final output = '${result.stdout}${result.stderr}';
+  stdout.write(output);
+  if (result.exitCode != 0 || !output.contains('all checks passed')) {
     stderr.writeln('\nthe program the agent left does not pass');
     exitCode = 1;
   }
