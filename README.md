@@ -24,13 +24,13 @@ pi alone owns every agent loop, provider/model call, transcript/session format,
 compaction, and durable scheduler — this package carries **none** of them. It
 contributes only the generic Zuraffa integration: technology-agnostic
 host-injection ports with pure-Dart in-memory adapters, explicit injectable DI,
-and the optional `PackageModule` registration seam. Governance policy
-(allowlists, risk tiers, PII scrubbing, audit) is a separate capability
+and the optional `ZuraffaAgentPackageModule` registration seam. Governance
+policy (allowlists, risk tiers, PII scrubbing, audit) is a separate capability
 (issue #205) that installs through the extension seam.
 
 > This is a next-major clean break (v8): the previous independent agent engine
-> (`LlmToolLoop`, `MissionRunner`, duplicate session/message models) was removed
-> in favour of pi. Repository and history are preserved; the public API is
+> (its own loop, missions and duplicate session/message models) was removed in
+> favour of pi. Repository and history are preserved; the public API is
 > intentionally not backward-compatible.
 
 ## Documentation
@@ -69,21 +69,9 @@ app's dependency graph: an app depending on `zuraffa_agent` alone gets one
 import 'package:zuraffa_agent/zuraffa_agent.dart';
 ```
 
-The wrapper is organized around pi's runtime:
-
-- **runtime** — `AgentRuntimeFactory` / `ZuraffaAgent` facade over pi's own
-  `Conversation`, plus the isolate worker, supervisor runner and daemon server.
-- **pi bridge** — `PiRuntimeAdapter` (the only pi construction boundary),
-  `PiContextAdapter`, `PiEventPatchProjector`, `PiToolWireBridge` and
-  `PiSessionSync` (pi's JSONL tree → `ZfaStore` projection).
-- **ports / config** — seven technology-agnostic host-injection ports and the
-  `AgentPortRegistry`.
-- **extensions** — the one `ZuraffaExtension` seam and its bootstrap.
-- **governance, approvals, artifacts, MCP, eval, observability** — the #205
-  capability slice, installed through that seam.
-- **migration** — `LegacySessionMigrator` for v7 JSONL sessions; see
-  [`docs/migration-v7-to-v1.md`](docs/migration-v7-to-v1.md) for the v7 → v1
-  code and data migration guide.
+The architecture — the pi / Zuraffa split, where each v8 capability lives, the
+tool trust boundary and the isolate split — is documented in
+[`docs/pi-wrapper-architecture.md`](docs/pi-wrapper-architecture.md).
 
 ## Installing the `zrf` CLI
 
@@ -131,6 +119,34 @@ zrf attach --port 43121 --token "$ZFA_AGENT_DAEMON_TOKEN"
 `serve`/`attach` need a daemon token. Exit codes follow the Zuraffa protocol:
 `0` success, `1` failure, `2` usage, `3` drift, `4` session lock.
 
+The model descriptor `run`/`serve` build is documented in full:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `ZFA_AGENT_MODEL_PROVIDER` | `openai` | provider name pi sends and resolves the API key by |
+| `ZFA_AGENT_MODEL_ID` | — (required) | model identifier |
+| `ZFA_AGENT_BASE_URL` | pi's OpenAI endpoint | OpenAI-compatible base URL (`…/v1`) of any provider or gateway |
+| `ZFA_AGENT_CONTEXT_WINDOW` | `128000` | context window in tokens |
+| `ZFA_AGENT_SUPPORTS_VISION` | `false` | the model accepts image inputs |
+| `ZFA_AGENT_SUPPORTS_THINKING` | `false` | the model emits extended thinking |
+| `ZFA_AGENT_SUPPORTS_TOOLS` | `true` | the model supports tool/function calling |
+| `ZFA_AGENT_API_KEY` | `<PROVIDER>_API_KEY` | provider API key |
+
+Capability variables accept `true`/`false` (or `1`/`0`); an unset or empty
+value keeps the default, and anything else is a usage error.
+`ZFA_AGENT_CONTEXT_WINDOW` must be a positive integer. Pointing `ZFA_AGENT_BASE_URL` at a provider is all it takes to
+run against it — no host adapter:
+
+```bash
+ZFA_AGENT_MODEL_PROVIDER=subq \
+ZFA_AGENT_MODEL_ID=savant-1.4 \
+ZFA_AGENT_BASE_URL=https://api.subq.ai/v1 \
+ZFA_AGENT_CONTEXT_WINDOW=4194304 \
+ZFA_AGENT_SUPPORTS_VISION=true \
+ZFA_AGENT_SUPPORTS_THINKING=true \
+zrf run --prompt "summarize the repo"
+```
+
 From a source checkout, run the same entrypoint directly or activate the
 checkout:
 
@@ -176,7 +192,7 @@ local publish) is minted.
 
 ## Security
 
-The engine's threat model — prompt injection via tool output, secret
+The threat model — prompt injection via tool output, secret
 exfiltration, MCP server impersonation, and model-vendor data exposure —
 lives in [SECURITY.md](SECURITY.md) together with the per-threat
 mitigations and the vulnerability reporting channel. High-risk tools
@@ -187,12 +203,12 @@ approval callback at dispatch. Please report vulnerabilities through
 
 ## Privacy
 
-zuraffa_agent is an engine you embed — your application is the data
+zuraffa_agent is a runtime you embed — your application is the data
 controller, and your UI is where its data flows must be disclosed.
 [PRIVACY.md](PRIVACY.md) documents exactly what leaves the machine (per
-LLM vendor and per MCP server), what the engine persists on local disk
-(sessions, memory, artifacts, audit log) and for how long, and the
-disclosure and consent duties you take on as a consumer.
+LLM vendor and per MCP server), what the runtime persists on local disk
+and for how long, and the disclosure and consent duties you take on as a
+consumer.
 [docs/DATA_RESIDENCY.md](docs/DATA_RESIDENCY.md) maps where each class of
 data is processed and how to keep it inside your jurisdiction (vendor
 regions, DPAs, self-hosted gateways). Third-party package licenses for
@@ -201,258 +217,85 @@ this repository are bundled in
 `pubspec.lock` by `tool/generate_third_party_notices.dart`; do not edit
 it by hand.
 
-## Supported LLM providers
+## Models and providers
 
-The `llm` slice speaks three wire protocols out of the box. Every client
-takes a swappable `LlmTransport` (retry, circuit breaking, and the fallback
-chain are layered on top), streams over SSE, and serializes multimodal
-`ImageBlock` content in the provider's native shape.
-
-| Provider | Client | Endpoint | Image payload |
-|----------|--------|----------|---------------|
-| OpenAI-compatible | `OpenAiCompatibleClient` | `POST {baseUrl}/chat/completions` | `image_url` part with a `data:` URI |
-| Anthropic | `AnthropicClient` | `POST {baseUrl}/messages` | `image` block with a base64 `source` |
-| Gemini | `GeminiClient` | `POST {baseUrl}/models/{model}:generateContent` | `inlineData` part (`mimeType` + base64 `data`) |
-
-"OpenAI-compatible" covers OpenAI itself plus Kimi, Groq, vLLM, and any
-gateway exposing `/chat/completions` — set `providerName` accordingly.
-The three clients are contract-tested from one shared suite over recorded
-wire fixtures (`test/fixtures/llm/<provider>/`), including multimodal
-request construction (`generate_multimodal.json`).
-
-### Not supported (wontfix, issue #138)
-
-- **OpenAI Responses API** — every model the Responses API serves is
-  reachable through the OpenAI-compatible Chat Completions client, and the
-  Responses-only stateful features (`previous_response_id`, server-side
-  conversation state) are orthogonal to zuraffa_agent's own session and
-  episodic-memory model. Revisit only when a deployment requires those
-  features specifically.
-- **AWS Bedrock** — requires SigV4 request signing and the AWS credential
-  chain: a materially different transport/auth surface with real
-  maintenance cost, and no current demand. Revisit on demand.
-
-### Token counting and pre-flight compaction
-
-Requests are estimated client-side before each turn — context overflow is
-caught before it is sent, not when the provider returns a 400. The default
-`HeuristicTokenEstimator` counts ~4 characters per token; a
-`TiktokenEstimator` consuming a tiktoken rank table is available when you
-need higher fidelity:
-
-```dart
-final estimator = await TiktokenEstimator.load('cl100k_base.tiktoken');
-final runner = MissionRunner(
-  // ...executor, dispatcher, stop policy, events...
-  model: Model(provider: 'openai', modelId: 'gpt-4o', contextWindow: 128000),
-  tokenEstimator: estimator,
-  contextCompressor: compressor,
-);
-```
-
-When the pre-flight estimate reaches `model.contextWindow * 0.8`,
-`MissionRunner` triggers the `ContextCompressor` proactively and replaces
-the compacted head of the transcript with the snapshot it produced. Omit
-`model`/`contextCompressor` to keep the pre-flight inert. The trigger
-fraction is the `preflightThreshold` constructor argument (default 0.8;
-must be in (0, 1], asserted).
-
-**Pre-flight gate ↔ compressor gate interaction.** The two gates are
-coordinated but independent. `compress` receives the pre-flight's estimate
-(`estimatedTokens`), so the compressor's trigger counts with the same
-convention as the wired estimator (a `TiktokenEstimator`'s BPE tokens, not
-a chars/4 re-derivation). The compressor's own guards still apply: a
-transcript of `keepRecentMessages` (10) or fewer messages — however
-token-heavy — or one below its own `tokenThreshold` (default 64000
-chars/4) is **declined**. A decline is logged at WARNING
-(`AgentLog.compactionDeclined`) and the turn proceeds on the intact
-transcript: the provider's context limit remains the backstop. For models
-with a context window below ~80k tokens, lower the compressor's
-`tokenThreshold` below `contextWindow * preflightThreshold` so the two
-gates agree (otherwise estimates in `[0.8 × window, tokenThreshold]` fire
-the pre-flight but never pass the compressor's gate).
-
-**Orphaned tool rows.** When the transcript is rebuilt from a snapshot,
-the preserved tail must not begin with orphaned tool results — tool rows
-whose assistant predecessor was compacted away. Providers reject that
-shape (tool results detached from the call they answer), and
-`ChatMessage` carries no tool id to re-link them. The pre-flight drops
-such leading tool rows when it rebuilds the transcript, and the same
-invariant is part of the `ContextCompressor` contract: compressors must
-not return preserved tails that begin with orphaned tool results.
+pi owns provider and model calls, streaming and the wire protocols; the
+wrapper carries none of them. A host picks a model with
+`AgentRuntimeConfig.modelProvider` / `modelId`. The `zrf` CLI reads them from
+the environment: `ZFA_AGENT_MODEL_PROVIDER` (default `openai`),
+`ZFA_AGENT_MODEL_ID`, the key from `ZFA_AGENT_API_KEY` or pi's
+`<PROVIDER>_API_KEY`, `ZFA_AGENT_CONTEXT_WINDOW` (default 128000) and
+`ZFA_AGENT_SYSTEM_PROMPT`. The [pi package](https://pub.dev/packages/pi)
+documents the providers and models it supports.
 
 ## License
 
 BSD-3-Clause. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
-## Configuring the engine
+## Configuring the runtime
 
-`ZuraffaConfig` aggregates the six configuration sections the engine
-consumes (provider, agent spec, engine loop, MCP transport, stop policy,
-compaction strategy). Load it from a YAML document or an environment map,
-validate it at startup, and hand it to `MissionRunner` — an invalid
-configuration refuses to start before the first turn:
-
-```dart
-import 'package:zuraffa_agent/src/config/zuraffa_config_loader.dart';
-import 'package:zuraffa_agent/src/engine/mission_runner.dart';
-
-final config = ZuraffaConfigLoader.fromYaml(yamlDocument);
-final issues = config.validate(); // List<ConfigIssue> — empty means runnable
-final runner = MissionRunner(
-  /* ...executor, dispatcher, stop policy, events... */
-  config: config, // run() throws StateError listing every issue if invalid
-);
-```
-
-Credentials never belong in the document — resolve them with a
-`SecretResolver` implementation (`fromEnv` / `fromFile` / `fromVault`;
-`NullSecretResolver` is the shipped stub).
-
-Example document (each section is optional; `validate()` decides
-runnability):
-
-```yaml
-provider:
-  id: p1
-  providerKind: openai
-  baseUrl: https://llm.example.internal/api
-  models: [internal/model]
-  timeoutMs: 30000
-agent_spec:
-  id: spec-1
-  name: research
-  toolAllowlist: [search, read_file]
-  systemPrompt: Research the topic.
-engine_loop:
-  id: loop-1
-  sessionId: s1
-  maxTurns: 8
-  wallClockTimeoutMs: 60000
-  repetitionThreshold: 5
-mcp_transport:
-  id: mcp-1
-  transportType: sse
-  endpoint: https://mcp.example.internal/sse
-  authRequired: true
-stop_policy:
-  id: stop-1
-  maxTurns: 16
-  wallClockTimeoutMs: 0
-  repetitionThreshold: 5
-  enabled: true
-compaction:
-  id: comp-1
-  sessionId: s1
-  retainEntryIds: []
-  summarizeEntryIds: []
-  artifactRefs: []
-  compactedAt: 0
-```
-
-Environment variables (all optional, prefix `ZFA_`):
-`ZFA_PROVIDER_BASE_URL`, `ZFA_PROVIDER_PROVIDER_KIND`, `ZFA_PROVIDER_MODEL`,
-`ZFA_PROVIDER_TIMEOUT_MS`, `ZFA_AGENT_SPEC_ID`, `ZFA_AGENT_SPEC_NAME`,
-`ZFA_AGENT_SPEC_SYSTEM_PROMPT`, `ZFA_ENGINE_LOOP_MAX_TURNS`,
-`ZFA_ENGINE_LOOP_SESSION_ID`, `ZFA_ENGINE_LOOP_WALL_CLOCK_TIMEOUT_MS`,
-`ZFA_ENGINE_LOOP_REPETITION_THRESHOLD`, `ZFA_MCP_TRANSPORT_ENDPOINT`,
-`ZFA_MCP_TRANSPORT_TYPE`, `ZFA_STOP_POLICY_MAX_TURNS`.
-
-## Session backup, restore & retention (issue #135)
-
-Durable stores — session trees, episodic memory, the usage ledger, the
-engine event log — grow unbounded unless a policy says otherwise. Every
-`SessionStorage` backend (JSONL, Hive, in-memory) ships the same three
-operations, built on the versioned session-file schema (spec 110):
+`AgentRuntimeConfig` carries what the host decides: the model
+(`modelProvider`, `modelId`), an optional `systemPrompt`, `thinkingLevel`,
+the `toolNames` pi should expose, and the optional `market`
+(`ZfaMarketContext`). `AgentPortRegistry` bundles the seven host-injected
+ports (credentials, storage, egress, telemetry, artifacts, approvals,
+lifecycle). Pass both to `ZuraffaAgent` and call `open()` to get pi's own
+`Conversation`:
 
 ```dart
-final store = JsonlSessionStorage('sessions/s1.jsonl');
-await store.init();
+import 'package:zuraffa_agent/zuraffa_agent.dart';
 
-await Directory('backups').create(recursive: true);
-await store.backup('backups/s1.jsonl'); // atomic, versioned snapshot
-await store.restore('backups/s1.jsonl'); // replaces current state, durable on return
-```
-
-A backup file IS a valid session store (schema header + `_backup`
-provenance + `_meta` active leaf + entry lines), so it can be renamed and
-opened directly, or restored across backends (Hive → JSONL works).
-`restore` refuses snapshots newer than the supported schema version and
-migrates older ones, same as `init`.
-
-JSONL stores can also keep N generations of close-time backups (default
-**0 — off**):
-
-```dart
-final store = JsonlSessionStorage(
-  'sessions/s1.jsonl',
-  backupGenerations: 3, // keeps s1.jsonl.backup.{1,2,3}
-);
-```
-
-Each dirty `close()` rotates the just-persisted file into
-`s1.jsonl.backup.1` and shifts older generations by one. The close-time
-rewrite is atomic (temp + rename), so a crash mid-close can no longer
-destroy the durable copy.
-
-### Retention policies
-
-`RetentionPolicy` states per-store limits — null axes are unlimited,
-`RetentionPolicy.unlimited` (the default everywhere) never prunes:
-
-| Axis | Meaning | Default |
-| --- | --- | --- |
-| `maxAge` | drop entries strictly older than `now - maxAge` | unlimited |
-| `maxCount` | keep only the newest `maxCount` entries | unlimited |
-| `maxBytes` | drop oldest-first while serialized size exceeds the budget — UTF-8 JSON bytes for the session stores, episodic memory and the usage ledger; rendered size (`toString().length`) for the engine event log, which has no JSON render | unlimited |
-
-`prune()` exists on every store, with each store's own time source:
-session entries use their `timestamp`, episodic memories their recording
-time (persisted memories inherit the storage timestamp across engine
-restarts), ledger entries their `timestamp`, and engine events their
-`emittedAt`:
-
-```dart
-await storage.prune(const RetentionPolicy(maxAge: Duration(days: 30)));
-await memories.prune(const RetentionPolicy(maxCount: 500));
-final prunedLedger = ledger.prune(const RetentionPolicy(maxBytes: 1 << 20));
-eventLog.prune(const RetentionPolicy(maxAge: Duration(days: 7)));
-```
-
-An active-leaf pointer whose entry was pruned is cleared. `UsageLedger` is
-an immutable value object (spec 083), so its `prune` returns a new
-projection; the mutable stores return a `PruneResult` (count + serialized
-bytes removed).
-
-### Sweeping between missions
-
-`RetentionCoordinator` bundles the stores with their policies and is the
-stock `RetentionSweep` — the hook `MissionRunner` invokes at the start of
-`run()`, i.e. between missions:
-
-```dart
-final retention = RetentionCoordinator(
-  sessionStorage: storage,
-  sessionPolicy: const RetentionPolicy(maxAge: Duration(days: 30)),
-  episodicMemoryStore: memories,
-  memoryPolicy: const RetentionPolicy(maxCount: 500),
-  usageLedgers: [
-    UsageLedgerBinding(
-      ledger: () => currentLedger,
-      writeback: (pruned) => currentLedger = pruned,
-      policy: const RetentionPolicy(maxBytes: 1 << 20),
+Future<void> main() async {
+  final agent = ZuraffaAgent(
+    config: AgentRuntimeConfig.fromTrusted(
+      modelProvider: 'openai',
+      modelId: 'gpt-4o',
+      systemPrompt: 'Research the topic.',
+      toolNames: const ['read', 'bash'],
     ),
-  ],
-  eventLog: eventLog,
-  eventPolicy: const RetentionPolicy(maxAge: Duration(days: 7)),
-);
+    ports: AgentPortRegistry(
+      credentials: InMemoryAgentCredentialPort(),
+      storage: InMemoryAgentStoragePort(),
+      egress: InMemoryAgentEgressPort(),
+      telemetry: InMemoryAgentTelemetryPort(),
+      artifacts: InMemoryAgentArtifactPort(),
+      approvals: InMemoryAgentApprovalPort(),
+      lifecycle: InMemoryAgentLifecyclePort(),
+    ),
+  );
 
-final runner = MissionRunner(
-  /* ...executor, dispatcher, stop policy, events... */
-  retention: retention, // prune() runs before each mission's first turn
-);
+  final conversation = await agent.open();
+  print(conversation);
+}
 ```
 
-Sweep failures propagate (a sweep that cannot run is a startup failure,
-consistent with config validation). No store is wired by default: without
-a `retention` sweep the runner behaves exactly as before.
+The `InMemory*` adapters are the shipped pure-Dart implementations; a real
+host implements the same port interfaces over its own credential store,
+storage, HTTP client and telemetry. Capabilities (governance, approvals,
+artifacts, MCP, eval, observability) install through the single extension
+seam: `open(extensions: [ZuraffaExtension(id: …, beforeToolCall: …)])`,
+where each hook is pi's own function type.
+
+## Sessions and migration
+
+pi owns the canonical session tree, transcripts and compaction. The wrapper
+projects pi's JSONL tree into Zuraffa's reactive `ZfaStore` through
+`PiSessionSync`; `AgentSessionDocument` and `AgentTurnRecord` are disposable
+projections that can be rebuilt from the tree at any time.
+
+Session-maintenance use cases over pi's tree are exported from
+`session_maintenance_usecases.dart`:
+
+- `CompactSessionUseCase` drives pi's context-window summarization under the
+  `CompactionPolicy` union (`CompactionDisabled`, `CompactionThreshold`,
+  `CompactionSummarize`).
+- `BranchSessionUseCase` moves pi's leaf to another tree node.
+- `LoadAgentSkillsUseCase` discovers `AGENTS.md` instruction files and
+  `SKILL.md` skills.
+
+For v7 sessions, `LegacySessionMigrator` converts a legacy JSONL session into
+a pi tree (idempotently) and projects it into the store; see
+[`docs/migration-v7-to-v1.md`](docs/migration-v7-to-v1.md) and
+[`example/migration_v7_to_v1.dart`](example/migration_v7_to_v1.dart). The v7
+session backup, restore and retention API is no longer part of the public
+surface: the session tree and its lifecycle belong to pi.

@@ -18,10 +18,11 @@ Configuration the host injects to open a runtime.
 - `systemPrompt`: String? — optional system prompt.
 - `thinkingLevel`: String? — optional pi `ThinkingLevel` name.
 - `toolNames`: List<String> — host-contributed tool names to register.
-- Validation: `modelProvider` and `modelId` non-empty. Tool names are NOT
-  validated against a known set: pi is the registry of tools, the wrapper has
-  no tool catalog, and a name that resolves to no tool is pi's diagnostic to
-  raise.
+- Validation: `modelProvider` and `modelId` non-empty. Tool names resolve
+  against the host's `PiToolRegistry` (issue #312): a name with no registered
+  tool fails the open with `UnknownPiToolException` instead of yielding a
+  tool-less agent. The registry is empty by default, so a configured name is
+  loud until the host mounts that tool.
 
 ### AgentPortRegistry (value object)
 The bundle of host-injected ports (FR-006).

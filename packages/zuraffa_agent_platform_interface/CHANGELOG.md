@@ -1,3 +1,7 @@
+## 8.0.0-dev.49 - 2026-12-18
+
+8.0.0-dev.49: mirror the newer host error spellings (`PlatformError`, `MissingPluginError`) in the conformance subject; `dependency_overrides` moved to the workspace root.
+
 ## 8.0.0-dev.47 - 2026-12-17
 
 8.0.0-dev.47: zorphy 3.9.6 line alignment
