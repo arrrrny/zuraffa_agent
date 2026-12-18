@@ -399,6 +399,8 @@ Agent _environmentAgent(ZfaAgentLaunchOptions options) {
   return Agent(
     model: modelFromEnvironment(environment),
     systemPrompt: environment['ZFA_AGENT_SYSTEM_PROMPT'],
+    // Progressive backoff for 429/transient provider responses (issue #314).
+    loopStreamFn: retryingLoopStreamFn(inner: streamLLM),
     getApiKey: (provider) async =>
         environment['ZFA_AGENT_API_KEY'] ??
         environment['${provider.toUpperCase().replaceAll('-', '_')}_API_KEY'],
