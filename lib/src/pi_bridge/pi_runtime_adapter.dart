@@ -17,6 +17,7 @@ import 'package:pi/pi.dart';
 import '../config/agent_port_registry.dart';
 import '../domain/entities/agent_runtime_config/agent_runtime_config.dart';
 import '../extensions/agent_extension_hooks.dart';
+import '../resilience/provider_backoff.dart';
 
 /// Builds and opens pi's runtime.
 abstract class PiRuntimeAdapter {
@@ -36,7 +37,15 @@ class DefaultPiRuntimeAdapter implements PiRuntimeAdapter {
   /// default — a construction detail this boundary absorbs (FR-005).
   static const int defaultContextWindow = 128000;
 
-  const DefaultPiRuntimeAdapter();
+  /// Creates the adapter.
+  ///
+  /// [backoff] is the progressive retry policy for 429/transient provider
+  /// responses (issue #314); [ProviderBackoffPolicy.none] restores pi's
+  /// no-retry behavior.
+  const DefaultPiRuntimeAdapter({this.backoff = const ProviderBackoffPolicy()});
+
+  /// The retry policy composed around pi's provider call.
+  final ProviderBackoffPolicy backoff;
 
   @override
   Future<Conversation> open(
@@ -54,6 +63,7 @@ class DefaultPiRuntimeAdapter implements PiRuntimeAdapter {
       ),
       systemPrompt: config.systemPrompt,
       thinkingLevel: _parseThinkingLevel(config.thinkingLevel),
+      loopStreamFn: retryingLoopStreamFn(inner: streamLLM, policy: backoff),
       getApiKey: ports.credentials.resolveApiKey,
     );
 

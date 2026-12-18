@@ -38,6 +38,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
   formatSkillInvocation (function: String Function(Skill))
   formatSkillsForSystemPrompt (function: String Function(List<Skill>))
   handleAgentXrayExtension (function: String? Function(String, Map<String, String>))
+  isTransientProviderFailure (function: bool Function(AssistantMessage))
   jsonEncode (function: String Function(dynamic))
   loadPromptTemplates (function: Future<List<PromptTemplate>> Function(List<String>))
   loadSkills (function: Future<List<Skill>> Function(List<String>, {bool followSymlinks = true}))
@@ -51,6 +52,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
   registerDefaultAgentReactions (function: void Function(ZfaReactionBus, {bool captureBrowserSnapshotOnUiPatch = false, double compactAtRatio = 0.85}))
   registerResumeSessionDurableDurableTask (function: void Function(ZfaTaskRegistry, ResumeSessionDurableUseCase))
   registerZuraffaAgentPackage (function: void Function(ZfaTypeRegistry))
+  retryingLoopStreamFn (function: Stream<AgentEvent> Function({required Completer<void>? abortSignal, required String apiKey, required AgentLoopConfig config, required AgentContext context}) Function({required Stream<AgentEvent> Function({required Completer<void>? abortSignal, required String apiKey, required AgentLoopConfig config, required AgentContext context}) inner, bool Function(AssistantMessage) isRetryable = isTransientProviderFailure, void Function(int, Duration, AssistantMessage)? onRetry, ProviderBackoffPolicy policy = ProviderBackoffPolicy(), Duration? Function(AssistantMessage)? retryAfterOf, Future<void> Function(Duration) sleep}))
   runAgentLoop (function: Future<List<AgentMessage>> Function(AgentContext, AgentLoopConfig, {Completer<void>? abortSignal, List<AgentMessage>? prompts, Stream<AgentEvent> Function({required Completer<void>? abortSignal, required String apiKey, required AgentLoopConfig config, required AgentContext context})? streamFn}))
   runAgentLoopContinue (function: Future<List<AgentMessage>> Function(AgentContext, AgentLoopConfig, {Completer<void>? abortSignal, Stream<AgentEvent> Function({required Completer<void>? abortSignal, required String apiKey, required AgentLoopConfig config, required AgentContext context})? streamFn}))
   serializeConversation (function: String Function(List<AgentMessage>))
@@ -1852,7 +1854,8 @@ package:zuraffa_agent/zuraffa_agent.dart:
     display (getter: String)
   DefaultPiRuntimeAdapter (class extends Object implements PiRuntimeAdapter):
     defaultContextWindow (static const getter: int = 128000)
-    new (const constructor: DefaultPiRuntimeAdapter Function())
+    new (const constructor: DefaultPiRuntimeAdapter Function({ProviderBackoffPolicy backoff = ProviderBackoffPolicy()}))
+    backoff (getter: ProviderBackoffPolicy)
     open (method: Future<Conversation> Function(AgentRuntimeConfig, AgentPortRegistry, AgentExtensionHooks))
   DurableUnavailable (class extends ApprovalOutcome):
     new (const constructor: DurableUnavailable Function())
@@ -2466,6 +2469,15 @@ package:zuraffa_agent/zuraffa_agent.dart:
     description (getter: String)
     name (getter: String)
     sourcePath (getter: String)
+  ProviderBackoffPolicy (class extends Object, final):
+    none (static const getter: ProviderBackoffPolicy = ProviderBackoffPolicy(maxAttempts: 1))
+    new (const constructor: ProviderBackoffPolicy Function({Duration initialDelay = Duration(milliseconds: 500), double jitter = 0.0, int maxAttempts = 3, Duration maxDelay = Duration(seconds: 8), double multiplier = 2.0}))
+    initialDelay (getter: Duration)
+    jitter (getter: double)
+    maxAttempts (getter: int)
+    maxDelay (getter: Duration)
+    multiplier (getter: double)
+    delayFor (method: Duration Function(int))
   RedactionRule (class extends Object implements ZorphyValueBase, ZorphyBoundedWireEncodable, final):
     lenses (static const getter: RedactionRuleLenses = RedactionRuleLenses())
     namePointer (static const getter: String = '/name')
