@@ -16,11 +16,52 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:zuraffa_agent/zuraffa_agent.dart';
 
 /// The package version reported by `zrf version`.
-const String zfaAgentVersion = '8.0.0-dev.5';
+///
+/// One source of truth (issue #310): the version is read from this package's
+/// own `pubspec.yaml`, so a release can never leave the CLI reporting a stale
+/// hand-copied constant.
+Future<String> resolveZfaAgentVersion() async {
+  try {
+    final entrypoint = await Isolate.resolvePackageUri(
+      Uri.parse('package:zuraffa_agent/zuraffa_agent.dart'),
+    );
+    if (entrypoint != null) {
+      final version = versionFromPubspec(
+        File.fromUri(entrypoint.resolve('../pubspec.yaml')),
+      );
+      if (version != null) return version;
+    }
+    // `dart test` may run the CLI under a synthetic script path: the checkout
+    // root is the working directory, and its pubspec is the same source.
+    return versionFromPubspec(File('pubspec.yaml')) ?? 'unknown';
+  } on Object {
+    // A version lookup must never take the CLI down: an unreadable pubspec
+    // degrades to 'unknown' instead of an uncaught FileSystemException.
+    return 'unknown';
+  }
+}
+
+/// The `version:` [pubspec] declares, or null when it is missing or belongs
+/// to another package (a stray pubspec in the working directory).
+String? versionFromPubspec(File pubspec) {
+  if (!pubspec.existsSync()) return null;
+  final contents = pubspec.readAsStringSync();
+  if (!RegExp(
+    r'^name:\s*zuraffa_agent\s*$',
+    multiLine: true,
+  ).hasMatch(contents)) {
+    return null;
+  }
+  return RegExp(
+    r'^version:\s*(\S+)\s*$',
+    multiLine: true,
+  ).firstMatch(contents)?.group(1);
+}
 
 /// A usage error: the command could not run as invoked (exit code 2).
 final class ZfaAgentUsageException implements Exception {
@@ -90,26 +131,28 @@ Future<int> runZfaAgentCli(
 }) async {
   final out = host.out ?? stdout.write;
   final err = host.err ?? stderr.write;
+  final version = await resolveZfaAgentVersion();
+  final usage = _usage(version);
   try {
     final parsed = _ParsedArgs.parse(args);
     if (parsed.help) {
-      out(_usage);
+      out(usage);
       return ZfaAgentExitCodes.success;
     }
     if (parsed.version) {
-      out('zrf $zfaAgentVersion\n');
+      out('zrf $version\n');
       return ZfaAgentExitCodes.success;
     }
     final command = parsed.positional.isEmpty ? null : parsed.positional.first;
     switch (command) {
       case null:
-        out(_usage);
+        out(usage);
         return ZfaAgentExitCodes.success;
       case 'version':
-        out('zrf $zfaAgentVersion\n');
+        out('zrf $version\n');
         return ZfaAgentExitCodes.success;
       case 'help':
-        out(_usage);
+        out(usage);
         return ZfaAgentExitCodes.success;
       case 'run':
         return await _runCommand(parsed, host, out, err);
@@ -121,7 +164,7 @@ Future<int> runZfaAgentCli(
         throw ZfaAgentUsageException('unknown command "$command"');
     }
   } on ZfaAgentUsageException catch (error) {
-    err('${error.message}\n\n$_usage');
+    err('${error.message}\n\n$usage');
     return ZfaAgentExitCodes.usage;
   } on AgentSessionLockException catch (error) {
     err('$error\n');
@@ -348,26 +391,13 @@ Agent _buildAgent(ZfaAgentCliHost host, String sessionId) {
 /// Builds pi's agent from the host environment.
 ///
 /// The wrapper owns no provider clients (pi does), so this is the one place
-/// the CLI names pi's construction surface: provider/model from
-/// `ZFA_AGENT_MODEL_PROVIDER`/`ZFA_AGENT_MODEL_ID`, the key from
-/// `ZFA_AGENT_API_KEY` or pi's `<PROVIDER>_API_KEY`.
+/// the CLI names pi's construction surface: the model descriptor comes from
+/// [modelFromEnvironment], and the key from `ZFA_AGENT_API_KEY` or pi's
+/// `<PROVIDER>_API_KEY`.
 Agent _environmentAgent(ZfaAgentLaunchOptions options) {
   final environment = Platform.environment;
-  final provider = environment['ZFA_AGENT_MODEL_PROVIDER'] ?? 'openai';
-  final modelId = environment['ZFA_AGENT_MODEL_ID'];
-  if (modelId == null || modelId.isEmpty) {
-    throw const ZfaAgentUsageException(
-      'ZFA_AGENT_MODEL_ID is not set (or inject an agent factory)',
-    );
-  }
-  final contextWindow =
-      int.tryParse(environment['ZFA_AGENT_CONTEXT_WINDOW'] ?? '') ?? 128000;
   return Agent(
-    model: Model(
-      provider: provider,
-      modelId: modelId,
-      contextWindow: contextWindow,
-    ),
+    model: modelFromEnvironment(environment),
     systemPrompt: environment['ZFA_AGENT_SYSTEM_PROMPT'],
     // Progressive backoff for 429/transient provider responses (issue #314).
     loopStreamFn: retryingLoopStreamFn(inner: streamLLM),
@@ -375,6 +405,67 @@ Agent _environmentAgent(ZfaAgentLaunchOptions options) {
         environment['ZFA_AGENT_API_KEY'] ??
         environment['${provider.toUpperCase().replaceAll('-', '_')}_API_KEY'],
   );
+}
+
+/// The pi [Model] `zrf run`/`serve` build from the `ZFA_AGENT_*` environment
+/// (#308), so any OpenAI-compatible provider is reachable through the shipped
+/// CLI without a host adapter:
+///
+/// - `ZFA_AGENT_MODEL_PROVIDER` (default `openai`) and the required
+///   `ZFA_AGENT_MODEL_ID`;
+/// - `ZFA_AGENT_BASE_URL` — the provider's OpenAI-compatible endpoint; unset
+///   (or empty) keeps pi's official OpenAI endpoint;
+/// - `ZFA_AGENT_CONTEXT_WINDOW` (default 128000) — a positive integer;
+/// - `ZFA_AGENT_SUPPORTS_VISION` / `ZFA_AGENT_SUPPORTS_THINKING` (default
+///   false) / `ZFA_AGENT_SUPPORTS_TOOLS` (default true).
+///
+/// A context window that is not a positive integer, and a capability variable
+/// set to anything but a boolean, are usage errors. Unset (or empty) keeps the
+/// default.
+Model modelFromEnvironment(Map<String, String> environment) {
+  final modelId = environment['ZFA_AGENT_MODEL_ID'];
+  if (modelId == null || modelId.isEmpty) {
+    throw const ZfaAgentUsageException(
+      'ZFA_AGENT_MODEL_ID is not set (or inject an agent factory)',
+    );
+  }
+  final baseUrl = environment['ZFA_AGENT_BASE_URL'];
+  return Model(
+    provider: environment['ZFA_AGENT_MODEL_PROVIDER'] ?? 'openai',
+    modelId: modelId,
+    contextWindow: _contextWindowEnvironment(environment),
+    supportsVision:
+        _boolEnvironment(environment, 'ZFA_AGENT_SUPPORTS_VISION') ?? false,
+    supportsThinking:
+        _boolEnvironment(environment, 'ZFA_AGENT_SUPPORTS_THINKING') ?? false,
+    supportsTools:
+        _boolEnvironment(environment, 'ZFA_AGENT_SUPPORTS_TOOLS') ?? true,
+    baseUrl: (baseUrl == null || baseUrl.isEmpty) ? null : baseUrl,
+  );
+}
+
+int _contextWindowEnvironment(Map<String, String> environment) {
+  final raw = environment['ZFA_AGENT_CONTEXT_WINDOW'];
+  if (raw == null || raw.isEmpty) return 128000;
+  final parsed = int.tryParse(raw);
+  if (parsed == null || parsed < 1) {
+    throw ZfaAgentUsageException(
+      'ZFA_AGENT_CONTEXT_WINDOW expects a positive integer, got "$raw"',
+    );
+  }
+  return parsed;
+}
+
+bool? _boolEnvironment(Map<String, String> environment, String name) {
+  final raw = environment[name];
+  if (raw == null || raw.isEmpty) return null;
+  return switch (raw.toLowerCase()) {
+    'true' || '1' => true,
+    'false' || '0' => false,
+    _ => throw ZfaAgentUsageException(
+      '$name expects a boolean (true/false), got "$raw"',
+    ),
+  };
 }
 
 String _token(_ParsedArgs parsed) {
@@ -473,9 +564,9 @@ final class _ParsedArgs {
   }
 }
 
-const String _usage =
+String _usage(String version) =>
     '''
-zrf $zfaAgentVersion
+zrf $version
 
 Usage: zrf <command> [options]
 

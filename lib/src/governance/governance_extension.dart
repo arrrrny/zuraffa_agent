@@ -46,7 +46,9 @@ class GovernanceExtension {
   /// [telemetry] receives audit rows; [artifacts] stores oversized results;
   /// [approvals] presents high-tier approvals. Any may be omitted — a missing
   /// artifact/approval port yields the typed fail-closed path rather than a
-  /// silent pass. [scrubber] defaults to [SecretScrubber.defaults].
+  /// silent pass. [scrubber] defaults to [SecretScrubber.defaults] carrying
+  /// the merged policy's redaction rules (a policy rule wins over a default
+  /// one matching the same text, #309).
   static ZuraffaExtension create(
     GovernancePolicy policy, {
     AgentTelemetryPort? telemetry,
@@ -56,7 +58,8 @@ class GovernanceExtension {
     PolicyResolver resolver = const PolicyResolver(),
   }) {
     final merged = resolver.merge([policy]);
-    final effectiveScrubber = scrubber ?? SecretScrubber.defaults();
+    final effectiveScrubber =
+        scrubber ?? SecretScrubber.defaults(policyRules: merged.redactionRules);
     final audit = telemetry == null
         ? null
         : AuditRecorder(telemetry: telemetry);

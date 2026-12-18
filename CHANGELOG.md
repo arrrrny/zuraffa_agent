@@ -8,6 +8,11 @@
 
 ## Unreleased
 
+- **CLI version from pubspec** (issue #310): `zrf version`, `--version` and
+  `--help` report the version read from the package's own `pubspec.yaml`
+  instead of the hand-copied `zfaAgentVersion` constant, which had drifted to
+  `8.0.0-dev.5` while the package was `8.0.0-dev.49`; the CLI test now asserts
+  the output equals the pubspec version instead of pinning the constant.
 - **Pi-wrapper architecture guide** (issue #226, ZAG-018): new
   `docs/pi-wrapper-architecture.md` documents how `pi` stays pure (hosted
   dependency, never patched; one `lib/src/pi_bridge/` seam with

@@ -107,6 +107,64 @@ void main() {
     });
   });
 
+  group('SecretScrubber.defaults with policy rules', () {
+    test('a policy rule named phone does not inherit the phone validator', () {
+      // The validator is keyed by rule name, so before #309's follow-up a
+      // policy rule that reused `phone` had _plausiblePhone applied and its
+      // date-shaped matches were silently rejected.
+      final scrubber = SecretScrubber.defaults(
+        policyRules: [
+          RedactionRule.fromTrusted(
+            name: 'phone',
+            pattern: r'\d{4}-\d{2}-\d{2}',
+            replacement: '[POLICY:date]',
+          ),
+        ],
+      );
+      expect(
+        scrubber.scrub('released 2024-06-01 today'),
+        'released [POLICY:date] today',
+      );
+    });
+
+    test('a policy rule named after a secret detector does not disable it', () {
+      final scrubber = SecretScrubber.defaults(
+        policyRules: [
+          RedactionRule.fromTrusted(
+            name: 'jwt',
+            pattern: 'ONLY-THIS-JWT-SHAPE',
+            replacement: '[POLICY:jwt]',
+          ),
+        ],
+      );
+      final out = scrubber.scrub(
+        'auth eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghijklmnop',
+      );
+      expect(out, contains('[REDACTED:jwt]'));
+      expect(out, isNot(contains('eyJhbGciOiJIUzI1NiJ9')));
+      // The policy rule still redacts its own shape.
+      expect(
+        scrubber.scrub('x ONLY-THIS-JWT-SHAPE y'),
+        contains('[POLICY:jwt]'),
+      );
+    });
+
+    test('a policy rule shadows a PII default of the same name', () {
+      final scrubber = SecretScrubber.defaults(
+        policyRules: [
+          RedactionRule.fromTrusted(
+            name: 'email',
+            pattern: r'\S+@\S+\.\S+',
+            replacement: '[POLICY:email]',
+          ),
+        ],
+      );
+      final out = scrubber.scrub('mail a@b.com now');
+      expect(out, contains('[POLICY:email]'));
+      expect(out, isNot(contains('[REDACTED:email]')));
+    });
+  });
+
   group('SecretScrubber.commerceSafe', () {
     final scrubber = SecretScrubber.commerceSafe();
 
