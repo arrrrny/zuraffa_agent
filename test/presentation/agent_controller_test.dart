@@ -157,5 +157,78 @@ void main() {
         expect(subject.state.value.approvalSlice, isA<AsyncSliceReady<void>>());
       },
     );
+
+    test(
+      'after dispose, dispatch is policy-denied and patchUiState no-ops',
+      () async {
+        final subject = controller();
+        subject.dispose();
+
+        final result = await subject.dispatch(
+          PromptAgentIntent(prompt: 'hi', sessionId: 's1', turnIndex: 0),
+          ZfaContext.root(),
+        );
+        expect(result.isErr, isTrue);
+        expect(result.errorOrNull?.code, 'controller.disposed');
+
+        // The disposed signal throws on access; the guard must no-op instead.
+        expect(() => subject.patchUiState((ui) => ui), returnsNormally);
+      },
+    );
+
+    test('dispose releases the state signal subscribers', () async {
+      final detector = ZfaSignalLeakDetector();
+      // The controller stays reachable for the whole test: it is the
+      // reachability anchor, so a retained subscriber proves the signal
+      // kept it, not that the test dropped it too late.
+      final subject = controller();
+      _subscribeAndForget(detector, subject.state);
+
+      subject.dispose();
+
+      var collected = false;
+      final report = await detector.verify(() async {
+        collected = await _forceGc();
+      });
+      // A GC hiccup is inconclusive, not a leak: check it before asserting,
+      // or the retained assertion turns the skip into a red test.
+      if (!collected) {
+        markTestSkipped('GC did not run — inconclusive, not a leak');
+        return;
+      }
+      expect(subject.state.isOwnerAlive, isTrue);
+      expect(report.watchedCount, 1);
+      expect(report.retained, isEmpty);
+    });
   });
+}
+
+/// Subscribes a throwaway effect to [signal] and registers it with
+/// [detector], then returns: neither the effect nor its owner is strongly
+/// referenced from the caller afterwards, so only the signal's subscriber set
+/// can keep it alive.
+void _subscribeAndForget(
+  ZfaSignalLeakDetector detector,
+  ZfaSignal<AgentSessionDocumentUiState> signal,
+) {
+  final owner = Object();
+  final effect = ZfaEffect(owner, () {
+    signal.value;
+  });
+  detector.watch(effect);
+}
+
+/// Real collection pressure: allocate until a probe weak reference clears,
+/// yielding between rounds. Returns whether a collection was observed.
+Future<bool> _forceGc() async {
+  final probe = WeakReference<Object>(Object());
+  for (var round = 0; round < 200 && probe.target != null; round++) {
+    final sink = <Object>[];
+    for (var i = 0; i < 2000; i++) {
+      sink.add(Object());
+    }
+    sink.length;
+    await Future<void>.delayed(Duration.zero);
+  }
+  return probe.target == null;
 }

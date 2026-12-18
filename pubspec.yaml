@@ -43,8 +43,10 @@ dependencies:
   pi: ^0.2.0
   # The Layer-1/2 kernel this wrapper targets (issue #278): zuraffa_core, not
   # the Layer-3 `zuraffa` umbrella, so consumers get the runtime without the
-  # presentation stack.
-  zuraffa_core: ^8.0.0-dev.40
+  # presentation stack. The floor is the release that carries
+  # `ZfaSignal.dispose()` (issue #298: the re-emitted controller disposes its
+  # state signal).
+  zuraffa_core: ^8.0.0-dev.47
   zorphy_annotation: ^3.9.6
 
 dev_dependencies:
