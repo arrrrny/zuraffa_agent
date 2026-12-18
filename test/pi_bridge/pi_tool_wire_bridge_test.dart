@@ -186,6 +186,62 @@ void main() {
     });
   });
 
+  group('abort signal', () {
+    test('toPiTools threads pi\'s isAborted into the call', () async {
+      final b = bridge(tools: [navigateTool()]);
+      final piTool = b.toPiTools(context: ZfaContext.root()).single;
+
+      final result = await piTool.execute('call-aborted', const {
+        'url': 'https://zuraffa.com',
+      }, isAborted: () => true);
+
+      expect(result.details.isError, isTrue);
+      expect(_text(result), contains('aborted'));
+      expect(executed, isEmpty);
+    });
+
+    test('an aborted invoke returns an error without executing', () async {
+      final b = bridge(tools: [navigateTool()]);
+
+      final result = await b.invoke(
+        name: 'browser_navigate',
+        toolCallId: 'call-aborted-direct',
+        arguments: const {'url': 'https://zuraffa.com'},
+        context: ZfaContext.root(),
+        isAborted: () => true,
+      );
+
+      expect(result.details.isError, isTrue);
+      expect(executed, isEmpty);
+    });
+
+    test('isAborted is re-checked before execution', () async {
+      var aborted = false;
+      final b = bridge(
+        tools: [
+          navigateTool(
+            approval: ToolApprovalAsk.fromTrusted(
+              toolNames: ['browser_navigate'],
+            ),
+          ),
+        ],
+        approvalPort: _AbortOnRequestApprovalPort(() => aborted = true),
+      );
+
+      final result = await b.invoke(
+        name: 'browser_navigate',
+        toolCallId: 'call-abort-mid',
+        arguments: const {'url': 'https://zuraffa.com'},
+        context: ZfaContext.root(),
+        isAborted: () => aborted,
+      );
+
+      expect(result.details.isError, isTrue);
+      expect(_text(result), contains('aborted before execution'));
+      expect(executed, isEmpty);
+    });
+  });
+
   group('default deny', () {
     test('an unknown tool never executes', () async {
       final b = bridge(tools: [navigateTool()]);
@@ -797,6 +853,20 @@ final class _SilentApprovalPort implements AgentApprovalPort {
   @override
   Future<ApprovalDecision> request(AgentApprovalRequest request) =>
       Completer<ApprovalDecision>().future;
+}
+
+/// Approves every request, flipping [onRequest] first: lets a test abort the
+/// call from inside the approval gate.
+final class _AbortOnRequestApprovalPort implements AgentApprovalPort {
+  _AbortOnRequestApprovalPort(this.onRequest);
+
+  final void Function() onRequest;
+
+  @override
+  Future<ApprovalDecision> request(AgentApprovalRequest request) async {
+    onRequest();
+    return ApprovalDecision.approved;
+  }
 }
 
 /// A descriptor whose decode refuses without naming a field violation.
