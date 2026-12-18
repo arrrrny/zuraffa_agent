@@ -372,6 +372,12 @@ Agent _environmentAgent(ZfaAgentLaunchOptions options) {
     getApiKey: (provider) async =>
         environment['ZFA_AGENT_API_KEY'] ??
         environment['${provider.toUpperCase().replaceAll('-', '_')}_API_KEY'],
+    // Progressive backoff for 429/transient provider responses (issue #314).
+    // ZFA_AGENT_LLM_MAX_ATTEMPTS=1 (or ProviderBackoffPolicy.none) disables it.
+    loopStreamFn: retryingLoopStreamFn(
+      inner: streamLLM,
+      policy: ProviderBackoffPolicy.fromEnvironment(environment),
+    ),
   );
 }
 

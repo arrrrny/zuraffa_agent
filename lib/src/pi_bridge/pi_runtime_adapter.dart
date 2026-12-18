@@ -17,6 +17,7 @@ import 'package:pi/pi.dart';
 import '../config/agent_port_registry.dart';
 import '../domain/entities/agent_runtime_config/agent_runtime_config.dart';
 import '../extensions/agent_extension_hooks.dart';
+import '../resilience/provider_backoff.dart';
 
 /// Builds and opens pi's runtime.
 abstract class PiRuntimeAdapter {
@@ -36,7 +37,34 @@ class DefaultPiRuntimeAdapter implements PiRuntimeAdapter {
   /// default — a construction detail this boundary absorbs (FR-005).
   static const int defaultContextWindow = 128000;
 
-  const DefaultPiRuntimeAdapter();
+  /// Creates the adapter.
+  ///
+  /// [backoffPolicy] is composed around pi's client: the default retries a
+  /// transient provider response with progressive backoff, and
+  /// [ProviderBackoffPolicy.none] disables the wrapper entirely (issue #314).
+  /// [backoffDelay] overrides how a backoff is awaited; a test injects a
+  /// recorder so no real time passes, a host leaves it null.
+  const DefaultPiRuntimeAdapter({
+    this.backoffPolicy = const ProviderBackoffPolicy(),
+    this.backoffDelay,
+  });
+
+  /// The retry/backoff policy installed around pi's streaming client.
+  final ProviderBackoffPolicy backoffPolicy;
+
+  /// How a backoff is awaited, or null to sleep for real.
+  final Future<void> Function(Duration delay)? backoffDelay;
+
+  /// The pi stream function this adapter installs into the conversation.
+  ///
+  /// [retryingLoopStreamFn] around pi's [streamLLM] with [backoffPolicy];
+  /// with [ProviderBackoffPolicy.none] it is [streamLLM] itself. Exposed so a
+  /// host (and a test) can pin the composition without a network call.
+  LoopStreamFn get loopStreamFn => retryingLoopStreamFn(
+    inner: streamLLM,
+    policy: backoffPolicy,
+    delay: backoffDelay,
+  );
 
   @override
   Future<Conversation> open(
@@ -55,6 +83,7 @@ class DefaultPiRuntimeAdapter implements PiRuntimeAdapter {
       systemPrompt: config.systemPrompt,
       thinkingLevel: _parseThinkingLevel(config.thinkingLevel),
       getApiKey: ports.credentials.resolveApiKey,
+      loopStreamFn: loopStreamFn,
     );
 
     // Conversation.create exposes convertToLlm/beforeToolCall/afterToolCall but
