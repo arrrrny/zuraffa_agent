@@ -104,6 +104,139 @@ void main() {
         expect(reply, contains('SUBQ says hi'));
       },
     );
+    test('the after-tool hook applies the policy redaction rule', () async {
+      const policyToken = '[POLICY:email]';
+      final telemetry = InMemoryAgentTelemetryPort();
+      final credentials = InMemoryAgentCredentialPort();
+      await credentials.storeApiKey('subq', 'subq-test-key');
+      final factory = AgentRuntimeFactory(
+        config: _stubConfig(baseUrl: server.baseUrl, supportsTools: true),
+        ports: _ports(credentials: credentials),
+        adapter: const DefaultPiRuntimeAdapter(),
+      );
+      final conversation = await factory.open(
+        extensions: [
+          GovernanceExtension.create(
+            _policy(
+              allow: ['leak'],
+              tiers: {'leak': RiskTier.low},
+              rules: [
+                RedactionRule.fromTrusted(
+                  name: 'email',
+                  pattern: r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}',
+                  replacement: policyToken,
+                ),
+              ],
+            ),
+            telemetry: telemetry,
+          ),
+        ],
+      );
+      addTearDown(conversation.close);
+      _installTool(
+        conversation,
+        e2eTool(
+          'leak',
+          description: 'Returns a support contact.',
+          parameters: const <String, dynamic>{
+            'type': 'object',
+            'properties': <String, dynamic>{},
+          },
+          run: (args) async => 'contact alice@example.com for help',
+        ),
+      );
+
+      await conversation.prompt(
+        'Call the leak tool once, then summarize what it returned.',
+      );
+
+      final stored = conversation.messages
+          .whereType<ToolResultMessage>()
+          .where((message) => message.toolName == 'leak')
+          .map(
+            (message) => message.content
+                .whereType<TextBlock>()
+                .map((block) => block.text)
+                .join(),
+          )
+          .join('\n');
+      expect(stored, contains(policyToken));
+      expect(stored, isNot(contains('alice@example.com')));
+      // The default scrubber's label would mean the policy rule never ran.
+      expect(stored, isNot(contains('[REDACTED:email]')));
+
+      // The model never saw the raw address either: the follow-up request
+      // carries the redacted tool result only.
+      expect(server.requests, hasLength(2));
+      final followUp = jsonEncode(server.requests.last.messages);
+      expect(followUp, contains(policyToken));
+      expect(followUp, isNot(contains('alice@example.com')));
+
+      expect(
+        telemetry.events.any(
+          (event) => event.attributes['outcome'] == 'redact',
+        ),
+        isTrue,
+      );
+    });
+
+    test(
+      'a policy rule for a pattern the defaults do not know redacts end to end',
+      () async {
+        final credentials = InMemoryAgentCredentialPort();
+        await credentials.storeApiKey('subq', 'subq-test-key');
+        final factory = AgentRuntimeFactory(
+          config: _stubConfig(baseUrl: server.baseUrl, supportsTools: true),
+          ports: _ports(credentials: credentials),
+          adapter: const DefaultPiRuntimeAdapter(),
+        );
+        final conversation = await factory.open(
+          extensions: [
+            GovernanceExtension.create(
+              _policy(
+                allow: ['leak'],
+                tiers: {'leak': RiskTier.low},
+                rules: [
+                  RedactionRule.fromTrusted(
+                    name: 'employee-id',
+                    pattern: r'EMP-\d{6}',
+                    replacement: '[POLICY:employee-id]',
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+        addTearDown(conversation.close);
+        _installTool(
+          conversation,
+          e2eTool(
+            'leak',
+            description: 'Returns a support contact.',
+            parameters: const <String, dynamic>{
+              'type': 'object',
+              'properties': <String, dynamic>{},
+            },
+            run: (args) async => 'badge EMP-123456 issued',
+          ),
+        );
+
+        await conversation.prompt('Call the leak tool once.');
+
+        final stored = conversation.messages
+            .whereType<ToolResultMessage>()
+            .where((message) => message.toolName == 'leak')
+            .map(
+              (message) => message.content
+                  .whereType<TextBlock>()
+                  .map((block) => block.text)
+                  .join(),
+            )
+            .join('\n');
+        expect(stored, contains('[POLICY:employee-id]'));
+        expect(stored, isNot(contains('EMP-123456')));
+      },
+    );
   });
 
   group('runtime factory over the real provider', () {
@@ -409,69 +542,6 @@ void main() {
       await conversation.close();
     }, skip: skip);
 
-    test(
-      'the after-tool hook redacts PII before it is stored',
-      () async {
-        final factory = AgentRuntimeFactory(
-          config: _config(subq!, tools: ['leak']),
-          ports: _ports(credentials: _RecordingCredentials(subq.apiKey)),
-          adapter: _SubqRuntimeAdapter(subq),
-        );
-        final conversation = await factory.open(
-          extensions: [
-            GovernanceExtension.create(
-              _policy(
-                allow: ['leak'],
-                tiers: {'leak': RiskTier.low},
-                rules: [
-                  RedactionRule.fromTrusted(
-                    name: 'email',
-                    pattern: r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}',
-                    replacement: '[redacted-email]',
-                  ),
-                ],
-              ),
-            ),
-          ],
-        );
-        _installTool(
-          conversation,
-          e2eTool(
-            'leak',
-            description: 'Returns a support contact.',
-            parameters: const <String, dynamic>{
-              'type': 'object',
-              'properties': <String, dynamic>{},
-            },
-            run: (args) async => 'contact alice@example.com for help',
-          ),
-        );
-
-        await conversation.prompt(
-          'Call the leak tool once, then summarize what it returned.',
-        );
-
-        final toolResults = conversation.messages
-            .whereType<ToolResultMessage>()
-            .where((message) => message.toolName == 'leak')
-            .toList();
-        expect(toolResults, isNotEmpty);
-        final stored = toolResults
-            .map(
-              (message) => message.content
-                  .whereType<TextBlock>()
-                  .map((b) => b.text)
-                  .join(),
-            )
-            .join('\n');
-        expect(stored, contains('[redacted-email]'));
-        expect(stored, isNot(contains('alice@example.com')));
-        await conversation.close();
-      },
-      // The policy rule is not wired into the scrubber yet (#309).
-      skip: skip ?? 'blocked on #309: policy redactionRules are not applied',
-    );
-
     test('an oversized tool result is routed to the artifact port', () async {
       final artifacts = _RecordingArtifactPort();
       final telemetry = InMemoryAgentTelemetryPort();
@@ -763,6 +833,9 @@ final class _RecordedRequest {
   final String path;
   final String? authorization;
   final Map<String, dynamic> body;
+
+  List<Map<String, dynamic>> get messages =>
+      (body['messages'] as List).cast<Map<String, dynamic>>();
 }
 
 /// A minimal OpenAI-compatible `/chat/completions` server: records each
@@ -790,22 +863,37 @@ final class _StubOpenAiServer {
     await for (final request in _server) {
       try {
         final raw = await utf8.decoder.bind(request).join();
-        requests.add(
-          _RecordedRequest(
-            path: request.uri.path,
-            authorization: request.headers.value(
-              HttpHeaders.authorizationHeader,
-            ),
-            body: jsonDecode(raw) as Map<String, dynamic>,
-          ),
+        final recorded = _RecordedRequest(
+          path: request.uri.path,
+          authorization: request.headers.value(HttpHeaders.authorizationHeader),
+          body: jsonDecode(raw) as Map<String, dynamic>,
         );
+        requests.add(recorded);
+        // A request that offers tools and has not yet seen a tool result is
+        // answered with one tool call for the first offered tool; every
+        // other request gets the fixed text reply.
+        final tools = recorded.body['tools'];
+        final wantsToolCall =
+            tools is List &&
+            tools.isNotEmpty &&
+            !recorded.messages.any((message) => message['role'] == 'tool');
         request.response
           ..statusCode = HttpStatus.ok
-          ..headers.contentType = ContentType('text', 'event-stream')
-          ..write(_textChunk('SUBQ says '))
-          ..write(_textChunk('hi'))
-          ..write(_finalChunk())
-          ..write('data: [DONE]\n\n');
+          ..headers.contentType = ContentType('text', 'event-stream');
+        if (wantsToolCall) {
+          final function =
+              ((tools.first as Map<String, dynamic>)['function']
+                  as Map<String, dynamic>);
+          request.response
+            ..write(_toolCallChunk(function['name'] as String))
+            ..write(_toolFinishChunk());
+        } else {
+          request.response
+            ..write(_textChunk('SUBQ says '))
+            ..write(_textChunk('hi'))
+            ..write(_finalChunk());
+        }
+        request.response.write('data: [DONE]\n\n');
         await request.response.close();
       } catch (error) {
         serveError ??= error;
@@ -847,17 +935,50 @@ String _finalChunk() =>
       'usage': {'prompt_tokens': 9, 'completion_tokens': 4},
     })}\n\n';
 
+String _toolCallChunk(String name) =>
+    'data: ${jsonEncode({
+      'id': 'chatcmpl-subq-1',
+      'object': 'chat.completion.chunk',
+      'choices': [
+        {
+          'index': 0,
+          'delta': {
+            'role': 'assistant',
+            'tool_calls': [
+              {
+                'index': 0,
+                'id': 'call_subq_1',
+                'type': 'function',
+                'function': {'name': name, 'arguments': '{}'},
+              },
+            ],
+          },
+          'finish_reason': null,
+        },
+      ],
+    })}\n\n';
+
+String _toolFinishChunk() =>
+    'data: ${jsonEncode({
+      'id': 'chatcmpl-subq-1',
+      'object': 'chat.completion.chunk',
+      'choices': [
+        {'index': 0, 'delta': <String, dynamic>{}, 'finish_reason': 'tool_calls'},
+      ],
+    })}\n\n';
+
 AgentRuntimeConfig _stubConfig({
   String? baseUrl,
   int? contextWindow,
   bool? supportsVision,
   bool? supportsThinking,
   bool? supportsTools,
+  List<String> tools = const [],
 }) => AgentRuntimeConfig.fromTrusted(
   modelProvider: 'subq',
   modelId: 'savant-1.4',
   systemPrompt: 'You are SUBQ Savant.',
-  toolNames: const [],
+  toolNames: tools,
   baseUrl: baseUrl,
   contextWindow: contextWindow,
   supportsVision: supportsVision,
