@@ -307,6 +307,30 @@ void main() {
         throwsA(isA<cli.ZfaAgentUsageException>()),
       );
     });
+
+    test('a malformed context window is a usage error', () {
+      for (final raw in <String>['128k', '4_194_304', '0', '-1']) {
+        expect(
+          () => cli.modelFromEnvironment(<String, String>{
+            'ZFA_AGENT_MODEL_ID': 'savant-1.4',
+            'ZFA_AGENT_CONTEXT_WINDOW': raw,
+          }),
+          throwsA(isA<cli.ZfaAgentUsageException>()),
+          reason: 'ZFA_AGENT_CONTEXT_WINDOW="$raw"',
+        );
+      }
+    });
+
+    test('an empty capability keeps the default', () {
+      final model = cli.modelFromEnvironment(<String, String>{
+        'ZFA_AGENT_MODEL_ID': 'savant-1.4',
+        'ZFA_AGENT_SUPPORTS_VISION': '',
+        'ZFA_AGENT_SUPPORTS_TOOLS': '',
+      });
+
+      expect(model.supportsVision, isFalse);
+      expect(model.supportsTools, isTrue);
+    });
   });
 
   group('daemon', () {

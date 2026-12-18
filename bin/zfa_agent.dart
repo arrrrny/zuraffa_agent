@@ -370,11 +370,13 @@ Agent _environmentAgent(ZfaAgentLaunchOptions options) {
 ///   `ZFA_AGENT_MODEL_ID`;
 /// - `ZFA_AGENT_BASE_URL` — the provider's OpenAI-compatible endpoint; unset
 ///   (or empty) keeps pi's official OpenAI endpoint;
-/// - `ZFA_AGENT_CONTEXT_WINDOW` (default 128000);
+/// - `ZFA_AGENT_CONTEXT_WINDOW` (default 128000) — a positive integer;
 /// - `ZFA_AGENT_SUPPORTS_VISION` / `ZFA_AGENT_SUPPORTS_THINKING` (default
 ///   false) / `ZFA_AGENT_SUPPORTS_TOOLS` (default true).
 ///
-/// A capability variable that is set but not a boolean is a usage error.
+/// A context window that is not a positive integer, and a capability variable
+/// set to anything but a boolean, are usage errors. Unset (or empty) keeps the
+/// default.
 Model modelFromEnvironment(Map<String, String> environment) {
   final modelId = environment['ZFA_AGENT_MODEL_ID'];
   if (modelId == null || modelId.isEmpty) {
@@ -386,8 +388,7 @@ Model modelFromEnvironment(Map<String, String> environment) {
   return Model(
     provider: environment['ZFA_AGENT_MODEL_PROVIDER'] ?? 'openai',
     modelId: modelId,
-    contextWindow:
-        int.tryParse(environment['ZFA_AGENT_CONTEXT_WINDOW'] ?? '') ?? 128000,
+    contextWindow: _contextWindowEnvironment(environment),
     supportsVision:
         _boolEnvironment(environment, 'ZFA_AGENT_SUPPORTS_VISION') ?? false,
     supportsThinking:
@@ -396,6 +397,18 @@ Model modelFromEnvironment(Map<String, String> environment) {
         _boolEnvironment(environment, 'ZFA_AGENT_SUPPORTS_TOOLS') ?? true,
     baseUrl: (baseUrl == null || baseUrl.isEmpty) ? null : baseUrl,
   );
+}
+
+int _contextWindowEnvironment(Map<String, String> environment) {
+  final raw = environment['ZFA_AGENT_CONTEXT_WINDOW'];
+  if (raw == null || raw.isEmpty) return 128000;
+  final parsed = int.tryParse(raw);
+  if (parsed == null || parsed < 1) {
+    throw ZfaAgentUsageException(
+      'ZFA_AGENT_CONTEXT_WINDOW expects a positive integer, got "$raw"',
+    );
+  }
+  return parsed;
 }
 
 bool? _boolEnvironment(Map<String, String> environment, String name) {

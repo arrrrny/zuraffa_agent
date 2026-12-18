@@ -42,6 +42,11 @@ final class _StubOpenAiServer {
   /// Every request served, in order.
   final List<_RecordedRequest> requests = <_RecordedRequest>[];
 
+  /// The first failure while serving, if any. A stub that stops answering
+  /// must fail the test with this reason instead of leaving the next prompt
+  /// to hang until its timeout.
+  Object? serveError;
+
   /// The base URL a client points pi's `Model.baseUrl` at.
   String get baseUrl => 'http://127.0.0.1:${_server.port}/v1';
 
@@ -52,22 +57,36 @@ final class _StubOpenAiServer {
 
   Future<void> _serve() async {
     await for (final request in _server) {
-      final raw = await utf8.decoder.bind(request).join();
-      requests.add(
-        _RecordedRequest(
-          path: request.uri.path,
-          authorization: request.headers.value(HttpHeaders.authorizationHeader),
-          body: jsonDecode(raw) as Map<String, dynamic>,
-        ),
-      );
-      request.response
-        ..statusCode = HttpStatus.ok
-        ..headers.contentType = ContentType('text', 'event-stream')
-        ..write(_textChunk('SUBQ says '))
-        ..write(_textChunk('hi'))
-        ..write(_finalChunk())
-        ..write('data: [DONE]\n\n');
-      await request.response.close();
+      try {
+        final raw = await utf8.decoder.bind(request).join();
+        requests.add(
+          _RecordedRequest(
+            path: request.uri.path,
+            authorization: request.headers.value(
+              HttpHeaders.authorizationHeader,
+            ),
+            body: jsonDecode(raw) as Map<String, dynamic>,
+          ),
+        );
+        request.response
+          ..statusCode = HttpStatus.ok
+          ..headers.contentType = ContentType('text', 'event-stream')
+          ..write(_textChunk('SUBQ says '))
+          ..write(_textChunk('hi'))
+          ..write(_finalChunk())
+          ..write('data: [DONE]\n\n');
+        await request.response.close();
+      } catch (error) {
+        serveError ??= error;
+        try {
+          request.response
+            ..statusCode = HttpStatus.internalServerError
+            ..write('stub failed: $error');
+          await request.response.close();
+        } catch (_) {
+          // The response is already closed (or the socket is gone).
+        }
+      }
     }
   }
 
@@ -144,7 +163,10 @@ void main() {
       await server.start();
     });
 
-    tearDown(() => server.stop());
+    tearDown(() async {
+      await server.stop();
+      expect(server.serveError, isNull);
+    });
 
     test('characterization: a bare config reports pi\'s defaults', () async {
       final conversation = await _open(_config());

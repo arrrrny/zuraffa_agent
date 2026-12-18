@@ -144,8 +144,9 @@ The model descriptor `run`/`serve` build is documented in full:
 | `ZFA_AGENT_SUPPORTS_TOOLS` | `true` | the model supports tool/function calling |
 | `ZFA_AGENT_API_KEY` | `<PROVIDER>_API_KEY` | provider API key |
 
-Capability variables accept `true`/`false` (or `1`/`0`); anything else is a
-usage error. Pointing `ZFA_AGENT_BASE_URL` at a provider is all it takes to
+Capability variables accept `true`/`false` (or `1`/`0`); an unset or empty
+value keeps the default, and anything else is a usage error.
+`ZFA_AGENT_CONTEXT_WINDOW` must be a positive integer. Pointing `ZFA_AGENT_BASE_URL` at a provider is all it takes to
 run against it — no host adapter:
 
 ```bash
