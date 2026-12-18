@@ -71,6 +71,22 @@ void main() {
       expect(decoded.market?.currencyCode, 'TRY');
     });
 
+    test('the model descriptor survives the entity wire form', () {
+      final config = _config().copyWith(
+        baseUrl: 'https://api.subq.ai/v1',
+        contextWindow: 4194304,
+        supportsVision: true,
+        supportsThinking: true,
+        supportsTools: false,
+      );
+      final decoded = AgentRuntimeConfig.fromWire(config.toWire()).getOrThrow();
+      expect(decoded.baseUrl, 'https://api.subq.ai/v1');
+      expect(decoded.contextWindow, 4194304);
+      expect(decoded.supportsVision, isTrue);
+      expect(decoded.supportsThinking, isTrue);
+      expect(decoded.supportsTools, isFalse);
+    });
+
     test('the factory derives the turn context from the config', () {
       final factory = AgentRuntimeFactory(
         config: _config().copyWith(market: market),
