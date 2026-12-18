@@ -16,11 +16,52 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:zuraffa_agent/zuraffa_agent.dart';
 
 /// The package version reported by `zrf version`.
-const String zfaAgentVersion = '8.0.0-dev.5';
+///
+/// One source of truth (issue #310): the version is read from this package's
+/// own `pubspec.yaml`, so a release can never leave the CLI reporting a stale
+/// hand-copied constant.
+Future<String> resolveZfaAgentVersion() async {
+  try {
+    final entrypoint = await Isolate.resolvePackageUri(
+      Uri.parse('package:zuraffa_agent/zuraffa_agent.dart'),
+    );
+    if (entrypoint != null) {
+      final version = versionFromPubspec(
+        File.fromUri(entrypoint.resolve('../pubspec.yaml')),
+      );
+      if (version != null) return version;
+    }
+    // `dart test` may run the CLI under a synthetic script path: the checkout
+    // root is the working directory, and its pubspec is the same source.
+    return versionFromPubspec(File('pubspec.yaml')) ?? 'unknown';
+  } on Object {
+    // A version lookup must never take the CLI down: an unreadable pubspec
+    // degrades to 'unknown' instead of an uncaught FileSystemException.
+    return 'unknown';
+  }
+}
+
+/// The `version:` [pubspec] declares, or null when it is missing or belongs
+/// to another package (a stray pubspec in the working directory).
+String? versionFromPubspec(File pubspec) {
+  if (!pubspec.existsSync()) return null;
+  final contents = pubspec.readAsStringSync();
+  if (!RegExp(
+    r'^name:\s*zuraffa_agent\s*$',
+    multiLine: true,
+  ).hasMatch(contents)) {
+    return null;
+  }
+  return RegExp(
+    r'^version:\s*(\S+)\s*$',
+    multiLine: true,
+  ).firstMatch(contents)?.group(1);
+}
 
 /// A usage error: the command could not run as invoked (exit code 2).
 final class ZfaAgentUsageException implements Exception {
@@ -90,26 +131,28 @@ Future<int> runZfaAgentCli(
 }) async {
   final out = host.out ?? stdout.write;
   final err = host.err ?? stderr.write;
+  final version = await resolveZfaAgentVersion();
+  final usage = _usage(version);
   try {
     final parsed = _ParsedArgs.parse(args);
     if (parsed.help) {
-      out(_usage);
+      out(usage);
       return ZfaAgentExitCodes.success;
     }
     if (parsed.version) {
-      out('zrf $zfaAgentVersion\n');
+      out('zrf $version\n');
       return ZfaAgentExitCodes.success;
     }
     final command = parsed.positional.isEmpty ? null : parsed.positional.first;
     switch (command) {
       case null:
-        out(_usage);
+        out(usage);
         return ZfaAgentExitCodes.success;
       case 'version':
-        out('zrf $zfaAgentVersion\n');
+        out('zrf $version\n');
         return ZfaAgentExitCodes.success;
       case 'help':
-        out(_usage);
+        out(usage);
         return ZfaAgentExitCodes.success;
       case 'run':
         return await _runCommand(parsed, host, out, err);
@@ -121,7 +164,7 @@ Future<int> runZfaAgentCli(
         throw ZfaAgentUsageException('unknown command "$command"');
     }
   } on ZfaAgentUsageException catch (error) {
-    err('${error.message}\n\n$_usage');
+    err('${error.message}\n\n$usage');
     return ZfaAgentExitCodes.usage;
   } on AgentSessionLockException catch (error) {
     err('$error\n');
@@ -471,9 +514,9 @@ final class _ParsedArgs {
   }
 }
 
-const String _usage =
+String _usage(String version) =>
     '''
-zrf $zfaAgentVersion
+zrf $version
 
 Usage: zrf <command> [options]
 

@@ -2600,7 +2600,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
   SecretScrubber (class extends Object):
     new (constructor: SecretScrubber Function({required List<RedactionRule> rules}))
     commerceSafe (constructor: SecretScrubber Function())
-    defaults (constructor: SecretScrubber Function())
+    defaults (constructor: SecretScrubber Function({List<RedactionRule> policyRules = []}))
     rules (getter: List<RedactionRule>)
     matches (method: bool Function(String))
     scrub (method: String Function(String))
