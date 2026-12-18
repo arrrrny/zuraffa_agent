@@ -40,6 +40,10 @@ final class AgentDaemonClient<T> {
     // so a socket that dies before the welcome frame is not reported as an
     // unhandled async error. Awaiting it later still receives the error.
     _welcome.future.ignore();
+    // A reset also errors the sink's `done` future. The connection loss is
+    // already reported through [ready] and [patches], so the duplicate must
+    // not escape the zone as an uncaught SocketException.
+    _socket.done.ignore();
   }
 
   /// Connects to a daemon, performs the versioned hello and starts reading the
@@ -199,19 +203,25 @@ final class AgentDaemonClient<T> {
   }
 
   /// The connection died: fail an unfinished handshake and end the stream.
-  void _onSocketDone() {
+  ///
+  /// A reset arrives as an error and an orderly close as done, but which one
+  /// the OS reports for the same peer death is a race. Both are normalized
+  /// here so a caller always sees the same typed [AgentDaemonException] on
+  /// [ready] and a plain end of [patches] — never a raw `SocketException`.
+  void _onSocketDone() => _connectionLost();
+
+  void _onSocketError(Object error, StackTrace stackTrace) =>
+      _connectionLost(error);
+
+  void _connectionLost([Object? cause]) {
     _fail(
       AgentDaemonException(
         'connection_closed',
-        'The daemon closed the connection.',
+        cause == null
+            ? 'The daemon closed the connection.'
+            : 'The daemon connection failed: $cause',
       ),
     );
-    unawaited(_patches.close());
-  }
-
-  void _onSocketError(Object error, StackTrace stackTrace) {
-    _emitError(error, stackTrace);
-    _fail(AgentDaemonException('connection_error', '$error'));
     unawaited(_patches.close());
   }
 

@@ -662,6 +662,96 @@ void main() {
         await expectLater(client.patches, emitsDone);
       },
     );
+
+    // A peer that resets (RST) and one that closes (FIN) are the same event to
+    // a caller: which one the OS reports is a race. These two tests pin each
+    // path deterministically: the peer leaves the hello unread before closing
+    // to force RST, or drains it first to force FIN.
+    Future<AgentDaemonClient<AgentSessionDocument>> attachRaw({
+      bool welcome = true,
+      bool reset = true,
+    }) async {
+      final raw = await RawServerSocket.bind('127.0.0.1', 0);
+      addTearDown(raw.close);
+      raw.listen((socket) async {
+        if (welcome) {
+          socket.write(
+            '{"type":"welcome","protocol":$agentDaemonProtocolVersion,'
+                    '"serverId":"raw"}\n'
+                .codeUnits,
+          );
+        }
+        final hello = Completer<void>();
+        late final StreamSubscription<RawSocketEvent> subscription;
+        subscription = socket.listen((event) {
+          if (event != RawSocketEvent.read || hello.isCompleted) return;
+          if (reset) {
+            // Consume one byte, leave the rest unread: close() then answers
+            // with RST instead of an orderly FIN.
+            socket.read(1);
+            hello.complete();
+          } else if ((socket.read() ?? const <int>[]).contains(10)) {
+            hello.complete();
+          }
+        });
+        await hello.future.timeout(const Duration(seconds: 5));
+        await subscription.cancel();
+        await socket.close();
+      });
+      final client = await AgentDaemonClient.attachSession(
+        host: '127.0.0.1',
+        port: raw.port,
+        token: _token,
+      );
+      addTearDown(client.close);
+      return client;
+    }
+
+    Future<List<String>> patchEvents(
+      AgentDaemonClient<AgentSessionDocument> client,
+    ) {
+      final events = <String>[];
+      final ended = Completer<List<String>>();
+      client.patches.listen(
+        (_) => events.add('patch'),
+        onError: (Object error) => events.add('error: ${error.runtimeType}'),
+        onDone: () {
+          events.add('done');
+          if (!ended.isCompleted) ended.complete(events);
+        },
+      );
+      return ended.future.timeout(const Duration(seconds: 5));
+    }
+
+    test('a peer reset after the welcome ends the patch stream', () async {
+      final client = await attachRaw();
+      final events = patchEvents(client);
+      await client.ready;
+      expect(await events, ['done']);
+    });
+
+    test('a peer close after the welcome ends the patch stream', () async {
+      final client = await attachRaw(reset: false);
+      final events = patchEvents(client);
+      await client.ready;
+      expect(await events, ['done']);
+    });
+
+    test('a peer reset before the welcome fails ready with the typed '
+        'exception', () async {
+      final client = await attachRaw(welcome: false);
+      await expectLater(
+        client.ready,
+        throwsA(
+          isA<AgentDaemonException>().having(
+            (error) => error.code,
+            'code',
+            'connection_closed',
+          ),
+        ),
+      );
+      await expectLater(client.patches, emitsDone);
+    });
   });
 
   group('session lock', () {
