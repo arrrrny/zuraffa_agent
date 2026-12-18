@@ -1,3 +1,4 @@
+import 'package:zorphy_annotation/zorphy_annotation.dart';
 import 'package:zuraffa_core/zuraffa_core.dart';
 
 import '../../../zuraffa_agent.dart';
@@ -20,6 +21,8 @@ final class AgentSessionDocumentController
 
   late final ZfaSignal<AgentSessionDocumentUiState> _state;
 
+  bool _disposed = false;
+
   final PromptAgentUseCase _promptAgentUseCase;
 
   final ApproveToolUseCase _approveToolUseCase;
@@ -36,6 +39,16 @@ final class AgentSessionDocumentController
     ZorphyIntentBase intent,
     ZfaContext ctx,
   ) {
+    if (_disposed) {
+      return Future.value(
+        Result<Object?, AppFailure>.err(
+          AppFailure.policyDenied(
+            message: 'The controller has been disposed',
+            code: 'controller.disposed',
+          ),
+        ),
+      );
+    }
     return switch (intent) {
       final PromptAgentIntent typed => _runPromptAgent(typed, ctx),
       final ApproveToolIntent typed => _runApproveTool(typed, ctx),
@@ -51,11 +64,16 @@ final class AgentSessionDocumentController
   void patchUiState(
     AgentSessionDocumentUiState Function(AgentSessionDocumentUiState) patch,
   ) {
+    if (_disposed) return;
     _state.value = patch(_state.value);
   }
 
   @override
-  void dispose() {}
+  void dispose() {
+    _disposed = true;
+    _state.dispose();
+  }
+
   Future<Result<Object?, AppFailure>> _runPromptAgent(
     PromptAgentIntent intent,
     ZfaContext ctx,
