@@ -55,10 +55,22 @@ class SecretScrubber {
   }) : _compiled = _compile(rules, validators);
 
   /// The default rule set: spec 109's six secret patterns plus email/phone.
-  factory SecretScrubber.defaults() => SecretScrubber._(
-    rules: _baseRules(),
-    validators: <String, _SecretMatchValidator>{'phone': _plausiblePhone},
-  );
+  ///
+  /// [policyRules] are the rules a host's governance policy declares. They are
+  /// applied BEFORE the defaults and shadow a default of the same name, so a
+  /// policy rule is the one that redacts text both would match (#309).
+  factory SecretScrubber.defaults({
+    List<RedactionRule> policyRules = const [],
+  }) {
+    final policyNames = {for (final rule in policyRules) rule.name};
+    return SecretScrubber._(
+      rules: [
+        ...policyRules,
+        ..._baseRules().where((rule) => !policyNames.contains(rule.name)),
+      ],
+      validators: <String, _SecretMatchValidator>{'phone': _plausiblePhone},
+    );
+  }
 
   /// The commerce-safe rule set (issue #279).
   ///

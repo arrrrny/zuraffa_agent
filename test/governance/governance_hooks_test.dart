@@ -167,6 +167,75 @@ void main() {
       },
     );
 
+    test('a policy rule keeps its own replacement token (#309)', () async {
+      final ext = GovernanceExtension.create(
+        _policy(
+          allow: ['t'],
+          rules: [
+            RedactionRule.fromTrusted(
+              name: 'email',
+              pattern: r'\S+@\S+\.\S+',
+              replacement: '[redacted-email]',
+            ),
+          ],
+        ),
+      );
+      final out = await ext.afterToolCall!(
+        _after('t', _result([const TextBlock('mail a@b.com now')])),
+      );
+      final text = (out!.content!.single as TextBlock).text;
+      expect(text, contains('[redacted-email]'));
+      expect(text, isNot(contains('[REDACTED:email]')));
+    });
+
+    test(
+      'a policy rule for a pattern the defaults do not know redacts (#309)',
+      () async {
+        final ext = GovernanceExtension.create(
+          _policy(
+            allow: ['t'],
+            rules: [
+              RedactionRule.fromTrusted(
+                name: 'employee-id',
+                pattern: r'EMP-\d{6}',
+                replacement: '[redacted-employee-id]',
+              ),
+            ],
+          ),
+        );
+        final out = await ext.afterToolCall!(
+          _after('t', _result([const TextBlock('badge EMP-123456 issued')])),
+        );
+        final text = (out!.content!.single as TextBlock).text;
+        expect(text, contains('[redacted-employee-id]'));
+        expect(text, isNot(contains('EMP-123456')));
+      },
+    );
+
+    test(
+      'a policy rule wins over a default rule matching the same text (#309)',
+      () async {
+        final ext = GovernanceExtension.create(
+          _policy(
+            allow: ['t'],
+            rules: [
+              RedactionRule.fromTrusted(
+                name: 'corporate-email',
+                pattern: r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}',
+                replacement: '[POLICY:email]',
+              ),
+            ],
+          ),
+        );
+        final out = await ext.afterToolCall!(
+          _after('t', _result([const TextBlock('mail a@b.com now')])),
+        );
+        final text = (out!.content!.single as TextBlock).text;
+        expect(text, contains('[POLICY:email]'));
+        expect(text, isNot(contains('[REDACTED:email]')));
+      },
+    );
+
     test('an oversized result is stored and referenced (SC-007)', () async {
       final artifacts = InMemoryAgentArtifactPort();
       final ext = GovernanceExtension.create(
