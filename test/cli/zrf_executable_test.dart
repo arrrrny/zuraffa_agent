@@ -88,7 +88,42 @@ void main() {
       '--help',
     ], host: cli.ZfaAgentCliHost(out: out.write, err: (_) {}));
     expect(code, ZfaAgentExitCodes.success);
+    expect(out.toString().split('\n').first, 'zrf ${_pubspecVersion()}');
     expect(out.toString(), contains('Usage: zrf'));
     expect(out.toString(), contains('--version'));
+  });
+
+  group('versionFromPubspec', () {
+    late Directory dir;
+
+    setUp(() => dir = Directory.systemTemp.createTempSync('zrf-pubspec-'));
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    File pubspec(String contents) =>
+        File('${dir.path}/pubspec.yaml')..writeAsStringSync(contents);
+
+    test('reads this package version', () {
+      expect(
+        cli.versionFromPubspec(
+          pubspec('name: zuraffa_agent\nversion: 1.2.3\n'),
+        ),
+        '1.2.3',
+      );
+    });
+
+    test('ignores a stray pubspec of another package', () {
+      expect(
+        cli.versionFromPubspec(pubspec('name: someone_else\nversion: 9.9.9\n')),
+        isNull,
+      );
+    });
+
+    test('answers null when the version line is missing', () {
+      expect(cli.versionFromPubspec(pubspec('name: zuraffa_agent\n')), isNull);
+    });
+
+    test('answers null when the pubspec does not exist', () {
+      expect(cli.versionFromPubspec(File('${dir.path}/absent.yaml')), isNull);
+    });
   });
 }

@@ -26,23 +26,29 @@ import 'package:zuraffa_agent/zuraffa_agent.dart';
 /// own `pubspec.yaml`, so a release can never leave the CLI reporting a stale
 /// hand-copied constant.
 Future<String> resolveZfaAgentVersion() async {
-  final entrypoint = await Isolate.resolvePackageUri(
-    Uri.parse('package:zuraffa_agent/zuraffa_agent.dart'),
-  );
-  if (entrypoint != null) {
-    final version = _versionFromPubspec(
-      File.fromUri(entrypoint.resolve('../pubspec.yaml')),
+  try {
+    final entrypoint = await Isolate.resolvePackageUri(
+      Uri.parse('package:zuraffa_agent/zuraffa_agent.dart'),
     );
-    if (version != null) return version;
+    if (entrypoint != null) {
+      final version = versionFromPubspec(
+        File.fromUri(entrypoint.resolve('../pubspec.yaml')),
+      );
+      if (version != null) return version;
+    }
+    // `dart test` may run the CLI under a synthetic script path: the checkout
+    // root is the working directory, and its pubspec is the same source.
+    return versionFromPubspec(File('pubspec.yaml')) ?? 'unknown';
+  } on Object {
+    // A version lookup must never take the CLI down: an unreadable pubspec
+    // degrades to 'unknown' instead of an uncaught FileSystemException.
+    return 'unknown';
   }
-  // `dart test` may run the CLI under a synthetic script path: the checkout
-  // root is the working directory, and its pubspec is the same source.
-  return _versionFromPubspec(File('pubspec.yaml')) ?? 'unknown';
 }
 
 /// The `version:` [pubspec] declares, or null when it is missing or belongs
 /// to another package (a stray pubspec in the working directory).
-String? _versionFromPubspec(File pubspec) {
+String? versionFromPubspec(File pubspec) {
   if (!pubspec.existsSync()) return null;
   final contents = pubspec.readAsStringSync();
   if (!RegExp(
