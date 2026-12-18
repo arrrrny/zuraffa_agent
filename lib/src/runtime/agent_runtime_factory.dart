@@ -65,9 +65,10 @@ class AgentRuntimeFactory {
 
   /// Opens the pi runtime and returns pi's own [Conversation].
   ///
-  /// Tool names in [AgentRuntimeConfig] are not validated against a known set:
-  /// pi owns the tool registry and this package has no tool catalog to check
-  /// against (data-model.md).
+  /// [AgentRuntimeConfig.toolNames] resolve against the adapter's
+  /// `PiToolRegistry`; an unknown name fails the open with
+  /// `UnknownPiToolException` instead of yielding an agent with no tools
+  /// (issue #312).
   Future<Conversation> open({
     List<ZuraffaExtension> extensions = const [],
   }) async {

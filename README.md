@@ -119,6 +119,34 @@ zrf attach --port 43121 --token "$ZFA_AGENT_DAEMON_TOKEN"
 `serve`/`attach` need a daemon token. Exit codes follow the Zuraffa protocol:
 `0` success, `1` failure, `2` usage, `3` drift, `4` session lock.
 
+The model descriptor `run`/`serve` build is documented in full:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `ZFA_AGENT_MODEL_PROVIDER` | `openai` | provider name pi sends and resolves the API key by |
+| `ZFA_AGENT_MODEL_ID` | — (required) | model identifier |
+| `ZFA_AGENT_BASE_URL` | pi's OpenAI endpoint | OpenAI-compatible base URL (`…/v1`) of any provider or gateway |
+| `ZFA_AGENT_CONTEXT_WINDOW` | `128000` | context window in tokens |
+| `ZFA_AGENT_SUPPORTS_VISION` | `false` | the model accepts image inputs |
+| `ZFA_AGENT_SUPPORTS_THINKING` | `false` | the model emits extended thinking |
+| `ZFA_AGENT_SUPPORTS_TOOLS` | `true` | the model supports tool/function calling |
+| `ZFA_AGENT_API_KEY` | `<PROVIDER>_API_KEY` | provider API key |
+
+Capability variables accept `true`/`false` (or `1`/`0`); an unset or empty
+value keeps the default, and anything else is a usage error.
+`ZFA_AGENT_CONTEXT_WINDOW` must be a positive integer. Pointing `ZFA_AGENT_BASE_URL` at a provider is all it takes to
+run against it — no host adapter:
+
+```bash
+ZFA_AGENT_MODEL_PROVIDER=subq \
+ZFA_AGENT_MODEL_ID=savant-1.4 \
+ZFA_AGENT_BASE_URL=https://api.subq.ai/v1 \
+ZFA_AGENT_CONTEXT_WINDOW=4194304 \
+ZFA_AGENT_SUPPORTS_VISION=true \
+ZFA_AGENT_SUPPORTS_THINKING=true \
+zrf run --prompt "summarize the repo"
+```
+
 From a source checkout, run the same entrypoint directly or activate the
 checkout:
 

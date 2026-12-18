@@ -18,4 +18,10 @@ abstract class $AgentRuntimeConfig {
   /// The market this runtime operates in (#279): language, country, currency,
   /// time zone and text direction as one decoupled value.
   ZfaMarketContext? get market;
+
+  String? get baseUrl;
+  int? get contextWindow;
+  bool? get supportsVision;
+  bool? get supportsThinking;
+  bool? get supportsTools;
 }

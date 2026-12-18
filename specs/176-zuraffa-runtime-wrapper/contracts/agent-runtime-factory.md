@@ -23,9 +23,9 @@ class AgentRuntimeFactory {
 
 ## Behavior
 
-- Validates `config`: `modelProvider` and `modelId` are non-empty. It does NOT
-  validate tool names against a "known" set — pi owns the tool registry and
-  this package has no tool catalog to check against (data-model.md,
+- Validates `config`: `modelProvider` and `modelId` are non-empty. Tool names
+  resolve against the adapter's `PiToolRegistry` (issue #312); an unknown name
+  throws `UnknownPiToolException` before the runtime opens (data-model.md,
   `AgentRuntimeConfig`).
 - Does NOT validate `ports` at runtime. `AgentPortRegistry` declares all seven
   ports as required non-nullable constructor arguments, so a missing port is a

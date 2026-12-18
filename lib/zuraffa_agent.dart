@@ -60,6 +60,8 @@ export 'src/pi_bridge/pi_session_sync.dart';
 // propagation (#210, ZAG-006).
 export 'src/pi_bridge/builtin_pi_usecase_tools.dart';
 export 'src/pi_bridge/pi_tool_wire_bridge.dart';
+// Tool catalog AgentRuntimeConfig.toolNames resolves against (issue #312).
+export 'src/pi_bridge/pi_tool_registry.dart';
 
 // pi event -> Zuraffa projection bridge (issue #213, ZAG-005).
 export 'src/pi_bridge/pi_event_patch_projector.dart';
@@ -142,6 +144,8 @@ export 'src/observability/secret_scrubber.dart';
 // LLM/provider resilience: failure normalization + guarded failover
 // (issue #279).
 export 'src/resilience/llm_resilience.dart';
+// Progressive backoff for 429/transient provider responses (issue #314).
+export 'src/resilience/provider_backoff.dart';
 
 // Approval gate (issue #205, FR-004, pi#12-gated).
 export 'src/approvals/approval_gate.dart';
