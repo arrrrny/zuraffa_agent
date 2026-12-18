@@ -1852,7 +1852,9 @@ package:zuraffa_agent/zuraffa_agent.dart:
     display (getter: String)
   DefaultPiRuntimeAdapter (class extends Object implements PiRuntimeAdapter):
     defaultContextWindow (static const getter: int = 128000)
-    new (const constructor: DefaultPiRuntimeAdapter Function())
+    new (const constructor: DefaultPiRuntimeAdapter Function({ZfaContext Function()? toolContext, PiToolRegistry? toolRegistry}))
+    toolContext (getter: ZfaContext Function()?)
+    toolRegistry (getter: PiToolRegistry?)
     open (method: Future<Conversation> Function(AgentRuntimeConfig, AgentPortRegistry, AgentExtensionHooks))
   DurableUnavailable (class extends ApprovalOutcome):
     new (const constructor: DurableUnavailable Function())
@@ -2365,6 +2367,12 @@ package:zuraffa_agent/zuraffa_agent.dart:
     resumeFor (method: Future<Result<AgentSessionDocument, AppFailure>> Function(ResumeSessionIntent, ZfaContext))
     switchBranch (method: Future<AgentSessionDocument> Function(String?))
     sync (method: Future<AgentSessionDocument> Function())
+  PiToolRegistry (class extends Object, final):
+    empty (static getter: PiToolRegistry)
+    new (constructor: PiToolRegistry Function([Iterable<PiWireTool> = []]))
+    names (getter: List<String>)
+    contains (method: bool Function(String))
+    resolve (method: List<PiWireTool> Function(Iterable<String>))
   PiToolWireBridge (class extends Object, final):
     new (constructor: PiToolWireBridge Function({Duration approvalDeadline = Duration(minutes: 5), AgentApprovalPort? approvalPort, void Function(AgentRunPhase)? onRunPhase, void Function(ToolExecutionRecord)? onToolExecution, String sessionId = 'pi-session', Iterable<PiWireTool> tools = [], int turnIndex = 0}))
     approvalDeadline (getter: Duration)
@@ -2379,6 +2387,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
     invoke (method: Future<AgentToolResult<PiToolWireDetails>> Function({required Map<String, Object?> arguments, required ZfaContext context, required String name, required String toolCallId}))
     mount (method: void Function(PiWireTool))
     reject (method: String? Function(String, {String? reason, bool rememberForSession = false}))
+    toPiTools (method: List<AgentTool<dynamic, PiToolWireDetails>> Function({required ZfaContext context}))
   PiToolWireDetails (class extends Object, final):
     new (const constructor: PiToolWireDetails Function({bool? approved, required bool isError, ToolExecutionRecord? record, required String toolCallId, required String toolName}))
     approved (getter: bool?)
@@ -3010,6 +3019,11 @@ package:zuraffa_agent/zuraffa_agent.dart:
     new (const constructor: TurnUseCase<I> Function({required Agent agent, required ZfaStore store}))
     agent (getter: Agent)
     store (getter: ZfaStore)
+  UnknownPiToolException (class extends Object implements Exception, final):
+    new (const constructor: UnknownPiToolException Function({required List<String> known, required List<String> unknown}))
+    known (getter: List<String>)
+    unknown (getter: List<String>)
+    toString (method: String Function())
   Usage (class extends Object):
     new (const constructor: Usage Function({int? cacheCreationInputTokens, int? cacheReadInputTokens, required int inputTokens, required int outputTokens}))
     cacheCreationInputTokens (getter: int?)

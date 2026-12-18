@@ -60,6 +60,8 @@ export 'src/pi_bridge/pi_session_sync.dart';
 // propagation (#210, ZAG-006).
 export 'src/pi_bridge/builtin_pi_usecase_tools.dart';
 export 'src/pi_bridge/pi_tool_wire_bridge.dart';
+// Tool catalog AgentRuntimeConfig.toolNames resolves against (issue #312).
+export 'src/pi_bridge/pi_tool_registry.dart';
 
 // pi event -> Zuraffa projection bridge (issue #213, ZAG-005).
 export 'src/pi_bridge/pi_event_patch_projector.dart';

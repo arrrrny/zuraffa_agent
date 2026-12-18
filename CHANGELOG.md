@@ -8,6 +8,15 @@
 
 ## Unreleased
 
+- **`AgentRuntimeConfig.toolNames` now reaches pi's tool registry** (issue
+  #312): `PiToolRegistry` is the host-contributed catalog those names resolve
+  against, `PiToolWireBridge.toPiTools()` adapts the mounted wire tools into
+  pi `AgentTool`s, and `DefaultPiRuntimeAdapter` installs exactly the resolved
+  set into `Conversation.create(tools:)`. An unknown name fails the open with
+  `UnknownPiToolException` naming the unknown names and the known catalog
+  instead of yielding a tool-less agent; the empty registry is the default.
+  `docs/pi-wrapper-architecture.md` §3 documents where tools come from.
+
 - **Pi-wrapper architecture guide** (issue #226, ZAG-018): new
   `docs/pi-wrapper-architecture.md` documents how `pi` stays pure (hosted
   dependency, never patched; one `lib/src/pi_bridge/` seam with

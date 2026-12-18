@@ -60,6 +60,37 @@ effect can run:
 3. **Execution context** - the executor runs in a child `ZfaContext` and the
    outcome is recorded as a `ToolExecutionRecord`.
 
+### Where tools come from
+
+`pi` owns the tool loop, but it does not know this package's tools. A host
+builds them (`PiWireTool.useCase` for a Zuraffa use case,
+`PiWireTool.mountable` for a neutral tool pack such as `zuraffa_browser_core`,
+or `BuiltinPiUseCaseTools.all` for pi's `read` / `write` / `edit` / `bash`
+catalog), mounts them on a `PiToolRegistry`, and names the ones a runtime
+should carry in `AgentRuntimeConfig.toolNames`:
+
+```dart
+final registry = PiToolRegistry([
+  ...BuiltinPiUseCaseTools.all(execute: runBuiltin),
+  browserNavigateTool,
+]);
+final agent = ZuraffaAgent(
+  config: config.copyWith(toolNames: ['read', 'browser_navigate']),
+  ports: ports,
+  adapter: DefaultPiRuntimeAdapter(toolRegistry: registry),
+);
+```
+
+`DefaultPiRuntimeAdapter.open` resolves those names to `PiWireTool`s, wraps
+them in a `PiToolWireBridge`, and hands the bridge's `toPiTools()` output to
+`Conversation.create(tools:)`. Resolution is strict: an unknown name throws
+`UnknownPiToolException` naming the unknown names and the known catalog, so a
+typo never produces an agent that silently lacks a tool. The registry is empty
+by default, so every configured name is loud until the host mounts it. A name
+listed twice installs its tool once. Installed calls run under
+`ZfaContext.root()` unless the host supplies `DefaultPiRuntimeAdapter(toolContext:)`,
+which is where a live run's cancellation and deadline should come from.
+
 ## 4. The isolate split
 
 pi's loop runs in a background isolate (`AgentIsolateWorker`) while the main

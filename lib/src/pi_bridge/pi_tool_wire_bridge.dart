@@ -98,6 +98,30 @@ final class PiToolWireBridge {
     _tools[tool.name] = tool;
   }
 
+  /// The mounted tools as pi [AgentTool]s, for
+  /// `Conversation.create(tools: …)` (issue #312).
+  ///
+  /// Every call still crosses [invoke]: wire validation, the approval policy
+  /// and a child [ZfaContext] before any side effect. [context] is the run
+  /// context the calls execute under; a host that owns a live run context
+  /// passes it so cancellation and deadlines reach the tools.
+  List<AgentTool<dynamic, PiToolWireDetails>> toPiTools({
+    required ZfaContext context,
+  }) => [
+    for (final tool in _tools.values)
+      AgentTool<dynamic, PiToolWireDetails>(
+        name: tool.name,
+        description: tool.description,
+        parameters: tool.parameters,
+        execute: (toolCallId, arguments, {onUpdate, isAborted}) => invoke(
+          name: tool.name,
+          toolCallId: toolCallId,
+          arguments: arguments,
+          context: context,
+        ),
+      ),
+  ];
+
   /// Runs one tool call through validation, approval, and execution.
   Future<AgentToolResult<PiToolWireDetails>> invoke({
     required String name,
