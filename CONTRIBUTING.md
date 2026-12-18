@@ -34,6 +34,30 @@ dart run hooksman register   # after clone; HOOKSMAN=0 skips a hook
 - `dart analyze` must be clean (the pipeline gate runs
   `dart analyze --fatal-infos`).
 
+### Real-provider e2e lane
+
+`test/e2e/` drives the real SUBQ endpoint (the pi loop, the wrapper runtime
+and session, isolate/supervisor/daemon/CLI, resilience). Every test there is
+tagged `integration`, so it runs only through the preset — which is serial
+(concurrency 1) on purpose, so the lane never turns into a load test:
+
+```bash
+dart test -P integration test/e2e
+```
+
+Credentials are resolved at run time by `test/e2e/support/subq_e2e.dart` and
+never live in the repo. Either:
+
+- export them: `SUBQ_API_KEY`, plus optional `SUBQ_BASE_URL`, `SUBQ_MODEL`
+  and `SUBQ_CONTEXT_WINDOW`; or
+- rely on `~/.kimi-code/config.toml` — the `[providers.SUBQ]` section, its
+  active API key, and the default model's metadata.
+
+Without either source the tests skip with a stated reason. The nightly
+`integration` job exports the SUBQ secrets (falling back to
+`LLM_BASE_URL` / `LLM_MODEL` / `KIMI_API_KEY`) and runs the same preset
+serially.
+
 ## Required status checks
 
 Branch protection on `master` mirrors the CI workflows — a PR is
