@@ -1,0 +1,44 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+/// Source-level guards for the iOS Swift plugin.
+///
+/// `flutter test` never compiles Swift: the `native` CI workflow owns
+/// compilation. These assertions pin the security and correctness invariants
+/// a compiler cannot check, so a regression still fails on a Linux host.
+void main() {
+  final source = File('ios/Classes/ZuraffaAgentPlugin.swift')
+      .readAsStringSync();
+
+  test('casts arguments to a dictionary before subscripting value', () {
+    expect(source, contains('(call.arguments as? [String: Any])?["value"]'));
+    expect(source, isNot(contains('call.arguments?["value"]')));
+  });
+
+  test('writes the Keychain item atomically and device-bound', () {
+    expect(source, contains('SecItemUpdate'));
+    expect(source, contains('status == errSecItemNotFound'));
+    expect(source, contains('SecItemAdd'));
+    expect(
+      source,
+      contains('kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly'),
+    );
+    expect(
+      RegExp(r'kSecAttrAccessibleAfterFirstUnlock\b').hasMatch(source),
+      isFalse,
+      reason: 'the bare accessibility lets the secret ride a backup',
+    );
+  });
+
+  test('reports corrupt UTF-8 as its own error, never keychain status 0', () {
+    expect(source, contains('String(data: data, encoding: .utf8)'));
+    expect(source, contains('secureStoreCorrupt'));
+  });
+
+  test('validates keys like validateSecureStoreKey', () {
+    expect(source, contains('trimmingCharacters(in: .whitespacesAndNewlines)'));
+    expect(source, contains('key == trimmed'));
+    expect(source, contains('!key.contains("\\u{0000}")'));
+  });
+}

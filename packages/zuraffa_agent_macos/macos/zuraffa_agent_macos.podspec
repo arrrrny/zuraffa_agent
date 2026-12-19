@@ -9,6 +9,6 @@ Pod::Spec.new do |s|
   s.source           = { :path => '.' }
   s.platform = :osx, '10.15'
   s.osx.deployment_target = '10.15'
-  s.dependency 'Flutter'
+  s.dependency 'FlutterMacOS'
   s.source_files = 'Classes/**/*'
 end
