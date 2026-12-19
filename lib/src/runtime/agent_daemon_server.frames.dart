@@ -39,15 +39,19 @@ extension _DaemonFrames on AgentDaemonServer {
 
   /// Credits the worker once the attached clients' write queues have drained,
   /// so a slow client holds the producer back instead of growing a queue.
+  ///
+  /// The wait is bounded: a stalled peer is evicted by its own write timeout,
+  /// and this acknowledge must never freeze the worker (and every healthy
+  /// client) behind it.
   void _acknowledge(List<_DaemonClient> targets) {
     final commands = _commands;
     if (commands == null) return;
     final tails = targets.map((client) => client.tail).toList();
     unawaited(() async {
       try {
-        await Future.wait(tails);
+        await Future.wait(tails).timeout(writeTimeout * 2);
       } on Object {
-        // A dead client must not stop the credit from flowing.
+        // A dead or stalled client must not stop the credit from flowing.
       }
       if (!_stopping) commands.send(const AgentPatchAck());
     }());
