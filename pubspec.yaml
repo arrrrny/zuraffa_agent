@@ -46,7 +46,7 @@ dependencies:
   # presentation stack. The floor is the release that carries
   # `ZfaSignal.dispose()` (issue #298: the re-emitted controller disposes its
   # state signal).
-  zuraffa_core: ^8.0.0-dev.51
+  zuraffa_core: ^8.0.0-dev.52
   zorphy_annotation: ^3.9.6
 
 dev_dependencies:
