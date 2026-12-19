@@ -52,6 +52,10 @@ dependencies:
 dev_dependencies:
   api_summary: ^1.3.1
   hooksman: ^3.3.1
+  # Dev-only: the module test boots the issue-#331 acceptance path through
+  # `ZuraffaBootstrap` (Layer 3). The package's own runtime stays core-only
+  # (issue #278); consumers never see this dependency.
+  zuraffa: ^8.0.0-dev.51
   zuraffa_ci: ^1.4.0
   zuraffa_mutation_gate: ^0.12.2
   mutation_test: ^1.8.1

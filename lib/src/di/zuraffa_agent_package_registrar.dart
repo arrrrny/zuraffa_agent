@@ -5,12 +5,28 @@
 // registration is strictly import-scoped (FR-005).
 import 'package:zuraffa_core/zuraffa_core.dart';
 
+import '../domain/entities/agent_artifact_descriptor/agent_artifact_descriptor.dart';
+import '../domain/entities/agent_session_document/agent_session_document.dart';
+import '../domain/entities/agent_turn_record/agent_turn_record.dart';
+import '../domain/entities/tool_execution_record/tool_execution_record.dart';
+import '../governance/entities/agent_audit_record.dart';
+import '../governance/entities/agent_evaluation_report.dart';
+import '../governance/entities/governance_policy.dart';
+
 /// Registers every entity descriptor contributed by the `zuraffa_agent`
 /// package into the consuming app's [ZfaTypeRegistry].
 ///
-/// Until entities are generated this registers nothing (a module-only
-/// package is valid — spec edge case).
+/// One registrar per package, multi-entity single pass (FR-012): a host
+/// activating `ZuraffaAgentPackageModule` gets all seven `@ZorphyEntity`
+/// descriptors without a manual list (issue #331). Registration is
+/// last-write-wins per type name, so calling this twice is harmless.
 void registerZuraffaAgentPackage(ZfaTypeRegistry registry) {
-  // Registrations land here as `zfa make ... di` generates architecture
-  // (one registrar per package, multi-entity single pass — FR-012).
+  registry
+    ..register(AgentSessionDocument.descriptor)
+    ..register(AgentTurnRecord.descriptor)
+    ..register(ToolExecutionRecord.descriptor)
+    ..register(AgentArtifactDescriptor.descriptor)
+    ..register(AgentAuditRecord.descriptor)
+    ..register(GovernancePolicy.descriptor)
+    ..register(AgentEvaluationReport.descriptor);
 }
