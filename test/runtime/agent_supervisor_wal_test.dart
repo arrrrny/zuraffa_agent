@@ -196,6 +196,28 @@ final class _CountingSegment implements ZfaJournalSegment {
   Future<void> close() => _inner.close();
 }
 
+/// A durable segment whose fsync fails: the storage-layer raw error the
+/// background seam must normalize instead of letting it escape.
+final class _BrokenFsyncSegment implements ZfaJournalSegment {
+  final InMemoryJournalSegment _inner = InMemoryJournalSegment();
+
+  @override
+  Future<List<int>> readBytes() => _inner.readBytes();
+
+  @override
+  Future<void> writeBytes(List<int> bytes) => _inner.writeBytes(bytes);
+
+  @override
+  Future<void> appendBytes(List<int> bytes) => _inner.appendBytes(bytes);
+
+  @override
+  Future<void> fsync() async =>
+      throw const FileSystemException('fsync failed: no space left');
+
+  @override
+  Future<void> close() => _inner.close();
+}
+
 void main() {
   test('writes the WAL record before the side effect runs', () async {
     final journal = InMemoryJournalStorage();
@@ -801,6 +823,37 @@ void main() {
         ZfaBackgroundRunOutcome.failedRetryable,
       );
       expect(runner.crashCount, 1);
+    });
+
+    test(
+      'a raw storage error projects an outcome instead of escaping',
+      () async {
+        final runner = _runner(
+          _sessionStore(),
+          journalStorage: JsonlJournalStorage(_BrokenFsyncSegment()),
+          runTurn: (input) async {
+            throw AppFailure.unauthenticated(message: 'session expired');
+          },
+        );
+
+        expect(
+          await runner.runForBackground('turn'),
+          ZfaBackgroundRunOutcome.failedRetryable,
+        );
+      },
+    );
+
+    test('a cancelled turn checkpoints the WAL before rethrowing', () async {
+      final segment = _CountingSegment();
+      final token = CancellationToken()..cancel('user abort');
+      final runner = _runner(
+        _sessionStore(),
+        journalStorage: JsonlJournalStorage(segment),
+        context: ZfaContext.root(cancellation: token),
+      );
+
+      await expectLater(runner.run('hello'), throwsA(isA<CancelledFailure>()));
+      expect(segment.fsyncs, 1, reason: 'the park flushes the checkpoint');
     });
   });
 }

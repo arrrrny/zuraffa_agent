@@ -45,7 +45,8 @@ dependencies:
   # the Layer-3 `zuraffa` umbrella, so consumers get the runtime without the
   # presentation stack. The floor is the release that carries
   # `ZfaSignal.dispose()` (issue #298: the re-emitted controller disposes its
-  # state signal).
+  # state signal) and `ZfaBackgroundRunOutcome` (issue #332: the background
+  # run seam projects a turn's ending onto the OS outcome vocabulary).
   zuraffa_core: ^8.0.0-dev.52
   zorphy_annotation: ^3.9.6
 

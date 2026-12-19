@@ -370,13 +370,17 @@ final class AgentSupervisorRunner {
   /// The park outcomes ([ZfaBackgroundRunOutcome.checkpointedForForeground],
   /// [ZfaBackgroundRunOutcome.requiresUserAuth]) keep the WAL checkpoint and
   /// charge no crash toward [restartLimit]: a background wake the OS cut
-  /// short, or a session that needs a login, is not a crash.
+  /// short, or a session that needs a login, is not a crash. A raw error
+  /// escaping the storage layer is normalized into an [AppFailure] first, so
+  /// the OS callback never sees an uncaught exception.
   Future<ZfaBackgroundRunOutcome> runForBackground(Object input) async {
     try {
       await run(input);
       return ZfaBackgroundRunOutcome.completed;
     } on AppFailure catch (failure) {
       return projectRunOutcome(failure);
+    } on Object catch (error, stackTrace) {
+      return projectRunOutcome(AppFailure.from(error, stackTrace));
     }
   }
 
@@ -386,12 +390,14 @@ final class AgentSupervisorRunner {
   /// counts toward [restartLimit] (a few user aborts must not halt the run).
   /// A park outcome ([ZfaBackgroundRunOutcome.parksForForeground]) is not a
   /// crash either: the checkpoint is flushed and kept for the foreground tier,
-  /// and no restart is charged (issue #332).
+  /// and no restart is charged (issue #332). A cancellation is a park too:
+  /// the flush here is idempotent with the one [suspendForLifecycle] already
+  /// took, and it is the only checkpoint when the abort did not come from a
+  /// lifecycle suspend.
   /// Recovery runs before the limit is enforced, so a replay-safe record that
   /// can still commit is never stranded by the halt; when that recovery resets
   /// the count the run continues instead of halting.
   Future<void> _onCrash(AppFailure failure) async {
-    if (failure is CancelledFailure) throw failure;
     if (projectRunOutcome(failure).parksForForeground) {
       await _journal.flush();
       throw failure;
