@@ -1304,6 +1304,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
     close (method: Future<void> Function())
     open (method: Future<SessionStorage> Function())
   AgentSupervisorRunner (class extends Object, final):
+    projectRunOutcome (static method: ZfaBackgroundRunOutcome Function(AppFailure?))
     new (constructor: AgentSupervisorRunner Function({int compactionThreshold = 64, ZfaContext? context, ZfaFlightRecorder? flightRecorder, ZfaJournalStorage? journalStorage, int recoveryBound = 64, int restartLimit = 5, int retryAttempts = 1, Future<void> Function(Object)? runTurn, required String sessionId, required ZfaStore store, required AgentIsolateWorker worker}))
     compactionThreshold (getter: int)
     crashCount (getter: int)
@@ -1320,6 +1321,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
     recover (method: Future<int> Function())
     resumeLifecycle (method: void Function())
     run (method: Future<void> Function(Object))
+    runForBackground (method: Future<ZfaBackgroundRunOutcome> Function(Object))
     supervise (method: Future<void> Function({required ZorphyIntentBase Function(Map<String, Object?>) decodeIntent, required String intentName, required Future<void> Function(ZorphyIntentBase) sideEffect, required Map<String, Object?> wirePayload}))
     suspendForLifecycle (method: Future<void> Function())
   AgentTelemetryEvent (class extends Object):
@@ -2639,6 +2641,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
     new (constructor: SecretScrubber Function({required List<RedactionRule> rules}))
     commerceSafe (constructor: SecretScrubber Function())
     defaults (constructor: SecretScrubber Function({List<RedactionRule> policyRules = []}))
+    structuredIdentifiersSafe (constructor: SecretScrubber Function())
     rules (getter: List<RedactionRule>)
     matches (method: bool Function(String))
     scrub (method: String Function(String))
@@ -3676,47 +3679,49 @@ package:zorphy_annotation/src/zorphy_query_predicates.dart (^3.9.6):
   ZorphyKeySort (referenced)
 package:zorphy_annotation/src/zorphy_wire_mode.dart (^3.9.6):
   ZorphyWireMode (see above)
-package:zuraffa_core/src/durable/module/zfa_module.dart (^8.0.0-dev.47):
+package:zuraffa_core/src/durable/background/zfa_background_run_outcome.dart (^8.0.0-dev.51):
+  ZfaBackgroundRunOutcome (referenced)
+package:zuraffa_core/src/durable/module/zfa_module.dart (^8.0.0-dev.51):
   ZfaBootstrapBuilder (referenced)
   ZfaModule (referenced)
-package:zuraffa_core/src/durable/observability/zfa_flight_recorder.dart (^8.0.0-dev.47):
+package:zuraffa_core/src/durable/observability/zfa_flight_recorder.dart (^8.0.0-dev.51):
   ZfaFlightRecorder (referenced)
-package:zuraffa_core/src/durable/store/zfa_store.dart (^8.0.0-dev.47):
+package:zuraffa_core/src/durable/store/zfa_store.dart (^8.0.0-dev.51):
   ZfaStore (referenced)
-package:zuraffa_core/src/durable/store/zfa_type_registry.dart (^8.0.0-dev.47):
+package:zuraffa_core/src/durable/store/zfa_type_registry.dart (^8.0.0-dev.51):
   ZfaTypeRegistry (referenced)
-package:zuraffa_core/src/durable/supervisor/zfa_supervisor.dart (^8.0.0-dev.47):
+package:zuraffa_core/src/durable/supervisor/zfa_supervisor.dart (^8.0.0-dev.51):
   ZfaSupervisor (referenced)
-package:zuraffa_core/src/durable/task/zfa_task_runner.dart (^8.0.0-dev.47):
+package:zuraffa_core/src/durable/task/zfa_task_runner.dart (^8.0.0-dev.51):
   ZfaDurableUseCase (referenced)
   ZfaTask (referenced)
   ZfaTaskRegistry (referenced)
   ZfaTaskRunner (referenced)
-package:zuraffa_core/src/durable/wal/zfa_wal_journal.dart (^8.0.0-dev.47):
+package:zuraffa_core/src/durable/wal/zfa_wal_journal.dart (^8.0.0-dev.51):
   ZfaJournalStorage (referenced)
   ZfaWalJournal (referenced)
-package:zuraffa_core/src/runtime/context/cost_ledger.dart (^8.0.0-dev.47):
+package:zuraffa_core/src/runtime/context/cost_ledger.dart (^8.0.0-dev.51):
   ZfaCostLedger (referenced)
-package:zuraffa_core/src/runtime/context/zfa_clock.dart (^8.0.0-dev.47):
+package:zuraffa_core/src/runtime/context/zfa_clock.dart (^8.0.0-dev.51):
   ZfaClock (referenced)
-package:zuraffa_core/src/runtime/context/zfa_context.dart (^8.0.0-dev.47):
+package:zuraffa_core/src/runtime/context/zfa_context.dart (^8.0.0-dev.51):
   ZfaContext (referenced)
-package:zuraffa_core/src/runtime/context/zfa_market_context.dart (^8.0.0-dev.47):
+package:zuraffa_core/src/runtime/context/zfa_market_context.dart (^8.0.0-dev.51):
   ZfaMarketContext (referenced)
-package:zuraffa_core/src/runtime/failure/app_failure.dart (^8.0.0-dev.47):
+package:zuraffa_core/src/runtime/failure/app_failure.dart (^8.0.0-dev.51):
   AppFailure (referenced)
-package:zuraffa_core/src/runtime/failure/failure_classifier.dart (^8.0.0-dev.47):
+package:zuraffa_core/src/runtime/failure/failure_classifier.dart (^8.0.0-dev.51):
   ZfaChainedFailureClassifier (referenced)
-package:zuraffa_core/src/runtime/failure/result.dart (^8.0.0-dev.47):
+package:zuraffa_core/src/runtime/failure/result.dart (^8.0.0-dev.51):
   Result (referenced)
-package:zuraffa_core/src/runtime/pipeline/zfa_reaction_bus.dart (^8.0.0-dev.47):
+package:zuraffa_core/src/runtime/pipeline/zfa_reaction_bus.dart (^8.0.0-dev.51):
   ZfaReactionBus (referenced)
-package:zuraffa_core/src/runtime/pipeline/zfa_resilience_middlewares.dart (^8.0.0-dev.47):
+package:zuraffa_core/src/runtime/pipeline/zfa_resilience_middlewares.dart (^8.0.0-dev.51):
   BulkheadMiddleware (referenced)
   CircuitBreakerMiddleware (referenced)
-package:zuraffa_core/src/runtime/signals/zfa_signals.dart (^8.0.0-dev.47):
+package:zuraffa_core/src/runtime/signals/zfa_signals.dart (^8.0.0-dev.51):
   ZfaSignal (referenced)
-package:zuraffa_core/src/runtime/usecase/zfa_usecase.dart (^8.0.0-dev.47):
+package:zuraffa_core/src/runtime/usecase/zfa_usecase.dart (^8.0.0-dev.51):
   ZfaReplayDeclaringIntent (referenced)
   ZfaStreamUseCase (referenced)
   ZfaUseCase (referenced)

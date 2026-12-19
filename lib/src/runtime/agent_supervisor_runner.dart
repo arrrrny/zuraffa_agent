@@ -343,15 +343,59 @@ final class AgentSupervisorRunner {
     }
   }
 
+  /// Projects one turn's ending onto the OS background outcome vocabulary
+  /// (zuraffa_core#412, issue #332).
+  ///
+  /// A completed turn is [ZfaBackgroundRunOutcome.completed]; a lifecycle
+  /// suspension or other cancellation is
+  /// [ZfaBackgroundRunOutcome.checkpointedForForeground] (the checkpoint stays
+  /// for the next foreground open); an [UnauthenticatedFailure] is
+  /// [ZfaBackgroundRunOutcome.requiresUserAuth]; any other failure is
+  /// [ZfaBackgroundRunOutcome.failedRetryable], the only outcome that charges
+  /// the retry budget.
+  static ZfaBackgroundRunOutcome projectRunOutcome(AppFailure? failure) {
+    if (failure == null) return ZfaBackgroundRunOutcome.completed;
+    if (failure is UnauthenticatedFailure) {
+      return ZfaBackgroundRunOutcome.requiresUserAuth;
+    }
+    if (failure is CancelledFailure) {
+      return ZfaBackgroundRunOutcome.checkpointedForForeground;
+    }
+    return ZfaBackgroundRunOutcome.failedRetryable;
+  }
+
+  /// Runs [input] as one supervised turn and answers its projected
+  /// [ZfaBackgroundRunOutcome] instead of throwing.
+  ///
+  /// The park outcomes ([ZfaBackgroundRunOutcome.checkpointedForForeground],
+  /// [ZfaBackgroundRunOutcome.requiresUserAuth]) keep the WAL checkpoint and
+  /// charge no crash toward [restartLimit]: a background wake the OS cut
+  /// short, or a session that needs a login, is not a crash.
+  Future<ZfaBackgroundRunOutcome> runForBackground(Object input) async {
+    try {
+      await run(input);
+      return ZfaBackgroundRunOutcome.completed;
+    } on AppFailure catch (failure) {
+      return projectRunOutcome(failure);
+    }
+  }
+
   /// Records one crash, enforces the restart limit, then recovers safe work.
   ///
   /// A cancelled turn is not a crash: the caller aborted it, so it never
   /// counts toward [restartLimit] (a few user aborts must not halt the run).
+  /// A park outcome ([ZfaBackgroundRunOutcome.parksForForeground]) is not a
+  /// crash either: the checkpoint is flushed and kept for the foreground tier,
+  /// and no restart is charged (issue #332).
   /// Recovery runs before the limit is enforced, so a replay-safe record that
   /// can still commit is never stranded by the halt; when that recovery resets
   /// the count the run continues instead of halting.
   Future<void> _onCrash(AppFailure failure) async {
     if (failure is CancelledFailure) throw failure;
+    if (projectRunOutcome(failure).parksForForeground) {
+      await _journal.flush();
+      throw failure;
+    }
     final crashes = _recordCrash();
     final pending = (await _journal.readUncommitted()).toList()
       ..sort((a, b) => a.sequence.compareTo(b.sequence));

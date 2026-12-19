@@ -257,6 +257,67 @@ void main() {
     });
   });
 
+  group('SecretScrubber.structuredIdentifiersSafe', () {
+    final scrubber = SecretScrubber.structuredIdentifiersSafe();
+
+    test('is the canonical factory and commerceSafe is its alias', () {
+      final commerce = SecretScrubber.commerceSafe();
+      const corpus = [
+        'paid with 4111 1111 1111 1111',
+        'iban DE89 3704 0044 0532 0130 00',
+        'session=abc123def456; path=/',
+        'Authorization: Bearer abcdef1234567890',
+        'CVV: 123',
+        'call +1 (415) 555-2671 now',
+        'barcode 4006381333931',
+        'SKU-12345678',
+        'ORDER-2024-000123456',
+        'plain text with no identifiers',
+      ];
+      for (final payload in corpus) {
+        expect(
+          scrubber.scrub(payload),
+          commerce.scrub(payload),
+          reason: payload,
+        );
+        expect(
+          scrubber.matches(payload),
+          commerce.matches(payload),
+          reason: payload,
+        );
+      }
+    });
+
+    test('redacts structured financial and session identifiers', () {
+      final out = scrubber.scrub(
+        'card 4111 1111 1111 1111 iban DE89 3704 0044 0532 0130 00 '
+        'session=abc123def456 Authorization: Bearer abcdef1234567890',
+      );
+      expect(out, contains('[REDACTED:payment-card]'));
+      expect(out, contains('[REDACTED:iban]'));
+      expect(out, contains('[REDACTED:session-cookie]'));
+      expect(out, contains('[REDACTED:authorization]'));
+      expect(out, isNot(contains('4111 1111 1111 1111')));
+      expect(out, isNot(contains('DE89 3704')));
+      expect(out, isNot(contains('abcdef1234567890')));
+    });
+
+    test(
+      'preserves opaque numeric identifiers (barcodes, SKUs, order ids)',
+      () {
+        for (final id in [
+          '4006381333931',
+          '036000291452',
+          'SKU-12345678',
+          'ORDER-2024-000123456',
+          '1734567890',
+        ]) {
+          expect(scrubber.scrub(id), id, reason: id);
+        }
+      },
+    );
+  });
+
   group('SecretScrubber custom + failure', () {
     test('a custom rule set is applied', () {
       final scrubber = SecretScrubber(
