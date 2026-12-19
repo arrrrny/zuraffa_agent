@@ -48,7 +48,8 @@ public class ZuraffaAgentPlugin: NSObject, FlutterPlugin {
     let query = baseQuery(key: key)
     // Atomic overwrite: update in place, and only add when the item is
     // absent. Delete-then-add destroys the stored secret when the add fails.
-    var status = SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+    let attributesToUpdate: [String: Any] = [kSecValueData as String: data]
+    var status = SecItemUpdate(query as CFDictionary, attributesToUpdate as CFDictionary)
     if status == errSecItemNotFound {
       var attributes = query
       attributes[kSecValueData as String] = data
