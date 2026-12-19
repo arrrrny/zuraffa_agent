@@ -196,6 +196,28 @@ final class _CountingSegment implements ZfaJournalSegment {
   Future<void> close() => _inner.close();
 }
 
+/// A durable segment whose fsync fails: the storage-layer raw error the
+/// background seam must normalize instead of letting it escape.
+final class _BrokenFsyncSegment implements ZfaJournalSegment {
+  final InMemoryJournalSegment _inner = InMemoryJournalSegment();
+
+  @override
+  Future<List<int>> readBytes() => _inner.readBytes();
+
+  @override
+  Future<void> writeBytes(List<int> bytes) => _inner.writeBytes(bytes);
+
+  @override
+  Future<void> appendBytes(List<int> bytes) => _inner.appendBytes(bytes);
+
+  @override
+  Future<void> fsync() async =>
+      throw const FileSystemException('fsync failed: no space left');
+
+  @override
+  Future<void> close() => _inner.close();
+}
+
 void main() {
   test('writes the WAL record before the side effect runs', () async {
     final journal = InMemoryJournalStorage();
@@ -681,6 +703,157 @@ void main() {
       final kinds = recorder.records.map((record) => record.kind).toList();
       expect(kinds, contains(ZfaFlightRecordKind.intent));
       expect(kinds, contains(ZfaFlightRecordKind.failure));
+    });
+  });
+
+  group('background run outcomes', () {
+    test('projects every ending onto ZfaBackgroundRunOutcome', () {
+      expect(
+        AgentSupervisorRunner.projectRunOutcome(null),
+        ZfaBackgroundRunOutcome.completed,
+      );
+      expect(
+        AgentSupervisorRunner.projectRunOutcome(
+          AppFailure.cancelled(message: 'lifecycle'),
+        ),
+        ZfaBackgroundRunOutcome.checkpointedForForeground,
+      );
+      expect(
+        AgentSupervisorRunner.projectRunOutcome(
+          AppFailure.unauthenticated(message: 'session expired'),
+        ),
+        ZfaBackgroundRunOutcome.requiresUserAuth,
+      );
+      expect(
+        AgentSupervisorRunner.projectRunOutcome(
+          AppFailure.network(message: 'blip'),
+        ),
+        ZfaBackgroundRunOutcome.failedRetryable,
+      );
+    });
+
+    test('a completed turn projects completed', () async {
+      final runner = _runner(_sessionStore());
+      expect(
+        await runner.runForBackground('hello'),
+        ZfaBackgroundRunOutcome.completed,
+      );
+    });
+
+    test('auth parks never charge the restart budget', () async {
+      final segment = _CountingSegment();
+      final store = _sessionStore();
+      final runner = _runner(
+        store,
+        journalStorage: JsonlJournalStorage(segment),
+        restartLimit: 1,
+        runTurn: (input) async {
+          throw AppFailure.unauthenticated(message: 'session expired');
+        },
+      );
+
+      for (var turn = 0; turn < 3; turn++) {
+        expect(
+          await runner.runForBackground('turn $turn'),
+          ZfaBackgroundRunOutcome.requiresUserAuth,
+          reason: 'turn $turn',
+        );
+        expect(runner.crashCount, 0, reason: 'turn $turn');
+        expect(_crashCount(store), 0, reason: 'turn $turn');
+      }
+      expect(segment.fsyncs, 3, reason: 'each park checkpoints the WAL');
+    });
+
+    test(
+      'a lifecycle park projects checkpointedForForeground, no charge',
+      () async {
+        final store = _sessionStore();
+        final runner = _runner(store, restartLimit: 1);
+        await runner.suspendForLifecycle();
+
+        expect(
+          await runner.runForBackground('parked'),
+          ZfaBackgroundRunOutcome.checkpointedForForeground,
+        );
+        expect(runner.crashCount, 0);
+        expect(_crashCount(store), 0);
+      },
+    );
+
+    test(
+      'a park survives a supervisor recovery without charging the budget',
+      () async {
+        final storage = InMemoryJournalStorage();
+        final store = _sessionStore();
+        final parked = _runner(
+          store,
+          journalStorage: storage,
+          restartLimit: 1,
+          runTurn: (input) async {
+            throw AppFailure.unauthenticated(message: 'session expired');
+          },
+        );
+        expect(
+          await parked.runForBackground('turn'),
+          ZfaBackgroundRunOutcome.requiresUserAuth,
+        );
+
+        final reopened = _runner(store, journalStorage: storage);
+        await expectLater(
+          reopened.recover(),
+          throwsA(isA<InterruptedFailure>()),
+        );
+        expect(reopened.crashCount, 0);
+        expect(_crashCount(store), 0);
+      },
+    );
+
+    test('a retryable failure still charges the restart budget', () async {
+      final store = _sessionStore();
+      final runner = _runner(
+        store,
+        restartLimit: 1,
+        runTurn: (input) async {
+          throw AppFailure.network(message: 'blip');
+        },
+      );
+
+      expect(
+        await runner.runForBackground('turn'),
+        ZfaBackgroundRunOutcome.failedRetryable,
+      );
+      expect(runner.crashCount, 1);
+    });
+
+    test(
+      'a raw storage error projects an outcome instead of escaping',
+      () async {
+        final runner = _runner(
+          _sessionStore(),
+          journalStorage: JsonlJournalStorage(_BrokenFsyncSegment()),
+          runTurn: (input) async {
+            throw AppFailure.unauthenticated(message: 'session expired');
+          },
+        );
+
+        expect(
+          await runner.runForBackground('turn'),
+          ZfaBackgroundRunOutcome.failedRetryable,
+        );
+      },
+    );
+
+    test('a cancelled turn checkpoints the WAL before rethrowing', () async {
+      final segment = _CountingSegment();
+      final token = CancellationToken()..cancel('user abort');
+      final runner = _runner(
+        _sessionStore(),
+        journalStorage: JsonlJournalStorage(segment),
+        context: ZfaContext.root(cancellation: token),
+      );
+
+      await expectLater(runner.run('hello'), throwsA(isA<CancelledFailure>()));
+      expect(segment.fsyncs, 1, reason: 'the park flushes the checkpoint');
     });
   });
 }

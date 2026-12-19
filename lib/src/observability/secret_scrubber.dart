@@ -7,11 +7,14 @@
 /// PII. A pattern that fails to compile or a scrub that throws surfaces as a
 /// [SecretScrubberError] so the caller can fail closed (FR-003, SC-002).
 ///
-/// [SecretScrubber.commerceSafe] is the variant a commerce host (a merchant
-/// agent, a receipt pipeline) uses: it keeps the same secret rules but its
-/// PII rules are shaped so a barcode, a SKU or an order id is never mistaken
-/// for a phone or a card, while real card numbers, IBANs, session cookies and
-/// `Authorization` headers are still redacted (issue #279).
+/// [SecretScrubber.structuredIdentifiersSafe] is the variant a host that
+/// handles structured identifiers (a merchant agent, a receipt pipeline, a
+/// healthcare or enterprise SaaS payload, a browser agent) uses: it keeps the
+/// same secret rules but its PII rules are shaped so a barcode, a SKU or an
+/// order id is never mistaken for a phone or a card, while real card numbers,
+/// IBANs, session cookies and `Authorization` headers are still redacted
+/// (issue #279). [SecretScrubber.commerceSafe] remains as its alias (issue
+/// #332).
 library;
 
 import '../governance/entities/redaction_rule.dart';
@@ -92,14 +95,14 @@ class SecretScrubber {
   /// still wins on the text it matches.
   static const Set<String> _shadowableDefaults = {'email', 'phone'};
 
-  /// The commerce-safe rule set (issue #279).
+  /// The domain-neutral rule set for structured identifiers (issue #332).
   ///
   /// It starts from the default rules and adds boundary-aware rules for the
-  /// values a commerce payload carries: payment cards (Luhn-checked), CVVs,
-  /// IBANs (mod-97 checked), session cookies, and `Authorization` /
-  /// `Bearer` headers. Its phone rule only matches structured numbers, so an
+  /// values any payload carries: payment cards (Luhn-checked), CVVs, IBANs
+  /// (mod-97 checked), session cookies, and `Authorization` / `Bearer`
+  /// headers. Its phone rule only matches structured numbers, so an
   /// EAN-13/UPC barcode, a numeric SKU or an order id survives untouched.
-  factory SecretScrubber.commerceSafe() => SecretScrubber._(
+  factory SecretScrubber.structuredIdentifiersSafe() => SecretScrubber._(
     rules: [
       ..._baseRules(),
       RedactionRule.fromTrusted(
@@ -139,6 +142,15 @@ class SecretScrubber {
       'iban': _validIban,
     },
   );
+
+  /// The commerce-safe alias of [SecretScrubber.structuredIdentifiersSafe]
+  /// (issue #279).
+  ///
+  /// Kept so existing commerce hosts keep working without a rename; the
+  /// generic validation it applies was never commerce-specific (issue #332),
+  /// so new callers should use the domain-neutral name.
+  factory SecretScrubber.commerceSafe() =>
+      SecretScrubber.structuredIdentifiersSafe();
 
   /// The shared secret/PII rules both factories start from.
   ///
