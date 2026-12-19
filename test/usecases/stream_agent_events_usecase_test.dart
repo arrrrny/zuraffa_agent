@@ -24,6 +24,45 @@ Agent _agent(LoopStreamFn loop) => Agent(
   loopStreamFn: loop,
 );
 
+/// An agent whose listener and run the test drives by hand: the prompt never
+/// settles, and [emit] delivers an event exactly when the test asks for one.
+final class _ControlledAgent extends Agent {
+  _ControlledAgent()
+    : super(
+        model: const Model(
+          provider: 'test',
+          modelId: 'tiny',
+          contextWindow: 1000,
+        ),
+      );
+
+  AgentEventListener? _listener;
+  final Completer<void> _prompt = Completer<void>();
+
+  /// Whether the use case aborted this run.
+  bool aborted = false;
+
+  @override
+  void Function() subscribe(
+    AgentEventListener listener, {
+    void Function()? onCancel,
+  }) {
+    _listener = listener;
+    return () {};
+  }
+
+  @override
+  Future<void> prompt(dynamic input) => _prompt.future;
+
+  @override
+  void abort() {
+    aborted = true;
+  }
+
+  /// Delivers [event] to the subscribed listener, as pi's emit loop would.
+  Future<void> emit(AgentEvent event) async => _listener!(event);
+}
+
 void main() {
   test('streams a turn\'s events and closes when it ends', () async {
     final agent = _agent(({
@@ -70,6 +109,65 @@ void main() {
     await done.future;
     expect(errors, hasLength(1));
     expect(errors.single, isA<CancelledFailure>());
+  });
+
+  test('cancelling the context aborts a stalled turn', () async {
+    final token = CancellationToken();
+    var abortObserved = false;
+    final agent = _agent(({
+      required context,
+      required config,
+      required apiKey,
+      required abortSignal,
+    }) async* {
+      // A stalled provider stream: no event arrives until the abort signal
+      // fires. Only a wired cancellation can complete this future.
+      await abortSignal!.future;
+      abortObserved = true;
+    });
+
+    final errors = <Object>[];
+    final done = Completer<void>();
+    StreamAgentEventsUseCase(agent: agent)
+        .call(_intent(), ZfaContext.root(cancellation: token))
+        .listen((_) {}, onError: errors.add, onDone: done.complete);
+
+    await Future<void>.delayed(Duration.zero);
+    token.cancel('operator stop');
+
+    await done.future.timeout(const Duration(seconds: 5));
+    expect(
+      abortObserved,
+      isTrue,
+      reason: 'the cancelled context must reach the stalled loop as an abort',
+    );
+    expect(errors.single, isA<CancelledFailure>());
+  });
+
+  test('an event arriving after the stream closed is dropped', () async {
+    final agent = _ControlledAgent();
+    final subscription = StreamAgentEventsUseCase(agent: agent)
+        .call(_intent(), ZfaContext.root())
+        .listen((_) {});
+    await subscription.cancel();
+
+    // pi can deliver one last event while the cancellation unwinds; adding it
+    // to the closed controller would throw a StateError into pi's emit loop.
+    await agent.emit(MessageEnd(message: _assistant('late')));
+  });
+
+  test('cancelling the context aborts the agent directly', () async {
+    final token = CancellationToken();
+    final agent = _ControlledAgent();
+    final subscription = StreamAgentEventsUseCase(agent: agent)
+        .call(_intent(), ZfaContext.root(cancellation: token))
+        .listen((_) {}, onError: (_) {});
+
+    token.cancel('operator stop');
+    await Future<void>.delayed(Duration.zero);
+
+    expect(agent.aborted, isTrue);
+    await subscription.cancel();
   });
 
   test(

@@ -565,6 +565,114 @@ void main() {
       expect(calls.single.$2, {'path': 'lib/main.dart', 'limit': 5});
     });
 
+    test('non-positive bounds are rejected before the executor', () async {
+      final calls = <Map<String, Object?>>[];
+      final b = PiToolWireBridge(
+        tools: BuiltinPiUseCaseTools.all(
+          execute: (tool, arguments, ctx) async {
+            calls.add(arguments);
+            return Result<Object?, AppFailure>.ok('done');
+          },
+        ),
+      );
+
+      const cases = <(String, Map<String, Object?>, String)>[
+        ('read', {'path': 'lib/main.dart', 'offset': 0}, '/offset'),
+        ('read', {'path': 'lib/main.dart', 'offset': -1}, '/offset'),
+        ('read', {'path': 'lib/main.dart', 'limit': 0}, '/limit'),
+        ('read', {'path': 'lib/main.dart', 'limit': -1}, '/limit'),
+        ('bash', {'command': 'ls', 'timeout': 0}, '/timeout'),
+        ('bash', {'command': 'ls', 'timeout': -5}, '/timeout'),
+      ];
+
+      for (final (index, (tool, arguments, field)) in cases.indexed) {
+        final id = 'call-bounds-$index';
+        final pending = b.invoke(
+          name: tool,
+          toolCallId: id,
+          arguments: arguments,
+          context: ZfaContext.root(),
+        );
+        // Pre-fix the invalid payload passes decode and parks on approval;
+        // approving lets it reach the executor, which the assertions catch.
+        await Future<void>.delayed(Duration.zero);
+        b.approve(id);
+        final result = await pending;
+
+        expect(result.details.isError, isTrue, reason: '$arguments');
+        expect(_text(result), contains(field), reason: '$arguments');
+      }
+      expect(calls, isEmpty);
+    });
+
+    test('empty path and command are rejected', () async {
+      final calls = <Map<String, Object?>>[];
+      final b = PiToolWireBridge(
+        tools: BuiltinPiUseCaseTools.all(
+          execute: (tool, arguments, ctx) async {
+            calls.add(arguments);
+            return Result<Object?, AppFailure>.ok('done');
+          },
+        ),
+      );
+
+      const cases = <(String, Map<String, Object?>, String)>[
+        ('read', {'path': ''}, '/path'),
+        ('bash', {'command': ''}, '/command'),
+      ];
+
+      for (final (index, (tool, arguments, field)) in cases.indexed) {
+        final id = 'call-empty-$index';
+        final pending = b.invoke(
+          name: tool,
+          toolCallId: id,
+          arguments: arguments,
+          context: ZfaContext.root(),
+        );
+        await Future<void>.delayed(Duration.zero);
+        b.approve(id);
+        final result = await pending;
+
+        expect(result.details.isError, isTrue, reason: '$arguments');
+        expect(_text(result), contains(field), reason: '$arguments');
+      }
+      expect(calls, isEmpty);
+    });
+
+    test('NUL bytes in path and command are rejected', () async {
+      final calls = <Map<String, Object?>>[];
+      final b = PiToolWireBridge(
+        tools: BuiltinPiUseCaseTools.all(
+          execute: (tool, arguments, ctx) async {
+            calls.add(arguments);
+            return Result<Object?, AppFailure>.ok('done');
+          },
+        ),
+      );
+
+      const cases = <(String, Map<String, Object?>, String)>[
+        ('read', {'path': 'lib/\u0000main.dart'}, '/path'),
+        ('bash', {'command': 'ls\u0000rm'}, '/command'),
+      ];
+
+      for (final (index, (tool, arguments, field)) in cases.indexed) {
+        final id = 'call-nul-$index';
+        final pending = b.invoke(
+          name: tool,
+          toolCallId: id,
+          arguments: arguments,
+          context: ZfaContext.root(),
+        );
+        await Future<void>.delayed(Duration.zero);
+        b.approve(id);
+        final result = await pending;
+
+        expect(result.details.isError, isTrue, reason: '$arguments');
+        expect(_text(result), contains(field), reason: '$arguments');
+      }
+      expect(calls, isEmpty);
+    });
+
     test('the catalog mounts side-effecting tools at their risk tier', () {
       final tools = {
         for (final tool in BuiltinPiUseCaseTools.all(
