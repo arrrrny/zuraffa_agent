@@ -254,6 +254,17 @@ final class AgentIsolateWorker {
   final Map<String, ToolExecutionRecord> _lastTools =
       <String, ToolExecutionRecord>{};
 
+  /// The tool call ids the projector wrote since the last broadcast.
+  final Set<String> _dirtyToolIds = <String>{};
+  int _toolRowsExamined = 0;
+
+  /// How many tool rows the last broadcast read from the store.
+  ///
+  /// Diagnostic for the dirty-only contract: the broadcast reads one row per
+  /// changed tool call id, so this stays bounded by the frame's changes and
+  /// never grows with the session's tool history.
+  int get lastBroadcastToolRowsRead => _toolRowsExamined;
+
   Future<void> _sessionTail = Future<void>.value();
   Future<void> _toolTail = Future<void>.value();
   int _inFlight = 0;
@@ -296,6 +307,15 @@ final class AgentIsolateWorker {
       decoder: decodeToolExecutionPatch,
     );
 
+    // Rows already in the store have never been sent (the last-sent map starts
+    // empty), so the first broadcast must still diff them. Seeding once at
+    // start keeps that behaviour while every later frame reads only changes.
+    _dirtyToolIds.addAll(
+      _store
+          .readAll(ToolExecutionRecord.descriptor)
+          .where((record) => record.sessionId == sessionId)
+          .map((record) => record.toolCallId),
+    );
     _projector = PiEventPatchProjector(
       store: _store,
       sessionId: sessionId,
@@ -303,6 +323,7 @@ final class AgentIsolateWorker {
       modelId: modelId,
       providerId: providerId,
       scheduler: _frameScheduler,
+      onToolChanged: _dirtyToolIds.add,
     );
     _lastSession = _seedDocument();
     _unsubscribe = _agent.subscribe((event) {
@@ -492,26 +513,32 @@ final class AgentIsolateWorker {
       }
     }
 
-    final tools =
-        _store
-            .readAll(ToolExecutionRecord.descriptor)
-            .where((record) => record.sessionId == sessionId)
-            .toList()
-          ..sort((a, b) => a.toolCallId.compareTo(b.toolCallId));
-    for (final tool in tools) {
-      final previous = _lastTools[tool.toolCallId];
+    // Dirty-only: the projector reports every row it wrote, so this reads one
+    // row per change instead of the session's whole tool table, sorted, per
+    // frame. The ids are sorted so the patch order stays deterministic.
+    final dirty = _dirtyToolIds.toList()..sort();
+    _dirtyToolIds.clear();
+    _toolRowsExamined = 0;
+    for (final toolCallId in dirty) {
+      _toolRowsExamined++;
+      final tool = _store.read(
+        ToolExecutionRecord.descriptor,
+        <String, Object?>{'sessionId': sessionId, 'toolCallId': toolCallId},
+      );
+      if (tool == null) continue;
+      final previous = _lastTools[toolCallId];
       final diff = previous == null
-          ? ToolExecutionRecordPatch.diff(_emptyTool(tool.toolCallId), tool)
+          ? ToolExecutionRecordPatch.diff(_emptyTool(toolCallId), tool)
           : ToolExecutionRecordPatch.diff(previous, tool);
       if (diff.isEmpty) continue;
-      _lastTools[tool.toolCallId] = tool;
+      _lastTools[toolCallId] = tool;
       // The host resolves the row's composite key from the patch itself, so
       // every tool patch carries its principal key fields.
       _enqueueTool(
         diff.compose(
           ToolExecutionRecordPatch()
               .withSessionId(sessionId)
-              .withToolCallId(tool.toolCallId),
+              .withToolCallId(toolCallId),
         ),
       );
     }

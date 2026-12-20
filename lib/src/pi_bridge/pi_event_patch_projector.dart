@@ -93,6 +93,7 @@ final class PiEventPatchProjector {
     this.frameBudget = const Duration(milliseconds: 16),
     PiProjectorScheduler? scheduler,
     PiCostEstimator? costEstimator,
+    this.onToolChanged,
   }) : _scheduler = scheduler ?? _timerScheduler,
        _costEstimator = costEstimator ?? _zeroCost {
     _seed();
@@ -114,6 +115,13 @@ final class PiEventPatchProjector {
 
   /// How long a burst may accumulate before its composed patch is written.
   final Duration frameBudget;
+
+  /// Called with a tool call id every time that row is written to the store.
+  ///
+  /// The isolate worker keeps a dirty set from it, so a broadcast diffs only
+  /// the rows that changed instead of reading, filtering and sorting the
+  /// session's whole tool history on every frame.
+  final void Function(String toolCallId)? onToolChanged;
 
   final ZfaStore _store;
   final PiProjectorScheduler _scheduler;
@@ -224,6 +232,7 @@ final class PiEventPatchProjector {
     _pendingToolStarts.clear();
     for (final entry in starts) {
       _store.upsert(ToolExecutionRecord.descriptor, entry.value);
+      onToolChanged?.call(entry.key);
     }
 
     final patches = List<MapEntry<String, ToolExecutionRecordPatch>>.of(
@@ -236,6 +245,7 @@ final class PiEventPatchProjector {
         _toolKey(sessionId, entry.key),
         entry.value,
       );
+      onToolChanged?.call(entry.key);
     }
     _tools.value = _readTools();
   }

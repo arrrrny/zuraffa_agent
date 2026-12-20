@@ -514,4 +514,42 @@ void main() {
     expect(error, isA<AppFailure>());
     await rig.host.close();
   });
+
+  test('a broadcast diffs only the tool rows that changed', () async {
+    final controller = StreamController<AgentEvent>();
+    final agent = Agent(streamFn: (context, config) => controller.stream);
+    final rig = await _startWorker(agent);
+    final run = rig.host.prompt('go');
+
+    for (var i = 0; i < 12; i++) {
+      controller.add(
+        ToolExecutionStart(
+          toolCallId: 't$i',
+          toolName: 'search',
+          args: const <String, dynamic>{'q': 'x'},
+        ),
+      );
+      controller.add(
+        ToolExecutionEnd(
+          toolCallId: 't$i',
+          toolName: 'search',
+          args: const <String, dynamic>{},
+          result: 'r$i',
+          isError: false,
+        ),
+      );
+      await pumpEventQueue();
+      // The tool table now holds i + 1 historical rows, yet one broadcast
+      // reads exactly the one row the projector touched.
+      expect(
+        rig.workerStore.readAll(ToolExecutionRecord.descriptor),
+        hasLength(i + 1),
+      );
+      expect(rig.worker.lastBroadcastToolRowsRead, 1);
+    }
+
+    await controller.close();
+    await run;
+    await rig.host.close();
+  });
 }

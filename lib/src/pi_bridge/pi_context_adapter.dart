@@ -46,6 +46,17 @@ import 'package:zuraffa_core/zuraffa_core.dart'
 import '../runtime/market_context.dart';
 import '../observability/agent_xray.dart';
 
+/// How many message snapshots [PiContextAdapter] retains for exactly-once
+/// accounting.
+///
+/// Bounded on purpose: the map exists to recognise a replayed or coalesced
+/// snapshot of the recent stream, and an unbounded one grows with every
+/// message a long session ever saw. The newest ids win; the cumulative
+/// counters ([PiContextAdapter.recordedTokens], [PiContextAdapter.recordedUsd])
+/// are scalars and are never evicted. A replay of an id older than this window
+/// is charged again, which is the accepted cost of a fixed footprint.
+const int piContextMessageRetention = 1024;
+
 /// Per-token USD rates that price pi [Usage].
 ///
 /// pi's Dart port reports token counts only, so a host that wants a monetary
@@ -123,7 +134,9 @@ class PiContextAdapter {
   /// [onAbort] is the abort sink (typically `agent.abort`). [cost] prices
   /// usage when no explicit USD cost is supplied. [maxTokenBudget] and
   /// [maxUsdBudget] bound one turn independently of the ledger's own limits;
-  /// [beginTurn] opens the next window. [now] is the clock deadline checks
+  /// [beginTurn] opens the next window. Both must be positive when supplied
+  /// ([ArgumentError] otherwise): a zero or negative bound would otherwise
+  /// silently disable enforcement. [now] is the clock deadline checks
   /// read (defaults to the context's [ZfaContext.clock]), and
   /// [deadlineScheduler] schedules the deadline abort.
   PiContextAdapter({
@@ -135,6 +148,20 @@ class PiContextAdapter {
     DateTime Function()? now,
     PiDeadlineScheduler deadlineScheduler = const TimerPiDeadlineScheduler(),
   }) {
+    if (maxTokenBudget != null && maxTokenBudget <= 0) {
+      throw ArgumentError.value(
+        maxTokenBudget,
+        'maxTokenBudget',
+        'must be positive: a non-positive budget cannot be enforced',
+      );
+    }
+    if (maxUsdBudget != null && maxUsdBudget <= 0) {
+      throw ArgumentError.value(
+        maxUsdBudget,
+        'maxUsdBudget',
+        'must be positive: a non-positive budget cannot be enforced',
+      );
+    }
     _context = context;
     _onAbort = onAbort;
     _cost = cost;
@@ -310,10 +337,17 @@ class PiContextAdapter {
     final deltaTokens = math.max(0, tokens - (previous?.tokens ?? 0));
     final deltaUsd = math.max(0.0, usd - (previous?.usd ?? 0.0));
     final requests = previous == null ? 1 : 0;
-    _messages[messageId] = _MessageSpend(
-      tokens: math.max(tokens, previous?.tokens ?? 0),
-      usd: math.max(usd, previous?.usd ?? 0.0),
-    );
+    // Re-insert so the just-written id is the newest, then evict the oldest
+    // beyond the retention window: bounded memory, unchanged totals.
+    _messages
+      ..remove(messageId)
+      ..[messageId] = _MessageSpend(
+        tokens: math.max(tokens, previous?.tokens ?? 0),
+        usd: math.max(usd, previous?.usd ?? 0.0),
+      );
+    while (_messages.length > piContextMessageRetention) {
+      _messages.remove(_messages.keys.first);
+    }
     if (deltaTokens == 0 && deltaUsd == 0 && requests == 0) return;
 
     _turnTokens += deltaTokens;
@@ -394,8 +428,10 @@ class PiContextAdapter {
   bool _overTurnBudget() {
     final maxTokens = _maxTokenBudget;
     final maxUsd = _maxUsdBudget;
-    return (maxTokens != null && maxTokens > 0 && _turnTokens >= maxTokens) ||
-        (maxUsd != null && maxUsd > 0 && _turnUsd >= maxUsd);
+    // The constructor rejects non-positive budgets, so a supplied bound is
+    // always enforced.
+    return (maxTokens != null && _turnTokens >= maxTokens) ||
+        (maxUsd != null && _turnUsd >= maxUsd);
   }
 
   /// Every token the provider can bill: fresh input, output, cache reads and

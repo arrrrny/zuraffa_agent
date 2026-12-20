@@ -427,4 +427,63 @@ void main() {
     );
     expect(jsonDecode(answer!)['error'], contains('unknown method'));
   });
+
+  test('pending approvals are bounded by the retention constant', () {
+    AgentXray.attach();
+    for (var i = 0; i < agentXrayRetention + 8; i++) {
+      AgentXray.noteApprovalRequested(
+        toolName: 'tool-$i',
+        tier: 'low',
+        deadline: Duration.zero,
+      );
+    }
+
+    final approvals = XrayTestClient.inProcess().approvals();
+    expect(approvals, hasLength(agentXrayRetention));
+    expect(approvals.first['toolName'], 'tool-8');
+    expect(approvals.last['toolName'], 'tool-${agentXrayRetention + 7}');
+  });
+
+  test('open streams are bounded by the retention constant', () {
+    AgentXray.attach();
+    final xray = XrayTestClient.inProcess();
+    final streamIds = <String>[
+      for (var i = 0; i < agentXrayRetention + 8; i++) xray.openStream(),
+    ];
+
+    // The oldest cursors were evicted; the newest are still live.
+    expect(xray.cancelStream(streamIds.first), isFalse);
+    expect(xray.cancelStream(streamIds[8]), isTrue);
+    expect(xray.cancelStream(streamIds.last), isTrue);
+  });
+
+  test('tool and approval payloads are scrubbed before retention', () {
+    const secret = 'sk-ant-abcdefghijklmnopqrstuvwx';
+    AgentXray.attach(sessionId: 's1');
+    AgentXray.noteTool(
+      ToolExecutionRecord.fromTrusted(
+        sessionId: 's1',
+        toolCallId: 't1',
+        toolName: 'search',
+        arguments: const <String, Object?>{'apiKey': secret},
+        output: 'token=$secret',
+        isError: false,
+        turnIndex: 1,
+      ),
+    );
+    AgentXray.noteApprovalRequested(
+      toolName: 'deploy',
+      tier: 'high',
+      deadline: Duration.zero,
+      args: const <String, Object?>{'apiKey': secret},
+    );
+
+    final xray = XrayTestClient.inProcess();
+    final tool = jsonEncode(xray.tools().single);
+    expect(tool, isNot(contains(secret)));
+    expect(tool, contains('[REDACTED:anthropic-api-key]'));
+    final approval = jsonEncode(xray.approvals().single);
+    expect(approval, isNot(contains(secret)));
+    expect(approval, contains('[REDACTED:anthropic-api-key]'));
+  });
 }
