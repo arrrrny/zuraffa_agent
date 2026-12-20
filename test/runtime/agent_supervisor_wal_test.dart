@@ -218,6 +218,38 @@ final class _BrokenFsyncSegment implements ZfaJournalSegment {
   Future<void> close() => _inner.close();
 }
 
+/// A storage that counts full-WAL reads: `readAll()` is the linear scan the
+/// runner must not pay on every crash/check.
+final class _CountingReadStorage implements ZfaJournalStorage {
+  final InMemoryJournalStorage _inner = InMemoryJournalStorage();
+  int readAllCalls = 0;
+
+  @override
+  Future<void> append(ZfaWalRecord record) => _inner.append(record);
+
+  @override
+  Future<void> markCommitted(
+    String recordId, {
+    Map<String, Object?>? commitMetadata,
+  }) => _inner.markCommitted(recordId, commitMetadata: commitMetadata);
+
+  @override
+  Future<List<ZfaWalRecord>> readUncommitted() => _inner.readUncommitted();
+
+  @override
+  Future<List<ZfaWalRecord>> readAll() {
+    readAllCalls++;
+    return _inner.readAll();
+  }
+
+  @override
+  Future<void> compactThrough(int sequenceNumber) =>
+      _inner.compactThrough(sequenceNumber);
+
+  @override
+  Future<int> maxSequence() => _inner.maxSequence();
+}
+
 void main() {
   test('writes the WAL record before the side effect runs', () async {
     final journal = InMemoryJournalStorage();
@@ -854,6 +886,135 @@ void main() {
 
       await expectLater(runner.run('hello'), throwsA(isA<CancelledFailure>()));
       expect(segment.fsyncs, 1, reason: 'the park flushes the checkpoint');
+    });
+  });
+
+  group('crash and restart integrity', () {
+    test('a failure recovery cannot commit is rethrown', () async {
+      final runner = _runner(_sessionStore());
+
+      await expectLater(
+        runner.supervise(
+          intentName: 'steer_agent',
+          wirePayload: const <String, Object?>{'broken': true},
+          decodeIntent: (wire) =>
+              throw AppFailure.unexpected(message: 'cannot rehydrate'),
+          sideEffect: (intent) async {},
+        ),
+        throwsA(
+          isA<UnexpectedFailure>().having(
+            (failure) => failure.message,
+            'message',
+            contains('cannot rehydrate'),
+          ),
+        ),
+      );
+      expect(runner.crashCount, 1);
+    });
+
+    test('an UnauthenticatedFailure is not retried', () async {
+      var calls = 0;
+      final runner = _runner(
+        _sessionStore(),
+        retryAttempts: 3,
+        runTurn: (input) async {
+          calls++;
+          // A provider mapper may classify an expired credential as retryable;
+          // the park outcome must still win.
+          throw UnauthenticatedFailure.fromTrusted(
+            message: 'session expired',
+            isRetryable: true,
+          );
+        },
+      );
+
+      await expectLater(
+        runner.run('hello'),
+        throwsA(isA<UnauthenticatedFailure>()),
+      );
+      expect(calls, 1, reason: 'a park outcome consumes no retry');
+    });
+
+    test('a runner resumes its turn index from the persisted count', () async {
+      final storage = InMemoryJournalStorage();
+      final store = _sessionStore();
+      store.patch(
+        AgentSessionDocument.descriptor,
+        _sessionId,
+        AgentSessionDocumentPatch().withTurnCount(3),
+      );
+
+      await _runner(store, journalStorage: storage).run('hello');
+
+      final records = await storage.readAll();
+      expect(records.single.wirePayload['turnIndex'], 4);
+    });
+
+    test('a restarted runner does not reuse a pending turn index', () async {
+      final storage = InMemoryJournalStorage();
+      final store = _sessionStore();
+      final crashing = _runner(
+        store,
+        journalStorage: storage,
+        runTurn: (input) async {
+          throw AppFailure.unexpected(message: 'crash');
+        },
+      );
+
+      await expectLater(
+        crashing.run('hello'),
+        throwsA(isA<InterruptedFailure>()),
+      );
+      final pending = await storage.readUncommitted();
+      expect(pending.single.wirePayload['turnIndex'], 1);
+
+      await _runner(store, journalStorage: storage).run('again');
+
+      final committed = (await storage.readAll()).where(
+        (record) => record.status == ZfaWalStatus.committed,
+      );
+      expect(
+        committed.single.wirePayload['turnIndex'],
+        2,
+        reason: 'the pending turn 1 is not reused',
+      );
+    });
+
+    test('reset and compaction avoid full-WAL scans', () async {
+      final storage = _CountingReadStorage();
+      final store = _sessionStore(crashCount: 2);
+      final runner = _runner(
+        store,
+        journalStorage: storage,
+        compactionThreshold: 2,
+      );
+
+      await runner.run('one');
+      await runner.run('two');
+
+      expect(_crashCount(store), 0, reason: 'the receipt read back committed');
+      expect(storage.readAllCalls, 0, reason: 'no full-WAL linear scan');
+    });
+
+    test('a recovered crash avoids a full-WAL scan', () async {
+      final storage = _CountingReadStorage();
+      final runner = _runner(_sessionStore(), journalStorage: storage);
+      var calls = 0;
+
+      await runner.supervise(
+        intentName: 'steer_agent',
+        wirePayload: _steerPayload(),
+        decodeIntent: _decodeSteerDeclaringReplay,
+        sideEffect: (intent) async {
+          calls++;
+          if (calls == 1) {
+            throw AppFailure.unexpected(message: 'crashed once');
+          }
+        },
+      );
+
+      expect(calls, 2, reason: 'the safe record replayed once');
+      expect(storage.readAllCalls, 0, reason: 'the reset reads pending only');
     });
   });
 }
