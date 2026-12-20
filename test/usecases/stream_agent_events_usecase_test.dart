@@ -126,11 +126,14 @@ void main() {
       abortObserved = true;
     });
 
-    final errors = <Object>[];
     final done = Completer<void>();
+    // Listen on execute() directly: the kernel's call() already cancels the
+    // upstream subscription, which reaches the controller's onCancel abort.
+    // Bypassing it leaves only the new ctx.cancellation wiring able to abort,
+    // so this test goes red when that wiring is removed.
     StreamAgentEventsUseCase(agent: agent)
-        .call(_intent(), ZfaContext.root(cancellation: token))
-        .listen((_) {}, onError: errors.add, onDone: done.complete);
+        .execute(_intent(), ZfaContext.root(cancellation: token))
+        .listen((_) {}, onError: (_) {}, onDone: done.complete);
 
     await Future<void>.delayed(Duration.zero);
     token.cancel('operator stop');
@@ -141,7 +144,6 @@ void main() {
       isTrue,
       reason: 'the cancelled context must reach the stalled loop as an abort',
     );
-    expect(errors.single, isA<CancelledFailure>());
   });
 
   test('an event arriving after the stream closed is dropped', () async {
@@ -159,8 +161,11 @@ void main() {
   test('cancelling the context aborts the agent directly', () async {
     final token = CancellationToken();
     final agent = _ControlledAgent();
+    // execute() directly, not call(): the kernel's upstream-subscription
+    // cancel already aborts through onCancel, so only the direct
+    // ctx.cancellation wiring is observable here.
     final subscription = StreamAgentEventsUseCase(agent: agent)
-        .call(_intent(), ZfaContext.root(cancellation: token))
+        .execute(_intent(), ZfaContext.root(cancellation: token))
         .listen((_) {}, onError: (_) {});
 
     token.cancel('operator stop');
