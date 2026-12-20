@@ -231,6 +231,9 @@ jobs:
       - name: Pub get
         working-directory: packages/zuraffa_agent_workspace
         run: flutter pub get --enforce-lockfile
+      - name: Analyze
+        working-directory: packages/zuraffa_agent_workspace
+        run: dart analyze --fatal-infos
       - name: Test
         working-directory: packages/zuraffa_agent_workspace
         # Fleet guard (AGENTS.md): cap test concurrency at 2.
@@ -241,6 +244,9 @@ jobs:
       - name: Verification pub get
         working-directory: packages/zuraffa_agent_verification
         run: flutter pub get --enforce-lockfile
+      - name: Verification analyze
+        working-directory: packages/zuraffa_agent_verification
+        run: dart analyze --fatal-infos
       - name: Verification tests
         working-directory: packages/zuraffa_agent_verification
         # Fleet guard (AGENTS.md): cap test concurrency at 2.
@@ -280,7 +286,7 @@ jobs:
           for p in zuraffa_agent_platform_interface zuraffa_agent_android \
                    zuraffa_agent_ios zuraffa_agent_macos; do
             echo "::group::$p"
-            ( cd "$p" && flutter analyze && flutter test --concurrency=2 )
+            ( cd "$p" && dart analyze --fatal-infos && flutter test --concurrency=2 )
             echo "::endgroup::"
           done
 

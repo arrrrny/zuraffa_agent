@@ -70,17 +70,19 @@ final class StreamAgentEventsUseCase
       onListen: () {
         unawaited(ctx.cancellation.onCancel.then((_) => onContextCancelled()));
         unsubscribe = agent.subscribe(addEvent);
-        agent
-            .prompt(intent.prompt)
-            .then(
-              (_) => close(),
-              onError: (Object error, StackTrace stackTrace) async {
-                if (!controller.isClosed) {
-                  controller.addError(error, stackTrace);
-                }
-                await close();
-              },
-            );
+        unawaited(
+          agent
+              .prompt(intent.prompt)
+              .then(
+                (_) => close(),
+                onError: (Object error, StackTrace stackTrace) async {
+                  if (!controller.isClosed) {
+                    controller.addError(error, stackTrace);
+                  }
+                  await close();
+                },
+              ),
+        );
       },
       onCancel: () {
         if (closed) return;

@@ -143,7 +143,7 @@ void main() {
       );
       final add = _tool(
         'add',
-        run: (params) async => '${params['a'] + params['b']}',
+        run: (params) async => '${(params['a'] as int) + (params['b'] as int)}',
       );
 
       final events = await turnLoop(

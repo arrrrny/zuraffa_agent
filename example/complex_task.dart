@@ -9,6 +9,7 @@
 //   dart run example/complex_task.dart
 //
 // Set KEEP_WORKSPACE=1 to keep the scratch directory after the run.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -154,8 +155,8 @@ Future<Result<Object?, AppFailure>> _execute(
             .timeout(
               const Duration(seconds: 5),
               onTimeout: () {
-                outSub.cancel();
-                errSub.cancel();
+                unawaited(outSub.cancel());
+                unawaited(errSub.cancel());
                 return const <void>[];
               },
             );

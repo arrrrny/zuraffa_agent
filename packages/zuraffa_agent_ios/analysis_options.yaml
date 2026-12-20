@@ -1,0 +1,14 @@
+# Standalone analysis for this Flutter plugin (issue #348): the root
+# analysis_options.yaml excludes packages/**, so every federated member
+# carries the same strict type checks and lint set in its own analyzer
+# context.
+include: package:lints/recommended.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    - ios/**
+  language:
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true

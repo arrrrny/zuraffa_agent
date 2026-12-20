@@ -1,0 +1,13 @@
+# Standalone analysis for this Flutter verification workspace (issue #348):
+# the root analysis_options.yaml excludes packages/**, so every subpackage
+# carries the same strict type checks and lint set in its own analyzer
+# context.
+include: package:lints/recommended.yaml
+
+analyzer:
+  exclude:
+    - build/**
+  language:
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true

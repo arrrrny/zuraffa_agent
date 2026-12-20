@@ -37,13 +37,9 @@ final class _Peer {
         );
   }
 
-  static Future<_Peer> connect(AgentDaemonServer server) async {
-    final socket = await Socket.connect(
-      InternetAddress.loopbackIPv4,
-      server.boundPort,
-    );
-    return _Peer._(socket);
-  }
+  static Future<_Peer> connect(AgentDaemonServer server) async => _Peer._(
+    await Socket.connect(InternetAddress.loopbackIPv4, server.boundPort),
+  );
 
   final Socket socket;
   late final StreamSubscription<String> _subscription;
@@ -371,12 +367,13 @@ void main() {
       // commands before its worker and store exist.
       for (var attempt = 0; ; attempt++) {
         try {
-          final socket = await Socket.connect(
-            InternetAddress.loopbackIPv4,
-            port,
-            timeout: const Duration(milliseconds: 200),
+          peer = _Peer._(
+            await Socket.connect(
+              InternetAddress.loopbackIPv4,
+              port,
+              timeout: const Duration(milliseconds: 200),
+            ),
           );
-          peer = _Peer._(socket);
           break;
         } on SocketException {
           if (attempt > 100) rethrow;

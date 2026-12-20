@@ -81,9 +81,11 @@ final class AgentDaemonClient<T> {
         'must be positive',
       );
     }
-    final socket = await Socket.connect(host, port, timeout: timeout);
+    // The client owns the socket: it is closed by [AgentDaemonClient.close]
+    // (or destroyed by the connection-loss path), so it escapes this function
+    // by design instead of being closed here.
     final client = AgentDaemonClient<T>._(
-      socket,
+      await Socket.connect(host, port, timeout: timeout),
       decoder,
       entity: entity,
       emptyPatch: emptyPatch,

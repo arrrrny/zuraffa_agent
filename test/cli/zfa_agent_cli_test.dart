@@ -883,6 +883,7 @@ void main() {
 
       var closed = false;
       final second = await Socket.connect('127.0.0.1', capped.boundPort);
+      addTearDown(second.destroy);
       second.listen(
         (_) {},
         onDone: () => closed = true,
