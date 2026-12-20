@@ -11,7 +11,9 @@ library;
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
+import 'package:crypto/crypto.dart';
 import 'package:pi/pi.dart';
 import 'package:zuraffa_core/zuraffa_core.dart';
 
@@ -122,39 +124,84 @@ class LegacySessionMigrator {
       return _report(parsed: parsed, mapping: mapping, alreadyMigrated: true);
     }
 
-    final temp = File('$targetPath.migrating');
-    // A stale temp file is the fingerprint of a crash mid-write: discard it.
-    if (temp.existsSync()) await temp.delete();
+    await File(targetPath).parent.create(recursive: true);
+    final temp = _stagedTempFile();
+    // A stale temp file from the retired fixed-path staging is the
+    // fingerprint of a crash mid-write: discard it.
+    final legacyTemp = File('$targetPath.migrating');
+    if (await legacyTemp.exists()) await legacyTemp.delete();
 
-    final storage = JsonlSessionStorage(temp.path);
-    await storage.init();
     try {
-      for (final entry in mapping.entries) {
-        await storage.appendEntry(entry);
+      final storage = JsonlSessionStorage(temp.path);
+      await storage.init();
+      try {
+        for (final entry in mapping.entries) {
+          await storage.appendEntry(entry);
+        }
+        await storage.setLeafId(mapping.activeLeafId);
+      } finally {
+        await storage.close();
       }
-      await storage.setLeafId(mapping.activeLeafId);
-    } finally {
-      await storage.close();
-    }
 
-    // Verify the staged tree before it becomes visible under the real name.
-    final staged = JsonlSessionStorage(temp.path);
-    await staged.init();
-    final stagedIds = (await staged.loadEntries())
-        .map((entry) => entry.id)
-        .toList(growable: false);
-    await staged.close();
-    if (!_sameIds(stagedIds, expectedIds)) {
-      await temp.delete();
-      throw StateError(
-        'staged pi tree is incomplete: expected ${expectedIds.length} '
-        'entries, found ${stagedIds.length}',
-      );
-    }
+      // Verify the staged tree before it becomes visible under the real name.
+      final staged = JsonlSessionStorage(temp.path);
+      await staged.init();
+      final stagedIds = (await staged.loadEntries())
+          .map((entry) => entry.id)
+          .toList(growable: false);
+      await staged.close();
+      if (!_sameIds(stagedIds, expectedIds)) {
+        throw StateError(
+          'staged pi tree is incomplete: expected ${expectedIds.length} '
+          'entries, found ${stagedIds.length}',
+        );
+      }
 
-    await temp.rename(targetPath);
+      await _replaceTarget(temp);
+    } on Object {
+      // The staging path is unique to this invocation, so nothing else can
+      // own it: a failed or killed run must not leave it behind to accumulate.
+      if (await temp.exists()) await temp.delete();
+      rethrow;
+    }
 
     return _report(parsed: parsed, mapping: mapping, alreadyMigrated: false);
+  }
+
+  /// A staging path unique to this invocation.
+  ///
+  /// Concurrent migrations of one target must never stage into the same
+  /// file: they would interleave their entries and corrupt each other.
+  File _stagedTempFile() => File(
+    '$targetPath.migrating.$pid.${_stagedCounter++}.${_stagedRandom.nextInt(1 << 32)}',
+  );
+
+  /// Moves [staged] over the target, replacing an existing file.
+  ///
+  /// POSIX `rename` replaces the target atomically. Windows refuses to rename
+  /// onto an existing file, so there the old target is moved aside first and
+  /// restored if the swap fails.
+  Future<void> _replaceTarget(File staged) async {
+    final target = File(targetPath);
+    try {
+      await staged.rename(target.path);
+      return;
+    } on FileSystemException {
+      if (!await target.exists()) rethrow;
+    }
+    final backup = File('${target.path}.replaced.$pid.${_stagedCounter++}');
+    await target.rename(backup.path);
+    try {
+      await staged.rename(target.path);
+    } on Object {
+      await backup.rename(target.path);
+      rethrow;
+    }
+    try {
+      await backup.delete();
+    } on FileSystemException {
+      // The target is already the migrated tree; cleanup is best effort.
+    }
   }
 
   LegacySessionMigrationReport _report({
@@ -180,10 +227,10 @@ class LegacySessionMigrator {
     String fingerprint,
   ) async {
     final target = File(targetPath);
-    if (!target.existsSync()) return false;
+    if (!await target.exists()) return false;
     final storage = JsonlSessionStorage(targetPath);
-    await storage.init();
     try {
+      await storage.init();
       final entries = await storage.loadEntries();
       CustomEntry? marker;
       for (final entry in entries.whereType<CustomEntry>()) {
@@ -197,11 +244,20 @@ class LegacySessionMigrator {
       }
       final ids = entries.map((entry) => entry.id).toList(growable: false);
       return _sameIds(ids, expectedIds);
+    } on Object {
+      // A corrupt or truncated target is not current: rewrite it.
+      return false;
     } finally {
       await storage.close();
     }
   }
 }
+
+/// Distinguishes staged temp files of concurrent migrations in one process.
+int _stagedCounter = 0;
+
+/// Distinguishes staged temp files across processes that reuse a pid.
+final Random _stagedRandom = Random();
 
 /// Projects a migrated pi tree into [store] with [PiSessionSync].
 ///
@@ -233,18 +289,11 @@ Future<AgentSessionDocument> projectMigratedSession({
   }
 }
 
-/// Deterministic 32-bit FNV-1a over [bytes], as 8 hex chars.
+/// SHA-256 of [bytes], as 64 hex chars.
 ///
 /// Identity for idempotency only (is this target the migration of this
 /// source?) — not a security hash.
-String _fingerprint(List<int> bytes) {
-  var hash = 0x811c9dc5;
-  for (final byte in bytes) {
-    hash ^= byte;
-    hash = (hash * 0x01000193) & 0xFFFFFFFF;
-  }
-  return hash.toRadixString(16).padLeft(8, '0');
-}
+String _fingerprint(List<int> bytes) => sha256.convert(bytes).toString();
 
 bool _sameIds(List<String> actual, List<String> expected) {
   if (actual.length != expected.length) return false;

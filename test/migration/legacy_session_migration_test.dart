@@ -3,6 +3,7 @@ library;
 
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:test/test.dart';
 import 'package:zuraffa_core/zuraffa_core.dart';
 import 'package:zuraffa_agent/zuraffa_agent.dart';
@@ -606,6 +607,111 @@ void main() {
 
       expect(report.sourceSchemaVersion, 1);
       expect(report.activeLeafId, 'u1');
+    });
+
+    test('missing target parent directories are created', () async {
+      final source = await writeSource();
+      final target = '${dir.path}/nested/deeper/pi.jsonl';
+
+      final report = await LegacySessionMigrator(
+        sourcePath: source.path,
+        targetPath: target,
+      ).run();
+
+      expect(report.alreadyMigrated, isFalse);
+      expect(File(target).existsSync(), isTrue);
+    });
+
+    test('a corrupt target is replaced instead of thrown on', () async {
+      final source = await writeSource();
+      final target = File('${dir.path}/pi.jsonl');
+      // Invalid UTF-8: the target cannot be decoded as a pi tree at all.
+      await target.writeAsBytes([0xff, 0xfe, 0x00, 0x81, 0x82]);
+
+      final report = await LegacySessionMigrator(
+        sourcePath: source.path,
+        targetPath: target.path,
+      ).run();
+
+      expect(report.alreadyMigrated, isFalse);
+      final storage = JsonlSessionStorage(target.path);
+      await storage.init();
+      final ids = (await storage.loadEntries()).map((entry) => entry.id);
+      await storage.close();
+      expect(ids, containsAll(_legacyIds));
+    });
+
+    test('concurrent migrations do not corrupt the target', () async {
+      final source = await writeSource();
+      final target = '${dir.path}/pi.jsonl';
+      final migrator = LegacySessionMigrator(
+        sourcePath: source.path,
+        targetPath: target,
+      );
+
+      await Future.wait([migrator.run(), migrator.run()]);
+
+      final storage = JsonlSessionStorage(target);
+      await storage.init();
+      final ids = (await storage.loadEntries()).map((entry) => entry.id);
+      await storage.close();
+      expect(ids.first, startsWith('zuraffa-migration-'));
+      expect(ids, containsAll(_legacyIds));
+      final staged = dir.listSync().whereType<File>().where(
+        (file) => file.path.contains('.migrating'),
+      );
+      expect(
+        staged,
+        isEmpty,
+        reason: 'each run owns and removes its temp file',
+      );
+    });
+
+    test('a failed run removes its unique staging file', () async {
+      final source = await writeSource();
+      // A directory at the target path makes the final rename fail after the
+      // staged tree was written and verified.
+      final target = Directory('${dir.path}/pi.jsonl')..createSync();
+
+      await expectLater(
+        LegacySessionMigrator(
+          sourcePath: source.path,
+          targetPath: target.path,
+        ).run(),
+        throwsA(isA<FileSystemException>()),
+      );
+
+      final staged = dir.listSync().whereType<File>().where(
+        (file) => file.path.contains('.migrating'),
+      );
+      expect(
+        staged,
+        isEmpty,
+        reason: 'a failed run owns and removes its temp file',
+      );
+    });
+
+    test('the provenance fingerprint is a SHA-256 of the source', () async {
+      final source = await writeSource();
+      final target = '${dir.path}/pi.jsonl';
+      await LegacySessionMigrator(
+        sourcePath: source.path,
+        targetPath: target,
+      ).run();
+
+      final storage = JsonlSessionStorage(target);
+      await storage.init();
+      final marker = (await storage.loadEntries())
+          .whereType<CustomEntry>()
+          .firstWhere((entry) => entry.customType == migrationMarkerType);
+      await storage.close();
+
+      final fingerprint = marker.data!['sourceFingerprint'] as String;
+      expect(fingerprint, matches(RegExp(r'^[0-9a-f]{64}$')));
+      expect(
+        fingerprint,
+        sha256.convert(await source.readAsBytes()).toString(),
+      );
     });
   });
 

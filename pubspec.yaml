@@ -39,6 +39,9 @@ environment:
   flutter: ">=3.47.0"
 
 dependencies:
+  # The session lock's filename suffix and the migration provenance
+  # fingerprint are SHA-256 digests (issue #344).
+  crypto: ^3.0.8
   # pi owns the agent runtime this package wraps (issue #204, FR-004/FR-005).
   pi: ^0.2.0
   # The Layer-1/2 kernel this wrapper targets (issue #278): zuraffa_core, not
