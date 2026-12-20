@@ -667,6 +667,30 @@ void main() {
       );
     });
 
+    test('a failed run removes its unique staging file', () async {
+      final source = await writeSource();
+      // A directory at the target path makes the final rename fail after the
+      // staged tree was written and verified.
+      final target = Directory('${dir.path}/pi.jsonl')..createSync();
+
+      await expectLater(
+        LegacySessionMigrator(
+          sourcePath: source.path,
+          targetPath: target.path,
+        ).run(),
+        throwsA(isA<FileSystemException>()),
+      );
+
+      final staged = dir.listSync().whereType<File>().where(
+        (file) => file.path.contains('.migrating'),
+      );
+      expect(
+        staged,
+        isEmpty,
+        reason: 'a failed run owns and removes its temp file',
+      );
+    });
+
     test('the provenance fingerprint is a SHA-256 of the source', () async {
       final source = await writeSource();
       final target = '${dir.path}/pi.jsonl';

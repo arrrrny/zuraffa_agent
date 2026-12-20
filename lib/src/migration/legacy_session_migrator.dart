@@ -131,33 +131,39 @@ class LegacySessionMigrator {
     final legacyTemp = File('$targetPath.migrating');
     if (await legacyTemp.exists()) await legacyTemp.delete();
 
-    final storage = JsonlSessionStorage(temp.path);
-    await storage.init();
     try {
-      for (final entry in mapping.entries) {
-        await storage.appendEntry(entry);
+      final storage = JsonlSessionStorage(temp.path);
+      await storage.init();
+      try {
+        for (final entry in mapping.entries) {
+          await storage.appendEntry(entry);
+        }
+        await storage.setLeafId(mapping.activeLeafId);
+      } finally {
+        await storage.close();
       }
-      await storage.setLeafId(mapping.activeLeafId);
-    } finally {
-      await storage.close();
-    }
 
-    // Verify the staged tree before it becomes visible under the real name.
-    final staged = JsonlSessionStorage(temp.path);
-    await staged.init();
-    final stagedIds = (await staged.loadEntries())
-        .map((entry) => entry.id)
-        .toList(growable: false);
-    await staged.close();
-    if (!_sameIds(stagedIds, expectedIds)) {
-      await temp.delete();
-      throw StateError(
-        'staged pi tree is incomplete: expected ${expectedIds.length} '
-        'entries, found ${stagedIds.length}',
-      );
-    }
+      // Verify the staged tree before it becomes visible under the real name.
+      final staged = JsonlSessionStorage(temp.path);
+      await staged.init();
+      final stagedIds = (await staged.loadEntries())
+          .map((entry) => entry.id)
+          .toList(growable: false);
+      await staged.close();
+      if (!_sameIds(stagedIds, expectedIds)) {
+        throw StateError(
+          'staged pi tree is incomplete: expected ${expectedIds.length} '
+          'entries, found ${stagedIds.length}',
+        );
+      }
 
-    await _replaceTarget(temp);
+      await _replaceTarget(temp);
+    } on Object {
+      // The staging path is unique to this invocation, so nothing else can
+      // own it: a failed or killed run must not leave it behind to accumulate.
+      if (await temp.exists()) await temp.delete();
+      rethrow;
+    }
 
     return _report(parsed: parsed, mapping: mapping, alreadyMigrated: false);
   }
@@ -191,7 +197,11 @@ class LegacySessionMigrator {
       await backup.rename(target.path);
       rethrow;
     }
-    await backup.delete();
+    try {
+      await backup.delete();
+    } on FileSystemException {
+      // The target is already the migrated tree; cleanup is best effort.
+    }
   }
 
   LegacySessionMigrationReport _report({

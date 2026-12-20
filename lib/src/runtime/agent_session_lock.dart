@@ -133,13 +133,20 @@ final class AgentSessionLock {
   Future<void> release() async {
     if (_released) return;
     _released = true;
-    _held.remove(_key);
     try {
       await _handle.unlock();
     } on Object {
       // Already closed/unlocked by the OS.
     }
-    await _handle.close();
+    try {
+      await _handle.close();
+    } finally {
+      // Keep the guard until the OS handle is gone: POSIX `fcntl` locks are
+      // per-process, so an acquire that slipped in after an earlier removal
+      // would coalesce with this still-held lock, and this handle's unlock
+      // would then release the lock for both.
+      _held.remove(_key);
+    }
     // The lock file itself is kept: deleting it races a concurrent acquirer.
   }
 }
