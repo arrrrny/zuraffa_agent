@@ -33,17 +33,72 @@ jobs:
     with:
       test-concurrency: 2
 
-  mutation:
-    # The scope manifest, not --auto-scope: auto-scope infers `flutter test`
-    # for this pure-Dart package and treats every discovered file as a
-    # promotion on first adoption (the committed manifest at the PR base is
-    # the promotion baseline), so the first auto-scope PR would sweep the
-    # whole 81-file scope with the wrong runner. Seeding the manifest through
-    # the ratchet and teaching auto-scope the package's `dart test` command is
-    # the follow-up that flips this input.
-    uses: arrrrny/zuraffa_mutation_gate/.github/workflows/reusable-mutation.yml@dada4ec42adf05735601bfaa20c36132e92df1df
-    with:
-      mode: diff
-      auto-scope: false
-      scope: mutation-scope.xml
-      min-kill-rate: 100
+  # The mutation gate moved to its own caller, `.github/workflows/mutation.yml`
+  # (the federated blueprint wires the reusable workflow there): one caller,
+  # Tier 2 `--auto-scope --auto-workspace`, no duplicate sweep on every PR.
+
+  proof:
+    # The trust-boundary gate over this tree: `zfa proof check --json` prints
+    # the ProofReport wire form, whose `exitCode` is the first failing phase's
+    # own code (0 clean, 1 drift, 2 boundary violation, 3 missing receipt,
+    # 4 version skew). The process exit alone is ExitProtocol-mapped and loses
+    # the phase, so the report field is the gate.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          # The same deterministic Dart toolchain the pipeline pins: the
+          # proof's verdict must not drift with a moving `stable` channel.
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
+      - name: Pub get
+        run: dart pub get --enforce-lockfile
+      - name: Install zfa
+        # zuraffa_codegen is the CLI's home; it is not a dependency of this
+        # package, so CI activates it explicitly at the version this tree is
+        # proven with. Bumping it is part of adopting a new proof rule.
+        run: dart pub global activate zuraffa_codegen 8.0.0-dev.51
+      - name: Proof check
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.pub-cache/bin:$PATH"
+          rc=0
+          zfa proof check --json > proof-report.json || rc=$?
+          cat proof-report.json || true
+          if [ "$rc" -ne 0 ]; then exit "$rc"; fi
+          jq -e '.exitCode == 0' proof-report.json
+
+  tdd-verify:
+    # The fleet TDD gate's evidence check (AGENTS.md "TDD GATE" part 2): for
+    # every `lib/` behaviour this branch changes, did its failing test land
+    # first? A red verdict blocks a merge unless the PR body carries an
+    # explicit `test-after waiver: <reason>` line.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # The audit walks this branch's own commits against its base.
+          fetch-depth: 0
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
+      - name: Pub get
+        run: dart pub get --enforce-lockfile
+      - name: Install zfa
+        run: dart pub global activate zuraffa_codegen 8.0.0-dev.51
+      - name: TDD evidence audit (--branch)
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          export PATH="$HOME/.pub-cache/bin:$PATH"
+          if [ -n "$BASE_REF" ]; then
+            zfa tdd verify --branch --base "origin/$BASE_REF"
+          else
+            zfa tdd verify --branch
+          fi

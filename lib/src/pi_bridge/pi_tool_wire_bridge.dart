@@ -105,11 +105,11 @@ final class PiToolWireBridge {
   /// and a child [ZfaContext] before any side effect. [context] is the run
   /// context the calls execute under; a host that owns a live run context
   /// passes it so cancellation and deadlines reach the tools.
-  List<AgentTool<dynamic, PiToolWireDetails>> toPiTools({
+  List<AgentTool<Object?, PiToolWireDetails>> toPiTools({
     required ZfaContext context,
   }) => [
     for (final tool in _tools.values)
-      AgentTool<dynamic, PiToolWireDetails>(
+      AgentTool<Object?, PiToolWireDetails>(
         name: tool.name,
         description: tool.description,
         parameters: tool.parameters,

@@ -43,21 +43,23 @@ AgentSessionDocument _readSession(ZfaStore store, String sessionId) {
 /// The shared dependencies of the turn-driving use cases.
 ///
 /// [store] holds the Zuraffa projection and [agent] is the pi runtime the
-/// intent drives.
-abstract base class TurnUseCase<I extends AgentTurnIntent>
-    extends ZfaUseCase<I, AgentSessionDocument> {
-  /// Creates a turn use case over [store] and [agent].
-  const TurnUseCase({required this.store, required this.agent});
-
+/// intent drives. A mixin (rather than a base class) keeps every concrete use
+/// case a direct [ZfaUseCase] subclass, the shape the v8 boundary contract
+/// proves: an `execute` override is the framework's own entry point only when
+/// the `Zfa*` base is on the class itself.
+base mixin TurnUseCase<I extends AgentTurnIntent>
+    on ZfaUseCase<I, AgentSessionDocument> {
   /// The store holding the rebuildable [AgentSessionDocument] projection.
-  final ZfaStore store;
+  ZfaStore get store;
 
   /// The pi agent this intent drives.
-  final Agent agent;
+  Agent get agent;
 }
 
 /// Runs one prompt turn through pi and projects its events into [ZfaStore].
-final class PromptAgentUseCase extends TurnUseCase<PromptAgentIntent> {
+final class PromptAgentUseCase
+    extends ZfaUseCase<PromptAgentIntent, AgentSessionDocument>
+    with TurnUseCase<PromptAgentIntent> {
   /// Creates the prompt use case.
   ///
   /// [workingDirectory] is stamped onto a newly seeded session document;
@@ -67,8 +69,8 @@ final class PromptAgentUseCase extends TurnUseCase<PromptAgentIntent> {
   /// ledger's limits. [frameBudget], [scheduler] and [costEstimator] are the
   /// projector's coalescing knobs.
   const PromptAgentUseCase({
-    required super.store,
-    required super.agent,
+    required this.store,
+    required this.agent,
     this.workingDirectory = '',
     this.modelId,
     this.providerId,
@@ -80,6 +82,12 @@ final class PromptAgentUseCase extends TurnUseCase<PromptAgentIntent> {
     this.scheduler,
     this.costEstimator,
   });
+
+  @override
+  final ZfaStore store;
+
+  @override
+  final Agent agent;
 
   /// Working directory stamped onto the session projection.
   final String workingDirectory;
@@ -175,9 +183,17 @@ final class PromptAgentUseCase extends TurnUseCase<PromptAgentIntent> {
 }
 
 /// Injects a mid-turn redirection into pi's steering queue.
-final class SteerAgentUseCase extends TurnUseCase<SteerAgentIntent> {
+final class SteerAgentUseCase
+    extends ZfaUseCase<SteerAgentIntent, AgentSessionDocument>
+    with TurnUseCase<SteerAgentIntent> {
   /// Creates the steer use case.
-  const SteerAgentUseCase({required super.store, required super.agent});
+  const SteerAgentUseCase({required this.store, required this.agent});
+
+  @override
+  final ZfaStore store;
+
+  @override
+  final Agent agent;
 
   @override
   Future<AgentSessionDocument> execute(
@@ -193,9 +209,17 @@ final class SteerAgentUseCase extends TurnUseCase<SteerAgentIntent> {
 }
 
 /// Queues a post-turn task into pi's follow-up queue.
-final class FollowUpAgentUseCase extends TurnUseCase<FollowUpAgentIntent> {
+final class FollowUpAgentUseCase
+    extends ZfaUseCase<FollowUpAgentIntent, AgentSessionDocument>
+    with TurnUseCase<FollowUpAgentIntent> {
   /// Creates the follow-up use case.
-  const FollowUpAgentUseCase({required super.store, required super.agent});
+  const FollowUpAgentUseCase({required this.store, required this.agent});
+
+  @override
+  final ZfaStore store;
+
+  @override
+  final Agent agent;
 
   @override
   Future<AgentSessionDocument> execute(
@@ -211,9 +235,17 @@ final class FollowUpAgentUseCase extends TurnUseCase<FollowUpAgentIntent> {
 }
 
 /// Aborts the active pi run.
-final class AbortTurnUseCase extends TurnUseCase<AbortTurnIntent> {
+final class AbortTurnUseCase
+    extends ZfaUseCase<AbortTurnIntent, AgentSessionDocument>
+    with TurnUseCase<AbortTurnIntent> {
   /// Creates the abort use case.
-  const AbortTurnUseCase({required super.store, required super.agent});
+  const AbortTurnUseCase({required this.store, required this.agent});
+
+  @override
+  final ZfaStore store;
+
+  @override
+  final Agent agent;
 
   @override
   Future<AgentSessionDocument> execute(
