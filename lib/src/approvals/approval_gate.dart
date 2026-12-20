@@ -52,6 +52,11 @@ class ApprovalExpired extends ApprovalOutcome {
   const ApprovalExpired();
 }
 
+/// The caller aborted while the approval was pending (#337).
+class ApprovalAborted extends ApprovalOutcome {
+  const ApprovalAborted();
+}
+
 /// No [AgentApprovalPort] was injected (no global fallback, SC-005).
 class MissingApprovalPort extends ApprovalOutcome {
   const MissingApprovalPort();
@@ -71,14 +76,26 @@ class ApprovalGate {
 
   ApprovalGate({required this._port, this.durable = false});
 
+  /// Process-wide sequence that keeps approval ids unique when two
+  /// invocations of the same tool wait concurrently (#337).
+  static int _requestSequence = 0;
+
   /// Requests approval for [request].
-  Future<ApprovalOutcome> request(ApprovalRequest request) async {
+  ///
+  /// [isAborted] is polled while the host decides; once it reports true the
+  /// wait ends with [ApprovalAborted] instead of running to the deadline
+  /// (#337).
+  Future<ApprovalOutcome> request(
+    ApprovalRequest request, {
+    bool Function()? isAborted,
+  }) async {
     if (durable) return const DurableUnavailable();
     final port = _port;
     if (port == null) return const MissingApprovalPort();
+    if (isAborted?.call() ?? false) return const ApprovalAborted();
 
     final AgentApprovalRequest agentRequest = AgentApprovalRequest(
-      id: request.toolName,
+      id: '${request.toolName}#${_requestSequence++}',
       prompt: 'Approve ${request.tier.name}-tier tool "${request.toolName}"?',
       details: Map<String, Object?>.from(request.args),
     );
@@ -91,7 +108,12 @@ class ApprovalGate {
       deadline: request.deadline,
       args: request.args,
     );
-    final outcome = await _outcomeOf(port, agentRequest, request.deadline);
+    final outcome = await _outcomeOf(
+      port,
+      agentRequest,
+      request.deadline,
+      isAborted,
+    );
     AgentXray.noteApprovalResolved(xrayId, _outcomeName(outcome));
     return outcome;
   }
@@ -99,26 +121,42 @@ class ApprovalGate {
   Future<ApprovalOutcome> _outcomeOf(
     AgentApprovalPort port,
     AgentApprovalRequest request,
-    Duration deadline,
-  ) async {
-    final ApprovalDecision decision;
+    Duration deadline, [
+    bool Function()? isAborted,
+  ]) async {
+    final decision = port.request(request);
+    final abort = Completer<void>();
+    Timer? poll;
+    if (isAborted != null) {
+      poll = Timer.periodic(const Duration(milliseconds: 10), (_) {
+        if (!abort.isCompleted && isAborted()) abort.complete();
+      });
+    }
     try {
-      decision = await port.request(request).timeout(deadline);
+      final winner = await Future.any<Object?>([
+        decision,
+        if (isAborted != null) abort.future,
+      ]).timeout(deadline);
+      if (winner is ApprovalDecision) {
+        return switch (winner) {
+          ApprovalDecision.approved => const ApprovalGranted(),
+          ApprovalDecision.denied => const ApprovalDenied(),
+        };
+      }
+      return const ApprovalAborted();
     } on TimeoutException {
       // A timeout past the memoized deadline denies by default (SC-004).
       return const ApprovalExpired();
+    } finally {
+      poll?.cancel();
     }
-
-    return switch (decision) {
-      ApprovalDecision.approved => const ApprovalGranted(),
-      ApprovalDecision.denied => const ApprovalDenied(),
-    };
   }
 
   static String _outcomeName(ApprovalOutcome outcome) => switch (outcome) {
     ApprovalGranted() => 'granted',
     ApprovalDenied() => 'denied',
     ApprovalExpired() => 'expired',
+    ApprovalAborted() => 'aborted',
     MissingApprovalPort() => 'missingPort',
     DurableUnavailable() => 'durableUnavailable',
   };

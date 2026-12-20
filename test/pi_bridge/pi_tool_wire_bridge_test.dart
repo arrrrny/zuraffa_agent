@@ -429,7 +429,7 @@ void main() {
         context: ZfaContext.root(),
       );
 
-      expect(port.requests.single.id, 'browser_navigate');
+      expect(port.requests.single.id, startsWith('browser_navigate#'));
       expect(port.requests.single.prompt, contains('low-tier'));
       expect(result.details.isError, isFalse);
       expect(result.details.approved, isTrue);

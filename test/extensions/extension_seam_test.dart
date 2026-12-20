@@ -90,7 +90,7 @@ void main() {
     );
 
     test(
-      'afterToolCall chains in order and short-circuits on non-null',
+      'afterToolCall chains in order; a non-terminal result does not stop it',
       () async {
         final calls = <String>[];
         final first = ZuraffaExtension(
@@ -116,8 +116,108 @@ void main() {
         );
         final hooks = bootstrap.compose([first, second, third]);
         final result = await hooks.afterToolCall!(_afterCtx());
-        expect(calls, ['first', 'second']); // third never runs after the stop
+        expect(calls, ['first', 'second', 'third']);
         expect(result?.isError, isFalse);
+      },
+    );
+
+    test(
+      'afterToolCall threads a non-terminal result to later hooks',
+      () async {
+        final seen = <String>[];
+        final first = ZuraffaExtension(
+          id: 'first',
+          afterToolCall: (ctx, {isAborted}) async {
+            seen.add('first');
+            return const AfterToolCallResult(
+              content: [TextBlock('transformed')],
+            );
+          },
+        );
+        final second = ZuraffaExtension(
+          id: 'second',
+          afterToolCall: (ctx, {isAborted}) async {
+            seen.add('second:${(ctx.result.content.single as TextBlock).text}');
+            return const AfterToolCallResult(content: [TextBlock('final')]);
+          },
+        );
+        final hooks = bootstrap.compose([first, second]);
+        final result = await hooks.afterToolCall!(_afterCtx());
+        expect(seen, ['first', 'second:transformed']);
+        expect((result!.content!.single as TextBlock).text, 'final');
+      },
+    );
+
+    test('afterToolCall stops a chain on terminate == true', () async {
+      final calls = <String>[];
+      final first = ZuraffaExtension(
+        id: 'first',
+        afterToolCall: (ctx, {isAborted}) async {
+          calls.add('first');
+          return const AfterToolCallResult(
+            content: [TextBlock('stop')],
+            terminate: true,
+          );
+        },
+      );
+      final second = ZuraffaExtension(
+        id: 'second',
+        afterToolCall: (ctx, {isAborted}) async {
+          calls.add('second');
+          return null;
+        },
+      );
+      final hooks = bootstrap.compose([first, second]);
+      final result = await hooks.afterToolCall!(_afterCtx());
+      expect(calls, ['first']);
+      expect(result!.terminate, isTrue);
+    });
+
+    test(
+      'governance runs after an earlier transformer and later hooks see it',
+      () async {
+        final governance = GovernanceExtension.create(
+          GovernancePolicy.fromTrusted(
+            id: 'p',
+            toolAllowList: ['t'],
+            toolDenyList: const [],
+            riskTiers: const {},
+            requireApprovalForTiers: const [],
+            redactionRules: [
+              RedactionRule.fromTrusted(
+                name: 'email',
+                pattern: r'\S+@\S+\.\S+',
+                replacement: '[REDACTED:email]',
+              ),
+            ],
+          ),
+        );
+        final seen = <String>[];
+        final before = ZuraffaExtension(
+          id: 'before',
+          afterToolCall: (ctx, {isAborted}) async {
+            seen.add('before');
+            return const AfterToolCallResult(
+              content: [TextBlock('mail a@b.com')],
+            );
+          },
+        );
+        final after = ZuraffaExtension(
+          id: 'after',
+          afterToolCall: (ctx, {isAborted}) async {
+            seen.add('after:${(ctx.result.content.single as TextBlock).text}');
+            return null;
+          },
+        );
+        final hooks = bootstrap.compose([before, governance, after]);
+        final result = await hooks.afterToolCall!(_afterCtx());
+        expect(seen.first, 'before');
+        expect(seen.last, startsWith('after:'));
+        expect(seen.last, isNot(contains('a@b.com')));
+        expect(
+          (result!.content!.single as TextBlock).text,
+          contains('[REDACTED:email]'),
+        );
       },
     );
   });

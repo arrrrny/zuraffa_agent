@@ -89,6 +89,7 @@ class GovernanceExtension {
             deadline: const Duration(minutes: 5),
             args: ctx.args,
           ),
+          isAborted: isAborted,
         );
         return _approvalResult(audit, tool, outcome);
       }
@@ -122,9 +123,14 @@ class GovernanceExtension {
       if (byteSize > router.threshold) {
         final routing = await router.route(ctx.toolName, _bytes(scrubbed));
         switch (routing) {
-          case InlineArtifact(:final bytes):
+          case InlineArtifact():
+            // The routed bytes fit inline: hand back the scrubbed blocks
+            // themselves so a binary or mixed payload is never forced
+            // through utf8.decode (#337).
             return AfterToolCallResult(
-              content: [TextBlock(utf8.decode(bytes))],
+              content: scrubbed,
+              details: ctx.result.details,
+              terminate: ctx.result.terminate,
             );
           case ArtifactRefOutcome(:final ref):
             audit?.recordOutcome(
@@ -135,6 +141,7 @@ class GovernanceExtension {
             return AfterToolCallResult(
               content: [TextBlock(ref.summary)],
               details: ref,
+              terminate: ctx.result.terminate,
             );
           case MissingArtifactPortOutcome():
             audit?.recordOutcome(
@@ -156,7 +163,11 @@ class GovernanceExtension {
         outcome: changed ? 'redact' : 'allow',
         redacted: changed,
       );
-      return AfterToolCallResult(content: scrubbed);
+      return AfterToolCallResult(
+        content: scrubbed,
+        details: ctx.result.details,
+        terminate: ctx.result.terminate,
+      );
     }
 
     Future<List<AgentMessage>> transformContext(
@@ -219,6 +230,12 @@ class GovernanceExtension {
         return BeforeToolCallResult(
           block: const TextBlock('tool denied: approval expired'),
           reason: 'tool "$tool" denied: approval expired',
+        );
+      case ApprovalAborted():
+        audit?.recordOutcome(phase: 'approval', outcome: 'approvalAborted');
+        return BeforeToolCallResult(
+          block: const TextBlock('tool denied: aborted'),
+          reason: 'tool "$tool" denied: aborted',
         );
       case MissingApprovalPort():
         audit?.recordOutcome(
@@ -286,24 +303,99 @@ class GovernanceExtension {
         :final stopReason,
         :final usage,
       ):
-        final scrubbed = <Object?>[];
-        for (final block in content) {
-          if (block is TextBlock) {
-            final text = scrubber.scrub(block.text);
-            if (text != block.text) onChanged?.call();
-            scrubbed.add(TextBlock(text));
-          } else {
-            scrubbed.add(block);
-          }
-        }
+        final scrubbed = <Object?>[
+          for (final block in content)
+            _scrubAssistantBlock(scrubber, block, onChanged: onChanged),
+        ];
         return AssistantMessage(
           id: id,
           content: scrubbed,
           stopReason: stopReason,
           usage: usage,
         );
-      case CustomMessage():
-        return m;
+      case CustomMessage(:final type, :final data, :final display):
+        final scrubbedDisplay = _scrubText(
+          scrubber,
+          display,
+          onChanged: onChanged,
+        );
+        return CustomMessage(
+          type: type,
+          data: _scrubMap(scrubber, data, onChanged: onChanged),
+          display: scrubbedDisplay,
+        );
+    }
+  }
+
+  /// Scrubs one element of [AssistantMessage.content]: the text of a
+  /// [TextBlock] or [ThinkingBlock], every string leaf of a [ToolCallBlock]'s
+  /// arguments, and anything else untouched (#337).
+  static Object? _scrubAssistantBlock(
+    SecretScrubber scrubber,
+    Object? block, {
+    void Function()? onChanged,
+  }) {
+    switch (block) {
+      case TextBlock(:final text):
+        return TextBlock(_scrubText(scrubber, text, onChanged: onChanged));
+      case ThinkingBlock(:final text):
+        return ThinkingBlock(_scrubText(scrubber, text, onChanged: onChanged));
+      case ToolCallBlock(:final id, :final name, :final arguments):
+        return ToolCallBlock(
+          id: id,
+          name: name,
+          arguments: _scrubMap(scrubber, arguments, onChanged: onChanged),
+        );
+      default:
+        return block;
+    }
+  }
+
+  static String _scrubText(
+    SecretScrubber scrubber,
+    String text, {
+    void Function()? onChanged,
+  }) {
+    final scrubbed = scrubber.scrub(text);
+    if (scrubbed != text) onChanged?.call();
+    return scrubbed;
+  }
+
+  static Map<String, dynamic> _scrubMap(
+    SecretScrubber scrubber,
+    Map<String, dynamic> map, {
+    void Function()? onChanged,
+  }) => {
+    for (final entry in map.entries)
+      entry.key: _scrubValue(scrubber, entry.value, onChanged: onChanged),
+  };
+
+  /// Recursively scrubs the string leaves of [value] (maps and lists
+  /// included); non-string scalars pass through untouched (#337).
+  static Object? _scrubValue(
+    SecretScrubber scrubber,
+    Object? value, {
+    void Function()? onChanged,
+  }) {
+    switch (value) {
+      case String text:
+        return _scrubText(scrubber, text, onChanged: onChanged);
+      case Map<Object?, Object?> map:
+        return <String, dynamic>{
+          for (final entry in map.entries)
+            '${entry.key}': _scrubValue(
+              scrubber,
+              entry.value,
+              onChanged: onChanged,
+            ),
+        };
+      case List<Object?> list:
+        return <Object?>[
+          for (final item in list)
+            _scrubValue(scrubber, item, onChanged: onChanged),
+        ];
+      default:
+        return value;
     }
   }
 
@@ -337,8 +429,18 @@ class GovernanceExtension {
       .expand<int>(
         (b) => switch (b) {
           TextBlock(:final text) => utf8.encode(text),
-          ImageBlock(:final base64Data) => base64.decode(base64Data),
+          ImageBlock(:final base64Data) => _decodeBase64(base64Data),
         },
       )
       .toList();
+
+  /// Decodes base64 image data, keeping the raw text bytes when the payload
+  /// is malformed: a bad image must never crash the after-tool hook (#337).
+  static List<int> _decodeBase64(String data) {
+    try {
+      return base64.decode(data);
+    } on FormatException {
+      return utf8.encode(data);
+    }
+  }
 }

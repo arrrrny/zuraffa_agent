@@ -114,6 +114,45 @@ void main() {
       expect(denied, isNotNull);
       expect(denied!.reason, contains('approval'));
     });
+
+    test('an abort during the approval wait ends it (#337)', () async {
+      final ext = GovernanceExtension.create(
+        _policy(
+          allow: ['deploy'],
+          tiers: {'deploy': RiskTier.high},
+          approval: [RiskTier.high],
+        ),
+        approvals: _SlowApprovalPort(const Duration(seconds: 2)),
+      );
+      var aborted = false;
+      Future<void>.delayed(const Duration(milliseconds: 10), () {
+        aborted = true;
+      });
+      final result = await ext.beforeToolCall!(
+        _before('deploy'),
+        isAborted: () => aborted,
+      );
+      expect(result, isNotNull);
+      expect(result!.reason, contains('abort'));
+    });
+
+    test('an already-aborted call never reaches the port', () async {
+      final approvals = InMemoryAgentApprovalPort();
+      final ext = GovernanceExtension.create(
+        _policy(
+          allow: ['deploy'],
+          tiers: {'deploy': RiskTier.high},
+          approval: [RiskTier.high],
+        ),
+        approvals: approvals,
+      );
+      final result = await ext.beforeToolCall!(
+        _before('deploy'),
+        isAborted: () => true,
+      );
+      expect(result, isNotNull);
+      expect(approvals.requests, isEmpty);
+    });
   });
 
   group('afterTool governance', () {
@@ -266,6 +305,70 @@ void main() {
       expect(utf8.decode(stored!), raw);
       expect(stored, isNot(contains('TextBlock')));
     });
+
+    test('details and terminate survive a redacted result (#337)', () async {
+      final ext = GovernanceExtension.create(_policy(allow: ['t']));
+      final details = {'k': 'v'};
+      final out = await ext.afterToolCall!(
+        AfterToolCallContext(
+          toolCallId: 'c1',
+          toolName: 't',
+          args: const {},
+          result: AgentToolResult<dynamic>(
+            content: [const TextBlock('plain')],
+            details: details,
+            terminate: true,
+          ),
+        ),
+      );
+      expect(out!.details, same(details));
+      expect(out.terminate, isTrue);
+      // AgentToolResult (pi 0.2.0) carries no isError; leaving it null lets
+      // pi keep the executed result's own flag.
+      expect(out.isError, isNull);
+    });
+
+    test('malformed image base64 does not throw (#337)', () async {
+      final ext = GovernanceExtension.create(
+        _policy(allow: ['t'], threshold: 1),
+      );
+      final out = await ext.afterToolCall!(
+        _after(
+          't',
+          _result([
+            const ImageBlock(base64Data: '!!!', mediaType: 'image/png'),
+          ]),
+        ),
+      );
+      expect(out, isNotNull);
+    });
+
+    test(
+      'mixed text/image inline routing does not utf8-throw (#337)',
+      () async {
+        final artifacts = InMemoryAgentArtifactPort();
+        final ext = GovernanceExtension.create(
+          _policy(allow: ['t'], threshold: 5),
+          artifacts: artifacts,
+        );
+        final out = await ext.afterToolCall!(
+          _after(
+            't',
+            _result([
+              const TextBlock('ok'),
+              ImageBlock(
+                base64Data: base64Encode([0xff, 0xfe, 0xfd]),
+                mediaType: 'image/png',
+              ),
+            ]),
+          ),
+        );
+        // _byteSize = 2 + 4 = 6 > 5; routed bytes = 2 + 3 = 5 <= 5 -> inline.
+        expect(out!.content, hasLength(2));
+        expect(out.content![0], isA<TextBlock>());
+        expect(out.content![1], isA<ImageBlock>());
+      },
+    );
   });
 
   group('provider-request egress sanitization', () {
@@ -369,6 +472,86 @@ void main() {
       },
     );
   });
+
+  group('message-variant egress scrubbing (#337)', () {
+    test('ThinkingBlock text is redacted', () async {
+      final telemetry = InMemoryAgentTelemetryPort();
+      final ext = GovernanceExtension.create(
+        _policy(allow: ['t']),
+        telemetry: telemetry,
+      );
+      final out = await ext.transformContext!([
+        AssistantMessage(content: [ThinkingBlock('key $awsKey')]),
+      ]);
+      final thinking =
+          (out.single as AssistantMessage).content.single as ThinkingBlock;
+      expect(thinking.text, isNot(contains(awsKey)));
+      expect(thinking.text, contains('[REDACTED:aws-access-key-id]'));
+      expect(
+        telemetry.events.any(
+          (e) =>
+              e.attributes['phase'] == 'provider-request' &&
+              e.attributes['outcome'] == 'redact',
+        ),
+        isTrue,
+      );
+    });
+
+    test('ToolCallBlock arguments are redacted recursively', () async {
+      final ext = GovernanceExtension.create(_policy(allow: ['t']));
+      final out = await ext.transformContext!([
+        AssistantMessage(
+          content: [
+            ToolCallBlock(
+              id: 'call-1',
+              name: 't',
+              arguments: {
+                'query': 'key $awsKey',
+                'nested': {
+                  'list': ['plain', 'token $awsKey'],
+                },
+                'count': 3,
+              },
+            ),
+          ],
+        ),
+      ]);
+      final call =
+          (out.single as AssistantMessage).content.single as ToolCallBlock;
+      expect(call.id, 'call-1');
+      expect(call.name, 't');
+      expect(call.arguments['query'], isNot(contains(awsKey)));
+      final nested = call.arguments['nested'] as Map;
+      final list = nested['list'] as List;
+      expect(list[0], 'plain');
+      expect(list[1], isNot(contains(awsKey)));
+      expect(call.arguments['count'], 3);
+    });
+
+    test('CustomMessage display and data leaves are redacted', () async {
+      final ext = GovernanceExtension.create(_policy(allow: ['t']));
+      final out = await ext.transformContext!([
+        CustomMessage(
+          type: 'note',
+          display: 'key $awsKey',
+          data: {
+            'note': 'key $awsKey',
+            'nested': {'deep': 'key $awsKey'},
+            'count': 7,
+            'flags': [true, 'key $awsKey'],
+          },
+        ),
+      ]);
+      final custom = out.single as CustomMessage;
+      expect(custom.type, 'note');
+      expect(custom.display, isNot(contains(awsKey)));
+      expect(custom.data['note'], isNot(contains(awsKey)));
+      expect((custom.data['nested'] as Map)['deep'], isNot(contains(awsKey)));
+      expect(custom.data['count'], 7);
+      expect((custom.data['flags'] as List)[0], true);
+      expect((custom.data['flags'] as List)[1], isNot(contains(awsKey)));
+    });
+  });
 }
 
 /// A [SecretScrubber] whose [scrub] always throws, to exercise fail-closed.
@@ -387,4 +570,14 @@ class _ThrowingScrubber extends SecretScrubber {
   @override
   String scrub(String payload) =>
       throw const SecretScrubberError('forced failure');
+}
+
+/// An [AgentApprovalPort] that answers only after [delay].
+class _SlowApprovalPort implements AgentApprovalPort {
+  final Duration delay;
+  _SlowApprovalPort(this.delay);
+
+  @override
+  Future<ApprovalDecision> request(AgentApprovalRequest request) =>
+      Future.delayed(delay, () => ApprovalDecision.approved);
 }

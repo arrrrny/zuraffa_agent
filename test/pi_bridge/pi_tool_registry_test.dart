@@ -329,7 +329,7 @@ void main() {
       await conversation.prompt('say gated');
 
       expect(approvals.requests, hasLength(1));
-      expect(approvals.requests.single.id, 'echo');
+      expect(approvals.requests.single.id, startsWith('echo#'));
       expect(executed, ['gated']);
     });
 
