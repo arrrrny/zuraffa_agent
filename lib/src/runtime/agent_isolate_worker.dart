@@ -148,6 +148,19 @@ final class AgentRunAborted extends AgentIsolateEvent {
   final Object? reason;
 }
 
+/// A worker command (steer / follow-up / abort) threw synchronously.
+///
+/// This is a command-level report, not a run outcome: the pi run keeps
+/// executing and settles through its own terminal event ([AgentRunCompleted],
+/// [AgentRunAborted] or [AgentRunFailed]).
+final class AgentCommandFailed extends AgentIsolateEvent {
+  /// Creates a command-failed report.
+  const AgentCommandFailed(this.message);
+
+  /// The error text the command threw.
+  final String message;
+}
+
 /// The worker stopped and released its resources.
 final class AgentWorkerStopped extends AgentIsolateEvent {
   /// Creates a worker-stopped event.
@@ -267,6 +280,7 @@ final class AgentIsolateWorker {
 
   Future<void> _sessionTail = Future<void>.value();
   Future<void> _toolTail = Future<void>.value();
+  Object? _tailFailure;
   int _inFlight = 0;
   final List<Completer<void>> _creditWaiters = <Completer<void>>[];
   bool _closing = false;
@@ -325,7 +339,19 @@ final class AgentIsolateWorker {
       scheduler: _frameScheduler,
       onToolChanged: _dirtyToolIds.add,
     );
-    _lastSession = _seedDocument();
+    // A resumed session already has a row: diffing from it keeps the first
+    // patch relative to what the host replica actually holds. Diffing from a
+    // zeroed seed instead never clears fields the resumed row carries but the
+    // fresh document leaves unset, so the two replicas diverge.
+    //
+    // This baseline is only as good as the store it reads: the daemon builds
+    // its worker store fresh in AgentDaemonServer.start(), so a resumed row
+    // that lives only on the client replica is not seen there and the first
+    // patch still diffs from the seed. Hydrating the worker store is what
+    // extends this fix to the daemon path.
+    _lastSession =
+        _store.read(AgentSessionDocument.descriptor, sessionId) ??
+        _seedDocument();
     _unsubscribe = _agent.subscribe((event) {
       _projector.project(event);
       // Only a terminal event flushes synchronously; every other event's write
@@ -351,6 +377,11 @@ final class AgentIsolateWorker {
   Future<void> prompt(Object input) {
     _abortRequested = false;
     _abortReason = null;
+    // A tail failure recorded between runs (a coalesced frame broadcast after
+    // the previous run's terminal event) belongs to that run, not this one:
+    // clearing it here keeps the next terminal event from blaming a healthy
+    // run for an earlier send failure.
+    _tailFailure = null;
     final run = _run = _prompt(input);
     return run.whenComplete(() {
       if (identical(_run, run)) _run = null;
@@ -387,8 +418,10 @@ final class AgentIsolateWorker {
     _closing = true;
     _stopped = true;
     _releaseCredit();
-    await _sessionTail;
-    await _toolTail;
+    // A rejected tail must not skip the port cleanup below: every frame is
+    // already settled or abandoned at this point, so their errors have
+    // nothing left to report and are drained silently.
+    await _drainTailsIgnoringErrors();
     await _commandsSub?.cancel();
     _commandsSub = null;
     _commands?.close();
@@ -416,7 +449,11 @@ final class AgentIsolateWorker {
       // both tails before telling the host the run settled.
       await _sessionTail;
       await _toolTail;
-      if (_abortRequested) {
+      final tailFailure = _tailFailure;
+      _tailFailure = null;
+      if (tailFailure != null) {
+        _control?.send(AgentRunFailed(tailFailure.toString()));
+      } else if (_abortRequested) {
         _control?.send(AgentRunAborted(reason: _abortReason));
       } else {
         _control?.send(const AgentRunCompleted());
@@ -426,6 +463,9 @@ final class AgentIsolateWorker {
       // A tail that already failed (the error being reported) must not throw
       // again here and swallow the terminal event.
       await _drainTailsIgnoringErrors();
+      // This run's failure is the error above; a patch lost on the way out is
+      // part of it, not a second failure to report on the next run.
+      _tailFailure = null;
       _control?.send(AgentRunFailed(error.toString()));
     }
   }
@@ -442,15 +482,32 @@ final class AgentIsolateWorker {
         }
         unawaited(prompt(input));
       case AgentSteerCommand(:final message):
-        steer(message);
+        _guard(() => steer(message));
       case AgentFollowUpCommand(:final message):
-        followUp(message);
+        _guard(() => followUp(message));
       case AgentAbortCommand(:final reason):
-        abort(reason);
+        _guard(() => abort(reason));
       case AgentPatchAck():
         _acknowledge();
       case AgentShutdownCommand():
         unawaited(stop());
+    }
+  }
+
+  /// Runs [action], reporting a synchronous throw to the host instead of
+  /// letting it escape the command listener and become an uncaught error in
+  /// the worker isolate.
+  ///
+  /// The report is [AgentCommandFailed], never [AgentRunFailed]: both the host
+  /// and the daemon treat the latter as terminal for the active run, so a
+  /// steer/follow-up/abort throw would complete the caller's prompt with a
+  /// failure while pi keeps executing (and reject the next prompt with "a pi
+  /// run is already active"). A command error is not a run outcome.
+  void _guard(void Function() action) {
+    try {
+      action();
+    } on Object catch (error) {
+      _control?.send(AgentCommandFailed(error.toString()));
     }
   }
 
@@ -549,9 +606,12 @@ final class AgentIsolateWorker {
       final reserved = await _acquireCredit();
       try {
         await _sessionLink!.send(patch);
-      } on Object {
+      } on Object catch (error) {
         if (reserved) _rollbackCredit();
-        rethrow;
+        // The tail itself must never carry the error: a rejected tail skips
+        // every frame queued behind it forever. Keep the first failure for the
+        // run's terminal event to report instead.
+        _tailFailure ??= error;
       }
     });
   }
@@ -561,9 +621,9 @@ final class AgentIsolateWorker {
       final reserved = await _acquireCredit();
       try {
         await _toolLink!.send(patch);
-      } on Object {
+      } on Object catch (error) {
         if (reserved) _rollbackCredit();
-        rethrow;
+        _tailFailure ??= error;
       }
     });
   }

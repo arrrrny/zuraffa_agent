@@ -138,6 +138,33 @@ AgentIsolateSpawner _inProcessSpawner() => (entryPoint, bootstrap) async {
   return null;
 };
 
+/// A worker that never hands over the ready handshake and stays alive: the
+/// shape a handshake timeout must abandon and kill.
+void _neverReadyEntry(AgentIsolateBootstrap bootstrap) {
+  final keepAlive = ReceivePort();
+  keepAlive.listen((_) {});
+}
+
+/// A worker that hands over the ready handshake and then exits, so the host
+/// observes a gone worker while its command port is still set.
+void _readyThenExitEntry(AgentIsolateBootstrap bootstrap) {
+  final commands = ReceivePort();
+  final session = ReceivePort();
+  final tool = ReceivePort();
+  bootstrap.control.send(
+    AgentIsolateReady(
+      commands: commands.sendPort,
+      sessionPatches: session.sendPort,
+      toolPatches: tool.sendPort,
+    ),
+  );
+  // Open ports keep the isolate alive; closing them lets the entry return
+  // and the isolate exit, which is what the host observes as a gone worker.
+  commands.close();
+  session.close();
+  tool.close();
+}
+
 /// A worker that hands over the ready handshake, then never listens for the
 /// shutdown command: the stuck-worker shape close() must not hang on.
 void _readyThenIgnore(AgentIsolateBootstrap bootstrap) {
@@ -163,6 +190,73 @@ void main() {
       'a worker that dies before the handshake releases every port',
       () async {
         await _expectHelperExits(_preHandshakeDeathScenario);
+      },
+    );
+
+    test(
+      'a handshake that never arrives times out and kills the spawned isolate',
+      () async {
+        final exit = ReceivePort();
+        final exited = Completer<void>();
+        exit.listen((_) {
+          if (!exited.isCompleted) exited.complete();
+        });
+        Isolate? spawned;
+        final spawn = AgentIsolateHost.spawn(
+          store: _store(),
+          context: ZfaContext.root(),
+          sessionId: _sessionId,
+          workingDirectory: '/work',
+          modelId: 'model',
+          providerId: 'provider',
+          entryPoint: _neverReadyEntry,
+          spawner: (entryPoint, bootstrap) async {
+            final isolate = await Isolate.spawn(entryPoint, bootstrap);
+            spawned = isolate;
+            isolate.addOnExitListener(exit.sendPort);
+            return isolate;
+          },
+          handshakeTimeout: const Duration(milliseconds: 200),
+        );
+        await expectLater(spawn, throwsA(isA<AppFailure>()));
+        expect(spawned, isNotNull);
+        await exited.future.timeout(
+          const Duration(seconds: 10),
+          onTimeout: () => fail('the spawned isolate was leaked'),
+        );
+        exit.close();
+      },
+    );
+
+    test(
+      'steer() and followUp() reject once the worker isolate is gone',
+      () async {
+        final host = await AgentIsolateHost.spawn(
+          store: _store(),
+          context: ZfaContext.root(),
+          sessionId: _sessionId,
+          workingDirectory: '/work',
+          modelId: 'model',
+          providerId: 'provider',
+          entryPoint: _readyThenExitEntry,
+        );
+        final watch = Stopwatch()..start();
+        while (true) {
+          try {
+            host.steer(UserMessage.text('probe'));
+          } on AppFailure {
+            break;
+          }
+          if (watch.elapsed > const Duration(seconds: 10)) {
+            fail('the worker isolate never reported gone');
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        expect(
+          () => host.followUp(UserMessage.text('probe')),
+          throwsA(isA<AppFailure>()),
+        );
+        await host.close();
       },
     );
 
