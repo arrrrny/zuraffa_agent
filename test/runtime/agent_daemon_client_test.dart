@@ -186,6 +186,54 @@ void main() {
     expect(failure.code, 'invalid_utf8');
   });
 
+  test('the frame bound is configurable per attach', () async {
+    final daemon = await _FakeDaemon.start();
+    addTearDown(daemon.close);
+    final client = await AgentDaemonClient.attachSession(
+      host: InternetAddress.loopbackIPv4.address,
+      port: daemon.port,
+      token: 'token',
+      maxFrameBytes: 64,
+    );
+    addTearDown(client.close);
+    (await daemon.peer).add(List<int>.filled(65, 0x78));
+
+    final failure = await _readyFailure(client);
+    expect(failure.code, 'frame_too_large');
+  });
+
+  test('an oversized frame after welcome errors the patch stream', () async {
+    final daemon = await _FakeDaemon.start();
+    addTearDown(daemon.close);
+    final client = await _connect(daemon);
+    addTearDown(client.close);
+    final peer = await daemon.peer;
+    _writeFrame(peer, _welcome);
+    await client.ready;
+
+    final errors = <Object>[];
+    final done = Completer<void>();
+    final subscription = client.patches.listen(
+      (_) {},
+      onError: errors.add,
+      onDone: done.complete,
+    );
+    addTearDown(subscription.cancel);
+
+    peer.add(List<int>.filled((1 << 20) + 1, 0x78));
+
+    await done.future.timeout(const Duration(seconds: 5));
+    expect(errors, hasLength(1));
+    expect(
+      errors.single,
+      isA<AgentDaemonException>().having(
+        (error) => error.code,
+        'code',
+        'frame_too_large',
+      ),
+    );
+  });
+
   test('commands after close() are guarded and report a typed error', () async {
     final daemon = await _FakeDaemon.start();
     addTearDown(daemon.close);
@@ -214,5 +262,6 @@ void main() {
     await client.patches.drain<void>();
 
     expect(() => client.prompt('late'), returnsNormally);
+    expect(client.error?.code, 'connection_closed');
   });
 }

@@ -30,19 +30,26 @@ final class AgentDaemonClient<T> {
     this._decoder, {
     required this.entity,
     required this.emptyPatch,
+    required this.maxFrameBytes,
   }) {
     _subscription = _socket
         .cast<List<int>>()
-        .transform(const AgentDaemonLineSplitter(_maxFrameBytes))
+        .transform(AgentDaemonLineSplitter(maxFrameBytes))
         .listen(_onLine, onError: _onSocketError, onDone: _onSocketDone);
     // A caller may never await [ready]: mark the handshake future as handled
     // so a socket that dies before the welcome frame is not reported as an
     // unhandled async error. Awaiting it later still receives the error.
     _welcome.future.ignore();
-    // A reset also errors the sink's `done` future. The connection loss is
-    // already reported through [ready] and [patches], so the duplicate must
-    // not escape the zone as an uncaught SocketException.
-    _socket.done.ignore();
+    // A reset also errors the sink's `done` future, and a write to an
+    // already-dead socket surfaces only there. Route it into the same
+    // connection-loss path instead of letting it escape the zone uncaught.
+    unawaited(
+      _socket.done.then<void>(
+        (_) {},
+        onError: (Object error, StackTrace stackTrace) =>
+            _connectionLost(error),
+      ),
+    );
   }
 
   /// Connects to a daemon, performs the versioned hello and starts reading the
@@ -50,6 +57,11 @@ final class AgentDaemonClient<T> {
   ///
   /// [clientId] lets a client reconnect as itself; [protocol] is overridable
   /// only so a test can prove the daemon refuses a mismatch.
+  ///
+  /// [maxFrameBytes] bounds every frame this client decodes (default
+  /// [defaultMaxFrameBytes]). The daemon does not bound its outbound frames,
+  /// so raise it when a session snapshot or tool record can exceed the
+  /// server's default.
   static Future<AgentDaemonClient<T>> connect<T>({
     required String host,
     required int port,
@@ -59,14 +71,23 @@ final class AgentDaemonClient<T> {
     required ZorphyPatch<T> Function() emptyPatch,
     String? clientId,
     int protocol = agentDaemonProtocolVersion,
+    int maxFrameBytes = defaultMaxFrameBytes,
     Duration timeout = const Duration(seconds: 10),
   }) async {
+    if (maxFrameBytes <= 0) {
+      throw ArgumentError.value(
+        maxFrameBytes,
+        'maxFrameBytes',
+        'must be positive',
+      );
+    }
     final socket = await Socket.connect(host, port, timeout: timeout);
     final client = AgentDaemonClient<T>._(
       socket,
       decoder,
       entity: entity,
       emptyPatch: emptyPatch,
+      maxFrameBytes: maxFrameBytes,
     );
     client._send(<String, Object?>{
       'type': 'hello',
@@ -85,6 +106,7 @@ final class AgentDaemonClient<T> {
     required String token,
     String? clientId,
     int protocol = agentDaemonProtocolVersion,
+    int maxFrameBytes = defaultMaxFrameBytes,
     Duration timeout = const Duration(seconds: 10),
   }) => connect<AgentSessionDocument>(
     host: host,
@@ -95,6 +117,7 @@ final class AgentDaemonClient<T> {
     emptyPatch: AgentSessionDocumentPatch.new,
     clientId: clientId,
     protocol: protocol,
+    maxFrameBytes: maxFrameBytes,
     timeout: timeout,
   );
 
@@ -105,6 +128,7 @@ final class AgentDaemonClient<T> {
     required String token,
     String? clientId,
     int protocol = agentDaemonProtocolVersion,
+    int maxFrameBytes = defaultMaxFrameBytes,
     Duration timeout = const Duration(seconds: 10),
   }) => connect<ToolExecutionRecord>(
     host: host,
@@ -115,16 +139,25 @@ final class AgentDaemonClient<T> {
     emptyPatch: ToolExecutionRecordPatch.new,
     clientId: clientId,
     protocol: protocol,
+    maxFrameBytes: maxFrameBytes,
     timeout: timeout,
   );
 
   final Socket _socket;
   final ZfaPatchDecoder<T> _decoder;
 
-  /// The largest daemon frame this client decodes, matching the server's
-  /// default `maxFrameBytes`: a peer that streams past it without a newline is
-  /// refused instead of growing this client's read buffer without bound.
-  static const int _maxFrameBytes = 1 << 20;
+  /// The default frame bound, matching `AgentDaemonServer.maxFrameBytes`'s
+  /// default.
+  static const int defaultMaxFrameBytes = 1 << 20;
+
+  /// The largest daemon frame this client decodes.
+  ///
+  /// A peer that streams past it without a newline is refused instead of
+  /// growing this client's read buffer without bound. The daemon does not
+  /// bound its outbound frames, so a caller expecting a session snapshot or
+  /// tool record larger than the default passes a larger value to
+  /// [connect]/[attachSession]/[attachTool].
+  final int maxFrameBytes;
 
   /// Builds an empty patch for control frames the link must not surface.
   final ZorphyPatch<T> Function() emptyPatch;
@@ -149,10 +182,26 @@ final class AgentDaemonClient<T> {
   /// The daemon instance id (after [ready]).
   String? get serverId => _serverId;
 
-  /// The error the daemon reported, when it refused the client.
+  /// The last error the daemon or the connection reported.
+  ///
+  /// Set when the handshake is refused and updated by every later control or
+  /// connection error, including the ones emitted on [patches].
   AgentDaemonException? get error => _error;
 
   /// The decoded non-empty patch stream.
+  ///
+  /// Command-level failures after the handshake are delivered as **errors on
+  /// this stream**, not as patch events: a daemon `error` frame, a malformed
+  /// frame, a frame that exceeds [maxFrameBytes], or the connection dying.
+  /// Two consequences for consumers:
+  ///
+  /// - a listener without `onError` gets an uncaught async error;
+  /// - an `await for` loop exits on the first error and stops receiving
+  ///   patches.
+  ///
+  /// Listen with `onError` (and the default `cancelOnError: false`) to keep
+  /// consuming patches after a command-level error. The last error stays
+  /// readable through [error], and the stream ends after a connection loss.
   Stream<ZorphyPatch<T>> get patches => _patches.stream;
 
   /// Handles one newline-delimited frame from the daemon.
@@ -244,6 +293,10 @@ final class AgentDaemonClient<T> {
   }
 
   void _connectionLost([Object? cause]) {
+    // No further write can succeed on a dead socket: mark the client closed
+    // so `_send` reports a typed error instead of writing into it, where the
+    // async failure would be swallowed by the socket's `done`.
+    _closed = true;
     _fail(
       AgentDaemonException(
         'connection_closed',
