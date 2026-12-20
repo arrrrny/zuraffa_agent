@@ -205,7 +205,12 @@ void main() {
       );
       addTearDown(conversation.close);
 
-      expect(conversation.agent.state.tools.map((tool) => tool.name), ['echo']);
+      expect(
+        conversation.agent.state.tools.map(
+          (tool) => (tool as AgentTool<dynamic, dynamic>).name,
+        ),
+        ['echo'],
+      );
     });
 
     test('no configured tools means no pi tools', () async {

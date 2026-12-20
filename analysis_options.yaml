@@ -44,3 +44,11 @@ linter:
     - empty_statements
     - unnecessary_const
     - unnecessary_new
+    # Async/resource hygiene (issue #348): unawaited futures, discarded
+    # futures, leaked subscriptions and unclosed sinks are the leak class
+    # this package's long-lived daemons and streams are most exposed to.
+    - avoid_dynamic_calls
+    - unawaited_futures
+    - discarded_futures
+    - cancel_subscriptions
+    - close_sinks

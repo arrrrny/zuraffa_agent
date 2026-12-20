@@ -425,7 +425,10 @@ void main() {
       '$agentXrayExtensionNamespace.nope',
       const <String, String>{},
     );
-    expect(jsonDecode(answer!)['error'], contains('unknown method'));
+    expect(
+      (jsonDecode(answer!) as Map<String, Object?>)['error'],
+      contains('unknown method'),
+    );
   });
 
   test('pending approvals are bounded by the retention constant', () {
