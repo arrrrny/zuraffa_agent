@@ -54,6 +54,7 @@ final class AgentIsolateHost {
     required this.modelId,
     required this.providerId,
     required this.shutdownTimeout,
+    required this.handshakeTimeout,
   });
 
   /// The UI isolate's projection store the worker's patches are applied to.
@@ -77,6 +78,10 @@ final class AgentIsolateHost {
   /// How long [close] waits for the worker to report stopped before it kills
   /// the isolate. Bounds a close() against a worker stuck inside a pi turn.
   final Duration shutdownTimeout;
+
+  /// How long [_connect] waits for the worker's ready handshake before it
+  /// abandons and kills the spawn. Bounds a worker that never starts listening.
+  final Duration handshakeTimeout;
 
   ReceivePort? _control;
   ReceivePort? _sessionIn;
@@ -125,6 +130,7 @@ final class AgentIsolateHost {
     required void Function(AgentIsolateBootstrap) entryPoint,
     AgentIsolateSpawner spawner = _spawnIsolate,
     Duration shutdownTimeout = const Duration(seconds: 30),
+    Duration handshakeTimeout = const Duration(seconds: 30),
   }) async {
     final host = AgentIsolateHost._(
       store: store,
@@ -134,6 +140,7 @@ final class AgentIsolateHost {
       modelId: modelId,
       providerId: providerId,
       shutdownTimeout: shutdownTimeout,
+      handshakeTimeout: handshakeTimeout,
     );
     await host._connect(entryPoint, spawner);
     return host;
@@ -156,6 +163,18 @@ final class AgentIsolateHost {
       if (_workerGone) {
         throw AppFailure.unexpected(message: 'worker isolate is gone');
       }
+      // A prompt on an already-cancelled or expired context has no run left
+      // to start: fail it now instead of dispatching work nothing will settle.
+      final cancellation = context.cancellation;
+      if (cancellation.isCancelled) {
+        throw AppFailure.cancelled(
+          message: cancellation.reason?.toString() ?? 'Operation cancelled',
+        );
+      }
+      final deadline = context.deadline;
+      if (deadline != null && !context.clock.now.isBefore(deadline)) {
+        throw AppFailure.timeout(message: 'deadline exceeded');
+      }
       _abortRequested = false;
       _abortReason = null;
       final run = Completer<void>();
@@ -169,13 +188,13 @@ final class AgentIsolateHost {
 
   /// Queues a steering message for the worker's running pi turn.
   void steer(AgentMessage message) {
-    _throwIfClosed();
+    _throwIfUnavailable();
     _commandsOut!.send(AgentSteerCommand(message));
   }
 
   /// Queues a follow-up message for after the worker's running pi turn.
   void followUp(AgentMessage message) {
-    _throwIfClosed();
+    _throwIfUnavailable();
     _commandsOut!.send(AgentFollowUpCommand(message));
   }
 
@@ -346,7 +365,16 @@ final class AgentIsolateHost {
         if (pauseCapability != null) isolate.resume(pauseCapability);
       }
 
-      final ready = await _ready.future;
+      // A worker that never reaches its listening state (a spawn that stalls,
+      // an entry point that throws before wiring) would await forever.
+      final ready = await _ready.future.timeout(
+        handshakeTimeout,
+        onTimeout: () => throw AppFailure.unexpected(
+          message:
+              'worker handshake timed out after '
+              '${handshakeTimeout.inMilliseconds}ms',
+        ),
+      );
       if (_closed) {
         throw AppFailure.cancelled(message: 'host closed before ready');
       }
@@ -390,6 +418,19 @@ final class AgentIsolateHost {
 
       _watchContext();
     } on Object {
+      // A worker spawned for this attempt can never hand over now (it timed
+      // out, or died, or the spawner threw): kill it so a failed connect does
+      // not leak a live background isolate.
+      _isolate?.kill(priority: Isolate.immediate);
+      _isolate = null;
+      if (!_ready.isCompleted) {
+        // Nothing awaits the handshake once it timed out; complete it so a
+        // late exit/error event is not surfaced as an unhandled async error.
+        _ready.future.ignore();
+        _ready.completeError(
+          AppFailure.cancelled(message: 'host closed before ready'),
+        );
+      }
       // A throwing spawner or a worker that exits before the handshake must
       // not leak the ports and subscriptions this attempt opened.
       await _teardown();
@@ -597,6 +638,15 @@ final class AgentIsolateHost {
   void _throwIfClosed() {
     if (_closed) {
       throw StateError('AgentIsolateHost is closed');
+    }
+  }
+
+  /// Rejects a command the host can no longer deliver: closed, or the worker
+  /// isolate died and its command port is dead.
+  void _throwIfUnavailable() {
+    _throwIfClosed();
+    if (_workerGone) {
+      throw AppFailure.unexpected(message: 'worker isolate is gone');
     }
   }
 }
