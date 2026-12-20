@@ -20,6 +20,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
   legacySessionSchemaVersion (static const getter: int = 3)
   llmFailureChain (static getter: ZfaChainedFailureClassifier<AppFailure>)
   migrationMarkerType (static const getter: String = 'zuraffa.migration')
+  piContextMessageRetention (static const getter: int = 1024)
   piSessionProjectionVersion (static const getter: int = 1)
   agentLoop (function: Stream<AgentEvent> Function(AgentContext, AgentLoopConfig, {Completer<void>? abortSignal, List<AgentMessage>? prompts, Stream<AgentEvent> Function({required Completer<void>? abortSignal, required String apiKey, required AgentLoopConfig config, required AgentContext context})? streamFn}))
   agentLoopContinue (function: Stream<AgentEvent> Function(AgentContext, AgentLoopConfig, {Completer<void>? abortSignal, Stream<AgentEvent> Function({required Completer<void>? abortSignal, required String apiKey, required AgentLoopConfig config, required AgentContext context})? streamFn}))
@@ -290,8 +291,10 @@ package:zuraffa_agent/zuraffa_agent.dart:
   AbortTurnIntentWireFixtures (class extends Object):
     corruptMaps (static method: List<Map<String, Object?>> Function())
     validMap (static method: Map<String, Object?> Function({int seed = 0}))
-  AbortTurnUseCase (class extends TurnUseCase<AbortTurnIntent>, final):
+  AbortTurnUseCase (class extends ZfaUseCase<AbortTurnIntent, AgentSessionDocument> with TurnUseCase<AbortTurnIntent>, final):
     new (const constructor: AbortTurnUseCase Function({required Agent agent, required ZfaStore store}))
+    agent (getter: Agent)
+    store (getter: ZfaStore)
     execute (method: Future<AgentSessionDocument> Function(AbortTurnIntent, ZfaContext))
   AfterToolCallContext (class extends Object):
     new (const constructor: AfterToolCallContext Function({required Map<String, dynamic> args, required AgentToolResult<dynamic> result, required String toolCallId, required String toolName}))
@@ -492,6 +495,9 @@ package:zuraffa_agent/zuraffa_agent.dart:
   AgentAuditRecordWireFixtures (class extends Object):
     corruptMaps (static method: List<Map<String, Object?>> Function())
     validMap (static method: Map<String, Object?> Function({int seed = 0}))
+  AgentCommandFailed (class extends AgentIsolateEvent, final):
+    new (const constructor: AgentCommandFailed Function(String))
+    message (getter: String)
   AgentContext (class extends Object):
     new (const constructor: AgentContext Function({required List<AgentMessage> messages, required String systemPrompt, List<dynamic>? tools}))
     messages (getter: List<AgentMessage>)
@@ -539,12 +545,14 @@ package:zuraffa_agent/zuraffa_agent.dart:
     resolveApiKey (method: Future<String?> Function(String))
     storeApiKey (method: Future<void> Function(String, String))
   AgentDaemonClient (class<T> extends Object, final):
-    attachSession (static method: Future<AgentDaemonClient<AgentSessionDocument>> Function({String? clientId, required String host, required int port, int protocol = 1, Duration timeout = Duration(seconds: 10), required String token}))
-    attachTool (static method: Future<AgentDaemonClient<ToolExecutionRecord>> Function({String? clientId, required String host, required int port, int protocol = 1, Duration timeout = Duration(seconds: 10), required String token}))
-    connect (static method: Future<AgentDaemonClient<T>> Function<T>({String? clientId, required ZorphyPatch<T> Function(Map<String, Object?>) decoder, required ZorphyPatch<T> Function() emptyPatch, required AgentDaemonEntity entity, required String host, required int port, int protocol = 1, Duration timeout = Duration(seconds: 10), required String token}))
+    defaultMaxFrameBytes (static const getter: int = 1048576)
+    attachSession (static method: Future<AgentDaemonClient<AgentSessionDocument>> Function({String? clientId, required String host, int maxFrameBytes = 1048576, required int port, int protocol = 1, Duration timeout = Duration(seconds: 10), required String token}))
+    attachTool (static method: Future<AgentDaemonClient<ToolExecutionRecord>> Function({String? clientId, required String host, int maxFrameBytes = 1048576, required int port, int protocol = 1, Duration timeout = Duration(seconds: 10), required String token}))
+    connect (static method: Future<AgentDaemonClient<T>> Function<T>({String? clientId, required ZorphyPatch<T> Function(Map<String, Object?>) decoder, required ZorphyPatch<T> Function() emptyPatch, required AgentDaemonEntity entity, required String host, int maxFrameBytes = 1048576, required int port, int protocol = 1, Duration timeout = Duration(seconds: 10), required String token}))
     emptyPatch (getter: ZorphyPatch<T> Function())
     entity (getter: AgentDaemonEntity)
     error (getter: AgentDaemonException?)
+    maxFrameBytes (getter: int)
     patches (getter: Stream<ZorphyPatch<T>>)
     protocol (getter: int?)
     ready (getter: Future<void>)
@@ -564,6 +572,15 @@ package:zuraffa_agent/zuraffa_agent.dart:
     code (getter: String)
     message (getter: String?)
     toString (method: String Function())
+  AgentDaemonFrameException (class extends Object implements Exception, final):
+    new (const constructor: AgentDaemonFrameException Function(String, String))
+    code (getter: String)
+    detail (getter: String)
+    toString (method: String Function())
+  AgentDaemonLineSplitter (class extends StreamTransformerBase<List<int>, String>, final):
+    new (const constructor: AgentDaemonLineSplitter Function(int))
+    maxBytes (getter: int)
+    bind (method: Stream<String> Function(Stream<List<int>>))
   AgentDaemonServer (class extends Object, final):
     new (constructor: AgentDaemonServer Function({InternetAddress? address, required Agent agent, required String authToken, Duration handshakeTimeout = Duration(seconds: 10), String? lockDirectory, void Function(String)? log, int maxClients = 16, int maxFrameBytes = 1048576, String modelId = 'unknown', int? patchWindow, int port = 0, String providerId = 'unknown', void Function() Function(Duration, void Function())? scheduler, required String sessionId, String workingDirectory = '.', Duration writeTimeout = Duration(seconds: 10)}))
     address (getter: InternetAddress)
@@ -703,10 +720,11 @@ package:zuraffa_agent/zuraffa_agent.dart:
     sessionPatches (getter: SendPort)
     toolPatches (getter: SendPort)
   AgentIsolateCommand (class extends Object, sealed (immediate subtypes: AgentAbortCommand, AgentFollowUpCommand, AgentPatchAck, AgentPromptCommand, AgentShutdownCommand, AgentSteerCommand))
-  AgentIsolateEvent (class extends Object, sealed (immediate subtypes: AgentIsolateReady, AgentRunAborted, AgentRunCompleted, AgentRunFailed, AgentRunStarted, AgentWorkerStopped))
+  AgentIsolateEvent (class extends Object, sealed (immediate subtypes: AgentCommandFailed, AgentIsolateReady, AgentRunAborted, AgentRunCompleted, AgentRunFailed, AgentRunStarted, AgentWorkerStopped))
   AgentIsolateHost (class extends Object, final):
-    spawn (static method: Future<AgentIsolateHost> Function({required ZfaContext context, required void Function(AgentIsolateBootstrap) entryPoint, required String modelId, required String providerId, required String sessionId, Duration shutdownTimeout = Duration(seconds: 30), Future<Isolate?> Function(void Function(AgentIsolateBootstrap), AgentIsolateBootstrap) spawner, required ZfaStore store, required String workingDirectory}))
+    spawn (static method: Future<AgentIsolateHost> Function({required ZfaContext context, required void Function(AgentIsolateBootstrap) entryPoint, Duration handshakeTimeout = Duration(seconds: 30), required String modelId, required String providerId, required String sessionId, Duration shutdownTimeout = Duration(seconds: 30), Future<Isolate?> Function(void Function(AgentIsolateBootstrap), AgentIsolateBootstrap) spawner, required ZfaStore store, required String workingDirectory}))
     context (getter: ZfaContext)
+    handshakeTimeout (getter: Duration)
     isSuspended (getter: bool)
     modelId (getter: String)
     providerId (getter: String)
@@ -732,6 +750,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
     new (constructor: AgentIsolateWorker Function({required Agent agent, required String modelId, int patchWindow = 32, required String providerId, void Function() Function(Duration, void Function())? scheduler, required String sessionId, required ZfaStore store, required String workingDirectory}))
     agent (getter: Agent)
     isRunning (getter: bool)
+    lastBroadcastToolRowsRead (getter: int)
     modelId (getter: String)
     patchWindow (getter: int)
     providerId (getter: String)
@@ -1489,7 +1508,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
   AgentXray (class extends Object, final):
     active (static getter: AgentXray?)
     enabled (static const getter: bool = true)
-    attach (static method: AgentXray? Function({String? sessionId}))
+    attach (static method: AgentXray? Function({SecretScrubber? scrubber, String? sessionId}))
     detach (static method: void Function())
     noteAbort (static method: void Function([Object?]))
     noteApprovalRequested (static method: String? Function({Map<String, Object?> args = {}, required Duration deadline, required String tier, required String toolName}))
@@ -1989,8 +2008,10 @@ package:zuraffa_agent/zuraffa_agent.dart:
   FollowUpAgentIntentWireFixtures (class extends Object):
     corruptMaps (static method: List<Map<String, Object?>> Function())
     validMap (static method: Map<String, Object?> Function({int seed = 0}))
-  FollowUpAgentUseCase (class extends TurnUseCase<FollowUpAgentIntent>, final):
+  FollowUpAgentUseCase (class extends ZfaUseCase<FollowUpAgentIntent, AgentSessionDocument> with TurnUseCase<FollowUpAgentIntent>, final):
     new (const constructor: FollowUpAgentUseCase Function({required Agent agent, required ZfaStore store}))
+    agent (getter: Agent)
+    store (getter: ZfaStore)
     execute (method: Future<AgentSessionDocument> Function(FollowUpAgentIntent, ZfaContext))
   FollowUpMode (enum):
     all (enum constant: FollowUpMode)
@@ -2375,9 +2396,10 @@ package:zuraffa_agent/zuraffa_agent.dart:
   PiDeadlineScheduler (class extends Object, abstract, interface):
     schedule (method: PiDeadlineHandle Function(Duration, void Function()))
   PiEventPatchProjector (class extends Object, final):
-    new (constructor: PiEventPatchProjector Function({double Function(Usage)? costEstimator, Duration frameBudget = Duration(milliseconds: 16), required String modelId, required String providerId, void Function() Function(Duration, void Function())? scheduler, required String sessionId, required ZfaStore store, required String workingDirectory}))
+    new (constructor: PiEventPatchProjector Function({double Function(Usage)? costEstimator, Duration frameBudget = Duration(milliseconds: 16), required String modelId, void Function(String)? onToolChanged, required String providerId, void Function() Function(Duration, void Function())? scheduler, required String sessionId, required ZfaStore store, required String workingDirectory}))
     frameBudget (getter: Duration)
     modelId (getter: String)
+    onToolChanged (getter: void Function(String)?)
     providerId (getter: String)
     session (getter: ZfaSignal<AgentSessionDocument?>)
     sessionId (getter: String)
@@ -2422,7 +2444,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
     invoke (method: Future<AgentToolResult<PiToolWireDetails>> Function({required Map<String, Object?> arguments, required ZfaContext context, bool Function()? isAborted, required String name, required String toolCallId}))
     mount (method: void Function(PiWireTool))
     reject (method: String? Function(String, {String? reason, bool rememberForSession = false}))
-    toPiTools (method: List<AgentTool<dynamic, PiToolWireDetails>> Function({required ZfaContext context}))
+    toPiTools (method: List<AgentTool<Object?, PiToolWireDetails>> Function({required ZfaContext context}))
   PiToolWireDetails (class extends Object, final):
     new (const constructor: PiToolWireDetails Function({bool? approved, required bool isError, ToolExecutionRecord? record, required String toolCallId, required String toolName}))
     approved (getter: bool?)
@@ -2490,8 +2512,9 @@ package:zuraffa_agent/zuraffa_agent.dart:
   PromptAgentIntentWireFixtures (class extends Object):
     corruptMaps (static method: List<Map<String, Object?>> Function())
     validMap (static method: Map<String, Object?> Function({int seed = 0}))
-  PromptAgentUseCase (class extends TurnUseCase<PromptAgentIntent>, final):
+  PromptAgentUseCase (class extends ZfaUseCase<PromptAgentIntent, AgentSessionDocument> with TurnUseCase<PromptAgentIntent>, final):
     new (const constructor: PromptAgentUseCase Function({required Agent agent, PiUsageCost cost = PiUsageCost(), double Function(Usage)? costEstimator, Duration frameBudget = Duration(milliseconds: 16), ZfaMarketContext? market, int? maxTokenBudget, double? maxUsdBudget, String? modelId, String? providerId, void Function() Function(Duration, void Function())? scheduler, required ZfaStore store, String workingDirectory = ''}))
+    agent (getter: Agent)
     cost (getter: PiUsageCost)
     costEstimator (getter: double Function(Usage)?)
     frameBudget (getter: Duration)
@@ -2501,6 +2524,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
     modelId (getter: String?)
     providerId (getter: String?)
     scheduler (getter: void Function() Function(Duration, void Function())?)
+    store (getter: ZfaStore)
     workingDirectory (getter: String)
     execute (method: Future<AgentSessionDocument> Function(PromptAgentIntent, ZfaContext))
   PromptTemplate (class extends Object):
@@ -2790,8 +2814,10 @@ package:zuraffa_agent/zuraffa_agent.dart:
   SteerAgentIntentWireFixtures (class extends Object):
     corruptMaps (static method: List<Map<String, Object?>> Function())
     validMap (static method: Map<String, Object?> Function({int seed = 0}))
-  SteerAgentUseCase (class extends TurnUseCase<SteerAgentIntent>, final):
+  SteerAgentUseCase (class extends ZfaUseCase<SteerAgentIntent, AgentSessionDocument> with TurnUseCase<SteerAgentIntent>, final):
     new (const constructor: SteerAgentUseCase Function({required Agent agent, required ZfaStore store}))
+    agent (getter: Agent)
+    store (getter: ZfaStore)
     execute (method: Future<AgentSessionDocument> Function(SteerAgentIntent, ZfaContext))
   SteeringMode (enum):
     all (enum constant: SteeringMode)
@@ -3060,8 +3086,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
     toolResults (getter: List<ToolResultMessage>)
   TurnStart (class extends AgentEvent):
     new (const constructor: TurnStart Function())
-  TurnUseCase (class<I extends AgentTurnIntent> extends ZfaUseCase<I, AgentSessionDocument>, abstract, base):
-    new (const constructor: TurnUseCase<I> Function({required Agent agent, required ZfaStore store}))
+  TurnUseCase (mixin<I extends AgentTurnIntent> on ZfaUseCase<I, AgentSessionDocument>, base):
     agent (getter: Agent)
     store (getter: ZfaStore)
   UnknownPiToolException (class extends Object implements Exception, final):
@@ -3488,6 +3513,7 @@ dart:async:
   Future (referenced)
   FutureOr (referenced)
   Stream (referenced)
+  StreamTransformerBase (referenced)
 dart:core:
   DateTime (referenced)
   Duration (referenced)
