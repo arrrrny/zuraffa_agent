@@ -4,9 +4,12 @@
 /// Composition rules:
 ///  - Zero extensions -> all-null hooks; the runtime behaves exactly as pi.
 ///  - Hooks compose in installation order.
-///  - A hook that returns a non-null result short-circuits the chain for that
-///    hook (pi's own contract: a non-null `BeforeToolCallResult` replaces the
-///    tool call).
+///  - `beforeToolCall` short-circuits on the first non-null result (pi's own
+///    contract: a non-null `BeforeToolCallResult` replaces the tool call).
+///  - `afterToolCall` chains: a non-terminal result replaces `ctx.result` for
+///    the downstream hooks, so a transforming extension can never starve a
+///    later one (governance redaction runs regardless of order); the chain
+///    stops early only when a result sets `terminate: true` (#337).
 library;
 
 import 'package:pi/pi.dart';
@@ -54,13 +57,40 @@ class ExtensionBootstrap {
         .toList();
     if (hooks.isEmpty) return null;
     return (ctx, {isAborted}) async {
+      var current = ctx;
+      AfterToolCallResult? accumulated;
       for (final hook in hooks) {
-        final result = await hook(ctx, isAborted: isAborted);
-        if (result != null) return result;
+        final result = await hook(current, isAborted: isAborted);
+        if (result == null) continue;
+        accumulated = _mergeAfter(accumulated, result);
+        if (result.terminate == true) return accumulated;
+        current = AfterToolCallContext(
+          toolCallId: ctx.toolCallId,
+          toolName: ctx.toolName,
+          args: ctx.args,
+          result: AgentToolResult<dynamic>(
+            content: accumulated.content ?? current.result.content,
+            details: accumulated.details ?? current.result.details,
+            terminate: accumulated.terminate ?? current.result.terminate,
+          ),
+        );
       }
-      return null;
+      return accumulated;
     };
   }
+
+  /// Folds a hook's result into the running one with pi's own application
+  /// semantics (`afterResult.x ?? result.x`), so a later hook that only sets
+  /// one field never erases what an earlier hook produced.
+  static AfterToolCallResult _mergeAfter(
+    AfterToolCallResult? previous,
+    AfterToolCallResult next,
+  ) => AfterToolCallResult(
+    content: next.content ?? previous?.content,
+    details: next.details ?? previous?.details,
+    isError: next.isError ?? previous?.isError,
+    terminate: next.terminate ?? previous?.terminate,
+  );
 
   Future<List<AgentMessage>> Function(
     List<AgentMessage>, {

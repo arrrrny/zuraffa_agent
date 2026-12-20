@@ -61,7 +61,51 @@ void main() {
       expect(outcome, isA<DurableUnavailable>());
       expect(port.requests, isEmpty);
     });
+
+    test('concurrent requests for one tool get unique ids (#337)', () async {
+      final port = _RecordingSlowApprovalPort(
+        const Duration(milliseconds: 100),
+      );
+      final gate = ApprovalGate(port: port);
+      await Future.wait([gate.request(req), gate.request(req)]);
+      expect(port.requests, hasLength(2));
+      expect(port.requests[0].id, isNot(port.requests[1].id));
+    });
+
+    test('an abort during the wait yields ApprovalAborted (#337)', () async {
+      final port = _RecordingSlowApprovalPort(
+        const Duration(milliseconds: 500),
+      );
+      final gate = ApprovalGate(port: port);
+      var aborted = false;
+      Future<void>.delayed(const Duration(milliseconds: 10), () {
+        aborted = true;
+      });
+      final outcome = await gate.request(req, isAborted: () => aborted);
+      expect(outcome, isA<ApprovalAborted>());
+    });
+
+    test('an already-aborted wait never reaches the port (#337)', () async {
+      final port = InMemoryAgentApprovalPort();
+      final gate = ApprovalGate(port: port);
+      final outcome = await gate.request(req, isAborted: () => true);
+      expect(outcome, isA<ApprovalAborted>());
+      expect(port.requests, isEmpty);
+    });
   });
+}
+
+/// An [AgentApprovalPort] that records requests and answers after [delay].
+class _RecordingSlowApprovalPort implements AgentApprovalPort {
+  final Duration delay;
+  final List<AgentApprovalRequest> requests = [];
+  _RecordingSlowApprovalPort(this.delay);
+
+  @override
+  Future<ApprovalDecision> request(AgentApprovalRequest request) {
+    requests.add(request);
+    return Future.delayed(delay, () => ApprovalDecision.approved);
+  }
 }
 
 /// An [AgentApprovalPort] that answers only after [delay].

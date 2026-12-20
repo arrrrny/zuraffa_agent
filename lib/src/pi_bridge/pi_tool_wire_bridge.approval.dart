@@ -121,6 +121,7 @@ extension _PiToolWireApproval on PiToolWireBridge {
         ApprovalGranted() => const _Granted(),
         ApprovalDenied() => const _Rejected(null),
         ApprovalExpired() => const _Expired(),
+        ApprovalAborted() => const _Rejected('approval aborted'),
         MissingApprovalPort() => const _Rejected('no approval port'),
         DurableUnavailable() => const _Rejected('durable approval unavailable'),
       };
