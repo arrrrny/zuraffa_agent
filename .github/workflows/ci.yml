@@ -60,25 +60,22 @@ jobs:
         # zuraffa_codegen is the CLI's home; it is not a dependency of this
         # package, so CI activates it explicitly at the version this tree is
         # proven with. Bumping it is part of adopting a new proof rule.
-        run: dart pub global activate zuraffa_codegen 8.0.0-dev.51
+        # 8.0.0-dev.53 carries the workspace-root membership fix
+        # (arrrrny/zuraffa_codegen#1262): the audit counts this repository
+        # root as the app-facing `zuraffa_agent` package.
+        run: dart pub global activate zuraffa_codegen 8.0.0-dev.53
       - name: Proof check
-        # Tolerates exactly the one known upstream gap: the workspace audit
-        # does not count the repository root as an app-facing member yet
-        # (arrrrny/zuraffa_codegen#1262). Every other proof code still blocks.
+        # The report's `exitCode` is the gate: 0 is clean, and any other value
+        # is the first failing phase's own code (1 drift, 2 boundary, 3
+        # receipt, 4 skew). There is no tolerated finding.
         run: |
           set -euo pipefail
           export PATH="$HOME/.pub-cache/bin:$PATH"
-          rc=0
-          zfa proof check --json > proof-report.json || rc=$?
+          zfa proof check --json > proof-report.json || true
           cat proof-report.json || true
           # No report at all means the CLI crashed, not a proof verdict.
           [ -s proof-report.json ] || exit 1
-          if jq -e '.exitCode == 0' proof-report.json; then exit 0; fi
-          if jq -e '.summary.errors == 1 and .byCode == {"ZFA019": 1}' proof-report.json; then
-            echo '::warning::proof is red only on the known ZFA019 workspace-discovery gap (arrrrny/zuraffa_codegen#1262)'
-            exit 0
-          fi
-          exit 1
+          jq -e '.exitCode == 0' proof-report.json
 
   tdd-verify:
     # The fleet TDD gate's evidence check (AGENTS.md "TDD GATE" part 2): for
@@ -100,7 +97,7 @@ jobs:
       - name: Pub get
         run: dart pub get --enforce-lockfile
       - name: Install zfa
-        run: dart pub global activate zuraffa_codegen 8.0.0-dev.51
+        run: dart pub global activate zuraffa_codegen 8.0.0-dev.53
       - name: TDD evidence audit (--branch)
         run: |
           export PATH="$HOME/.pub-cache/bin:$PATH"
