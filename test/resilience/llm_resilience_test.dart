@@ -244,6 +244,12 @@ void main() {
       expect(retryAfterOf('-30').retryAfter, Duration.zero);
       expect(retryAfterOf('0').retryAfter, Duration.zero);
       expect(retryAfterOf('999999999999').retryAfter, const Duration(hours: 1));
+      expect(
+        retryAfterOf(
+          HttpDate.format(DateTime.now().toUtc().add(const Duration(hours: 2))),
+        ).retryAfter,
+        const Duration(hours: 1),
+      );
     });
 
     test('an HTTP transport error keeps its protocol family', () {

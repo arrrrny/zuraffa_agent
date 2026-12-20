@@ -107,7 +107,9 @@ bool isTransientProviderFailure(AssistantMessage message) {
 /// ([MessageStart] or [MessageUpdate]): once text or tool-call deltas were
 /// streamed, a retry would duplicate them, so the failure passes through.
 /// A transient exception thrown before any content is retried the same way.
-/// [sleep] is injectable for tests; [onRetry] observes each scheduled retry.
+/// [sleep] is injectable for tests; [onRetry] observes each scheduled
+/// message-level retry (a retryable refused message) and is not called for an
+/// exception-driven retry.
 /// [retryAfterOf] may extract the provider's own retry hint (for example from
 /// the error body); when it answers a duration it replaces the policy delay,
 /// clamped to `[Duration.zero, policy.maxDelay]`. An abort during the backoff
