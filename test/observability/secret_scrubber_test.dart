@@ -1,7 +1,8 @@
 // SecretScrubber tests (FR-005, SC-006, contracts/observability.md).
 //
-// The scrubber redacts secret-like payloads by default (awsKey, githubPat,
-// jwt, privateKeyHeader, slackToken, stripeLiveKey) plus general PII
+// The scrubber redacts secret-like payloads by default: the shared base rules
+// (awsKey, githubPat, jwt, full PEM private keys, provider API keys,
+// slackToken, stripeLiveKey, Authorization/Bearer) plus general PII
 // (email, phone). A scrubber failure fails closed (FR-003) — the caller
 // turns a thrown [SecretScrubberError] into a typed fail-closed outcome.
 import 'package:test/test.dart';
@@ -354,6 +355,126 @@ void main() {
         ),
         throwsA(isA<SecretScrubberError>()),
       );
+    });
+  });
+
+  group('SecretScrubber.defaults secret coverage (issue #343)', () {
+    final scrubber = SecretScrubber.defaults();
+
+    test('redacts a complete PEM private key block', () {
+      final body1 = 'MIIEowIBAAKCAQEA1234567890abcdefghij';
+      final body2 = 'QWERTYUIOPASDFGHJKLZXCVBNM0987654321';
+      final pem = [
+        '-----BEGIN RSA PRIVATE KEY-----',
+        body1,
+        body2,
+        '-----END RSA PRIVATE KEY-----',
+      ].join('\n');
+      final out = scrubber.scrub(pem);
+      expect(out, contains('[REDACTED:private-key]'));
+      expect(out, isNot(contains(body1)));
+      expect(out, isNot(contains(body2)));
+      expect(out, isNot(contains('END RSA PRIVATE KEY')));
+    });
+
+    test('redacts a truncated PEM key body with no footer', () {
+      final body1 = 'b3BlbnNzaC1rZXktdjEAAAAABG5vbmU';
+      final body2 = 'AAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtz';
+      final pem = [
+        '-----BEGIN OPENSSH PRIVATE KEY-----',
+        body1,
+        body2,
+      ].join('\n');
+      final out = scrubber.scrub(pem);
+      expect(out, contains('[REDACTED:private-key-header]'));
+      expect(out, isNot(contains(body1)));
+      expect(out, isNot(contains(body2)));
+    });
+
+    test('redacts a complete PGP armored private key block', () {
+      final body1 = 'kQOYBF8xYzABCdEfGhIjKlMnOpQrStUvWxYz012345';
+      final body2 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmn';
+      final pgp = [
+        '-----BEGIN PGP PRIVATE KEY BLOCK-----',
+        body1,
+        body2,
+        '-----END PGP PRIVATE KEY BLOCK-----',
+      ].join('\n');
+      final out = scrubber.scrub(pgp);
+      expect(out, contains('[REDACTED:private-key]'));
+      expect(out, isNot(contains(body1)));
+      expect(out, isNot(contains(body2)));
+      expect(out, isNot(contains('END PGP PRIVATE KEY BLOCK')));
+    });
+
+    test('redacts a truncated PGP private key block with no footer', () {
+      final body1 = 'kQOYBF8xYzABCdEfGhIjKlMnOpQrStUvWxYz012345';
+      final body2 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmn';
+      final pgp = [
+        '-----BEGIN PGP PRIVATE KEY BLOCK-----',
+        body1,
+        body2,
+      ].join('\n');
+      final out = scrubber.scrub(pgp);
+      expect(out, contains('[REDACTED:private-key-header]'));
+      expect(out, isNot(contains(body1)));
+      expect(out, isNot(contains(body2)));
+    });
+
+    test('redacts provider API keys', () {
+      final openai =
+          'sk'
+          '-proj-'
+          'A1b2C3d4E5f6G7h8I9j0K1l2M3n4';
+      final openaiLegacy =
+          'sk'
+          '-'
+          'A1b2C3d4E5f6G7h8I9j0K1l2M3n4';
+      final anthropic =
+          'sk'
+          '-ant-'
+          'api03-A1b2C3d4E5f6G7h8I9j0';
+      final google =
+          'AI'
+          'za'
+          'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r';
+      final out = scrubber.scrub(
+        'openai $openai legacy $openaiLegacy '
+        'anthropic $anthropic google $google',
+      );
+      expect(out, contains('[REDACTED:openai-api-key]'));
+      expect(out, contains('[REDACTED:anthropic-api-key]'));
+      expect(out, contains('[REDACTED:google-api-key]'));
+      for (final key in [openai, openaiLegacy, anthropic, google]) {
+        expect(out, isNot(contains(key)), reason: key);
+      }
+    });
+
+    test('redacts Authorization and Bearer headers by default', () {
+      final out = scrubber.scrub(
+        'Authorization: Bearer abcdef1234567890 and Bearer fedcba0987654321',
+      );
+      expect(out, isNot(contains('abcdef1234567890')));
+      expect(out, isNot(contains('fedcba0987654321')));
+      expect('[REDACTED:authorization]'.allMatches(out).length, 2);
+    });
+
+    test('preserves barcodes, SKUs and order ids', () {
+      for (final id in [
+        '4006381333931',
+        '036000291452',
+        'SKU-12345678',
+        'ORDER-2024-000123456',
+        '98765432',
+        '1734567890',
+      ]) {
+        expect(scrubber.scrub(id), id, reason: id);
+      }
+    });
+
+    test('does not mistake a hyphenated word for an OpenAI key', () {
+      const text = 'disk-usage-reporting-in-the-dashboard';
+      expect(scrubber.scrub(text), text);
     });
   });
 }
