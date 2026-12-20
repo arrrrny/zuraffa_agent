@@ -33,6 +33,32 @@ jobs:
     with:
       test-concurrency: 2
 
+  proof:
+    # The proof chain (receipts, boundary rules, federated blueprint) plus the
+    # branch's TDD evidence: the same gates a lane runs before it claims green.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # zfa tdd verify --branch reads the branch's commits, not only the tip.
+          fetch-depth: 0
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
+      - name: Put the pub global bin on PATH
+        run: echo "$HOME/.pub-cache/bin" >> "$GITHUB_PATH"
+      - name: Pub get
+        run: dart pub get
+      - name: Activate the zfa CLI
+        run: dart pub global activate zuraffa_codegen 8.0.0-dev.51
+      - name: Proof check
+        run: zfa proof check
+      - name: TDD evidence
+        run: zfa tdd verify --branch
+
   mutation:
     # The scope manifest, not --auto-scope: auto-scope infers `flutter test`
     # for this pure-Dart package and treats every discovered file as a

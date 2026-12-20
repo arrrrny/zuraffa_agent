@@ -148,6 +148,23 @@ void main() {
       },
     );
 
+    test('afterToolCall keeps structured details across the merge', () async {
+      // The merge rebuilds the accumulated result as
+      // AgentToolResult<Object?>; a non-string map is carried, not lost.
+      final first = ZuraffaExtension(
+        id: 'first',
+        afterToolCall: (ctx, {isAborted}) async =>
+            const AfterToolCallResult(details: <String, Object?>{'count': 2}),
+      );
+      final second = ZuraffaExtension(
+        id: 'second',
+        afterToolCall: (ctx, {isAborted}) async => null,
+      );
+      final hooks = bootstrap.compose([first, second]);
+      final result = await hooks.afterToolCall!(_afterCtx());
+      expect(result?.details, <String, Object?>{'count': 2});
+    });
+
     test('afterToolCall stops a chain on terminate == true', () async {
       final calls = <String>[];
       final first = ZuraffaExtension(

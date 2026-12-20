@@ -373,9 +373,9 @@ class GovernanceExtension {
   /// while `ToolCallBlock.arguments` keys are tool parameter names and pass
   /// through. Returns [map] itself when nothing changed, so a caller keeps its
   /// original runtime types.
-  static Map<String, dynamic> _scrubMap(
+  static Map<String, Object?> _scrubMap(
     SecretScrubber scrubber,
-    Map<String, dynamic> map, {
+    Map<String, Object?> map, {
     void Function()? onChanged,
     bool scrubKeys = false,
   }) {
@@ -385,7 +385,7 @@ class GovernanceExtension {
       onChanged?.call();
     }
 
-    final scrubbed = <String, dynamic>{};
+    final scrubbed = <String, Object?>{};
     for (final entry in map.entries) {
       final key = scrubKeys
           ? _scrubText(scrubber, entry.key, onChanged: markChanged)
@@ -423,7 +423,7 @@ class GovernanceExtension {
       case String text:
         return _scrubText(scrubber, text, onChanged: onChanged);
       case Map<Object?, Object?> map:
-        final scrubbed = <String, dynamic>{};
+        final scrubbed = <String, Object?>{};
         for (final entry in map.entries) {
           final rawKey = '${entry.key}';
           final key = scrubKeys

@@ -1,5 +1,7 @@
 import 'package:zorphy_annotation/zorphy_annotation.dart';
 
+import 'agent_run_phase.dart';
+
 part 'agent_session_document.zorphy.dart';
 
 /// The subset of the agent session entity the workspace document binds to.
@@ -16,4 +18,7 @@ abstract class $AgentSessionDocument {
 
   /// The running session cost the cost HUD renders.
   double get totalCostUsd;
+
+  /// The live run phase; the chat leaf reads its `streamingText`.
+  AgentRunPhase get runPhase;
 }

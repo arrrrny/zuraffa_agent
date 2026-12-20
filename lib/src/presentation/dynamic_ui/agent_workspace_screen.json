@@ -44,7 +44,7 @@
                 {
                   "nodeType": "zfa_text_node",
                   "contractId": "agent.chat.streaming",
-                  "bind": "domain:/runPhase/streamingText"
+                  "bind": "store:AgentSessionDocument/{id}/runPhase/streamingText"
                 }
               ]
             }

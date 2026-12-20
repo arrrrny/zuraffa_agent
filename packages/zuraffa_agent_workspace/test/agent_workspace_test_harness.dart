@@ -145,6 +145,28 @@ final class HostProfile {
       '@${devicePixelRatio}x';
 }
 
+/// Drives the chat leaf's streaming text through the bound store document.
+///
+/// The leaf binds `store:AgentSessionDocument/{id}/runPhase/streamingText`,
+/// so one token is a document patch, not a separate domain signal. Keeping
+/// the `.value =` shape lets the visual matrix stay written in tokens.
+final class StreamingTextDriver {
+  StreamingTextDriver(this._harness);
+
+  final WorkspaceHarness _harness;
+  String _value = '';
+
+  String get value => _value;
+
+  set value(String next) {
+    _value = next;
+    _harness.document = _harness.document.copyWith(
+      runPhase: _harness.document.runPhase.copyWith(streamingText: next),
+    );
+    _harness.store.upsert(AgentSessionDocument.descriptor, _harness.document);
+  }
+}
+
 /// One rendered workspace: store, bindings, signals, controller, dispatcher.
 final class WorkspaceHarness {
   WorkspaceHarness({Map<String, Object?> item = const <String, Object?>{}})
@@ -155,16 +177,25 @@ final class WorkspaceHarness {
         AgentSessionDocument.descriptor,
       ]),
     );
-    document = AgentSessionDocument.fromTrusted(id: '{id}', totalCostUsd: 1.25);
+    document = AgentSessionDocument.fromTrusted(
+      id: '{id}',
+      totalCostUsd: 1.25,
+      runPhase: AgentRunPhase.fromTrusted(id: 'run', streamingText: ''),
+    );
     store.upsert(AgentSessionDocument.descriptor, document);
     domainState = ZfaDomainState();
-    streaming = ZfaSignal<String>(_owner, '');
-    domainState.register('/runPhase/streamingText', streaming);
-    resolver = ZfaBindingResolver(
-      owner: _owner,
-      store: store,
-      domainState: domainState,
-    )..registerType(AgentSessionDocument.descriptor);
+    streaming = StreamingTextDriver(this);
+    resolver =
+        ZfaBindingResolver(
+          owner: _owner,
+          store: store,
+          domainState: domainState,
+        )..registerType(
+          AgentSessionDocument.descriptor,
+          // The generated switch-table, so nested pointers such as
+          // `/runPhase/streamingText` resolve exactly as they do in the app.
+          resolvePath: AgentSessionDocument.resolvePath,
+        );
 
     promptState = ZfaSignal<Map<String, Object?>>(_owner, <String, Object?>{
       'promptDraft': '',
@@ -195,7 +226,7 @@ final class WorkspaceHarness {
   late final Object _owner;
   late final ZfaStore store;
   late final ZfaDomainState domainState;
-  late final ZfaSignal<String> streaming;
+  late final StreamingTextDriver streaming;
   late final ZfaBindingResolver resolver;
   late final ZfaSignal<Map<String, Object?>> promptState;
   late final ZfaUiStateBinder uiState;

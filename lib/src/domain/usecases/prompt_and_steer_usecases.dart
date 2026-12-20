@@ -44,10 +44,10 @@ AgentSessionDocument _readSession(ZfaStore store, String sessionId) {
 ///
 /// [store] holds the Zuraffa projection and [agent] is the pi runtime the
 /// intent drives.
-abstract base class TurnUseCase<I extends AgentTurnIntent>
+abstract base class ZfaTurnUseCase<I extends AgentTurnIntent>
     extends ZfaUseCase<I, AgentSessionDocument> {
   /// Creates a turn use case over [store] and [agent].
-  const TurnUseCase({required this.store, required this.agent});
+  const ZfaTurnUseCase({required this.store, required this.agent});
 
   /// The store holding the rebuildable [AgentSessionDocument] projection.
   final ZfaStore store;
@@ -57,7 +57,7 @@ abstract base class TurnUseCase<I extends AgentTurnIntent>
 }
 
 /// Runs one prompt turn through pi and projects its events into [ZfaStore].
-final class PromptAgentUseCase extends TurnUseCase<PromptAgentIntent> {
+final class PromptAgentUseCase extends ZfaTurnUseCase<PromptAgentIntent> {
   /// Creates the prompt use case.
   ///
   /// [workingDirectory] is stamped onto a newly seeded session document;
@@ -175,7 +175,7 @@ final class PromptAgentUseCase extends TurnUseCase<PromptAgentIntent> {
 }
 
 /// Injects a mid-turn redirection into pi's steering queue.
-final class SteerAgentUseCase extends TurnUseCase<SteerAgentIntent> {
+final class SteerAgentUseCase extends ZfaTurnUseCase<SteerAgentIntent> {
   /// Creates the steer use case.
   const SteerAgentUseCase({required super.store, required super.agent});
 
@@ -193,7 +193,7 @@ final class SteerAgentUseCase extends TurnUseCase<SteerAgentIntent> {
 }
 
 /// Queues a post-turn task into pi's follow-up queue.
-final class FollowUpAgentUseCase extends TurnUseCase<FollowUpAgentIntent> {
+final class FollowUpAgentUseCase extends ZfaTurnUseCase<FollowUpAgentIntent> {
   /// Creates the follow-up use case.
   const FollowUpAgentUseCase({required super.store, required super.agent});
 
@@ -211,7 +211,7 @@ final class FollowUpAgentUseCase extends TurnUseCase<FollowUpAgentIntent> {
 }
 
 /// Aborts the active pi run.
-final class AbortTurnUseCase extends TurnUseCase<AbortTurnIntent> {
+final class AbortTurnUseCase extends ZfaTurnUseCase<AbortTurnIntent> {
   /// Creates the abort use case.
   const AbortTurnUseCase({required super.store, required super.agent});
 

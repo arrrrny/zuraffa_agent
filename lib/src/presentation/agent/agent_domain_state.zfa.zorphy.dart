@@ -1,20 +1,24 @@
 // dart format width=80
 part of 'agent_domain_state.zfa.dart';
 
-// ignore_for_file: UNNECESSARY_CAST
 // ignore_for_file: type=lint
 final class AgentSessionDocumentDomainState
     implements ZorphyStateBase, ZorphyBoundedWireEncodable {
   const AgentSessionDocumentDomainState.fromTrusted({
     required this.featureState,
+    required this.runPhase,
   });
 
   final ZfaFeatureState<AgentSessionDocument> featureState;
+
+  final AgentRunPhase runPhase;
 
   static const AgentSessionDocumentDomainStateLenses lenses =
       AgentSessionDocumentDomainStateLenses();
 
   static const String featureStatePointer = '/featureState';
+
+  static const String runPhasePointer = '/runPhase';
 
   AgentSessionDocumentDomainStateCopyWith get copyWith =>
       _AgentSessionDocumentDomainStateCopyWith(this);
@@ -23,15 +27,16 @@ final class AgentSessionDocumentDomainState
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
     return other is AgentSessionDocumentDomainState &&
-        this.featureState == other.featureState;
+        this.featureState == other.featureState &&
+        this.runPhase == other.runPhase;
   }
 
   @override
-  int get hashCode => Object.hashAll([featureState]);
+  int get hashCode => Object.hashAll([featureState, runPhase]);
 
   @override
   String toString() =>
-      'AgentSessionDocumentDomainState(featureState: ${featureState})';
+      'AgentSessionDocumentDomainState(featureState: ${featureState}, runPhase: ${runPhase})';
 
   static ZorphyBoundaryResult<AgentSessionDocumentDomainState> fromWire(
     Map<String, Object?> raw, {
@@ -79,7 +84,7 @@ final class AgentSessionDocumentDomainState
     }
     if (mode == ZorphyWireMode.strict) {
       for (final key in rawMap.keys) {
-        if (!<String>{'featureState'}.contains(key)) {
+        if (!<String>{'featureState', 'runPhase'}.contains(key)) {
           violations.add(
             FieldViolation(
               path: '/${ZorphyPatchWire.pointerToken(key)}',
@@ -98,6 +103,28 @@ final class AgentSessionDocumentDomainState
           featureStatePointer,
           violations,
         );
+    final Object? raw_runPhase = rawMap['runPhase'];
+    AgentRunPhase? _runPhase;
+    final map_runPhase = _boundaryObject(
+      raw_runPhase,
+      runPhasePointer,
+      violations,
+    );
+    if (map_runPhase != null) {
+      AgentRunPhase.fromWire(
+        map_runPhase,
+        mode: mode,
+        depth: depth + 1,
+        maxDepth: maxDepth,
+      ).fold(
+        (value) {
+          _runPhase = value;
+        },
+        (error) => violations.addAll(
+          _boundaryPrefix(error.violations, runPhasePointer),
+        ),
+      );
+    }
     if (violations.isNotEmpty) {
       return BoundaryErr<AgentSessionDocumentDomainState>(
         targetType: 'AgentSessionDocumentDomainState',
@@ -105,7 +132,10 @@ final class AgentSessionDocumentDomainState
       );
     }
     return BoundaryOk<AgentSessionDocumentDomainState>(
-      AgentSessionDocumentDomainState.fromTrusted(featureState: _featureState!),
+      AgentSessionDocumentDomainState.fromTrusted(
+        featureState: _featureState!,
+        runPhase: _runPhase!,
+      ),
     );
   }
 
@@ -117,6 +147,10 @@ final class AgentSessionDocumentDomainState
     }
     final map = <String, Object?>{};
     map['featureState'] = this.featureState;
+    map['runPhase'] = this.runPhase.toWire(
+      depth: depth + 1,
+      maxDepth: maxDepth,
+    );
     return map;
   }
 
@@ -139,6 +173,19 @@ final class AgentSessionDocumentDomainState
   static ZorphyLens<AgentSessionDocumentDomainState, Object?>? resolvePath(
     String pointer,
   ) {
+    final separator = pointer.indexOf('/', 1);
+    if (separator > 0) {
+      final remainder = pointer.substring(separator);
+      if (pointer.startsWith('/runPhase/')) {
+        final nested = AgentRunPhase.resolvePath(remainder);
+        if (nested == null) return null;
+        return ZorphyLens<AgentSessionDocumentDomainState, AgentRunPhase>(
+          path: runPhasePointer,
+          get: (root) => root.runPhase,
+          set: (root, value) => root.copyWith(runPhase: value),
+        ).then(nested);
+      }
+    }
     return switch (pointer) {
       featureStatePointer =>
         ZorphyLens<AgentSessionDocumentDomainState, Object?>(
@@ -148,6 +195,11 @@ final class AgentSessionDocumentDomainState
             featureState: value as ZfaFeatureState<AgentSessionDocument>,
           ),
         ),
+      runPhasePointer => ZorphyLens<AgentSessionDocumentDomainState, Object?>(
+        path: runPhasePointer,
+        get: (root) => root.runPhase,
+        set: (root, value) => root.copyWith(runPhase: value as AgentRunPhase),
+      ),
       _ => null,
     };
   }
@@ -156,6 +208,7 @@ final class AgentSessionDocumentDomainState
 abstract interface class AgentSessionDocumentDomainStateCopyWith {
   AgentSessionDocumentDomainState call({
     ZfaFeatureState<AgentSessionDocument>? featureState,
+    AgentRunPhase? runPhase,
   });
 }
 
@@ -166,12 +219,16 @@ final class _AgentSessionDocumentDomainStateCopyWith
   final AgentSessionDocumentDomainState _value;
 
   @override
-  AgentSessionDocumentDomainState call({Object? featureState}) {
+  AgentSessionDocumentDomainState call({
+    Object? featureState,
+    Object? runPhase,
+  }) {
     _value;
     return AgentSessionDocumentDomainState.fromTrusted(
       featureState: featureState == null
           ? _value.featureState
           : featureState as ZfaFeatureState<AgentSessionDocument>,
+      runPhase: runPhase == null ? _value.runPhase : runPhase as AgentRunPhase,
     );
   }
 }
@@ -181,21 +238,33 @@ final class AgentSessionDocumentDomainStatePatch
   AgentSessionDocumentDomainStatePatch({
     PatchValue<ZfaFeatureState<AgentSessionDocument>> featureState =
         const PatchValue.unchanged(),
-  }) : featureState = featureState;
+    PatchValue<AgentRunPhase> runPhase = const PatchValue.unchanged(),
+  }) : featureState = featureState,
+       runPhase = runPhase;
 
   final PatchValue<ZfaFeatureState<AgentSessionDocument>> featureState;
+
+  final PatchValue<AgentRunPhase> runPhase;
 
   AgentSessionDocumentDomainStatePatch withFeatureState(
     ZfaFeatureState<AgentSessionDocument> value,
   ) {
     return AgentSessionDocumentDomainStatePatch(
       featureState: PatchValue.set(value),
+      runPhase: this.runPhase,
+    );
+  }
+
+  AgentSessionDocumentDomainStatePatch withRunPhase(AgentRunPhase value) {
+    return AgentSessionDocumentDomainStatePatch(
+      featureState: this.featureState,
+      runPhase: PatchValue.set(value),
     );
   }
 
   @override
   bool get isEmpty {
-    return featureState.isUnchanged;
+    return featureState.isUnchanged && runPhase.isUnchanged;
   }
 
   @override
@@ -213,6 +282,13 @@ final class AgentSessionDocumentDomainStatePatch
             : '${AgentSessionDocumentDomainState.featureStatePointer}$pointer',
       );
     }
+    for (final pointer in this.runPhase.changedPaths) {
+      paths.add(
+        pointer.isEmpty
+            ? AgentSessionDocumentDomainState.runPhasePointer
+            : '${AgentSessionDocumentDomainState.runPhasePointer}$pointer',
+      );
+    }
     return paths;
   }
 
@@ -225,6 +301,9 @@ final class AgentSessionDocumentDomainStatePatch
       featureState: this.featureState.isUnchanged
           ? target.featureState
           : this.featureState.valueOrNull,
+      runPhase: this.runPhase.isUnchanged
+          ? target.runPhase
+          : this.runPhase.valueOrNull,
     );
   }
 
@@ -245,6 +324,7 @@ final class AgentSessionDocumentDomainStatePatch
       featureState: next.featureState.isUnchanged
           ? this.featureState
           : next.featureState,
+      runPhase: next.runPhase.isUnchanged ? this.runPhase : next.runPhase,
     );
   }
 
@@ -256,6 +336,9 @@ final class AgentSessionDocumentDomainStatePatch
       featureState: this.featureState.isUnchanged
           ? const PatchValue.unchanged()
           : PatchValue.set(before.featureState),
+      runPhase: this.runPhase.isUnchanged
+          ? const PatchValue.unchanged()
+          : PatchValue.set(before.runPhase),
     );
   }
 
@@ -264,6 +347,8 @@ final class AgentSessionDocumentDomainStatePatch
     final wire = <String, Object?>{};
     if (this.featureState.isSet)
       wire['featureState'] = this.featureState.valueOrNull;
+    if (this.runPhase.isSet)
+      wire['runPhase'] = this.runPhase.valueOrNull?.toWire();
     return wire;
   }
 
@@ -287,8 +372,12 @@ final class AgentSessionDocumentDomainStatePatch
             next.featureState,
           )
         : const PatchValue<ZfaFeatureState<AgentSessionDocument>>.unchanged();
+    final patch_runPhase = previous.runPhase != next.runPhase
+        ? PatchValue<AgentRunPhase>.set(next.runPhase)
+        : const PatchValue<AgentRunPhase>.unchanged();
     return AgentSessionDocumentDomainStatePatch(
       featureState: patch_featureState,
+      runPhase: patch_runPhase,
     );
   }
 
@@ -319,6 +408,38 @@ final class AgentSessionDocumentDomainStatePatch
               );
       })();
     }
+    PatchValue<AgentRunPhase>? runPhaseValue;
+    if (ops != null && ops.containsKey('runPhase')) {
+      final Object? rawValue = ZorphyPatchWire.fieldValue(
+        ops['runPhase'],
+        '$prefix/runPhase',
+        violations,
+      );
+      runPhaseValue = (() {
+        final runPhaseDecoded = (() {
+          final map = ZorphyPatchWire.asObject(
+            rawValue,
+            '$prefix/runPhase',
+            violations,
+          );
+          return map == null
+              ? null
+              : AgentRunPhase.fromWire(map)
+                    .fold<AgentRunPhase?>((decoded) => decoded, (error) {
+                      violations.addAll(
+                        ZorphyPatchWire.prefix(
+                          error.violations,
+                          '$prefix/runPhase',
+                        ),
+                      );
+                      return null;
+                    });
+        })();
+        return runPhaseDecoded == null
+            ? null
+            : PatchValue<AgentRunPhase>.set(runPhaseDecoded);
+      })();
+    }
     if (violations.isNotEmpty) {
       return BoundaryErr<AgentSessionDocumentDomainStatePatch>(
         targetType: 'AgentSessionDocumentDomainStatePatch',
@@ -330,6 +451,7 @@ final class AgentSessionDocumentDomainStatePatch
         featureState:
             featureStateValue ??
             const PatchValue<ZfaFeatureState<AgentSessionDocument>>.unchanged(),
+        runPhase: runPhaseValue ?? const PatchValue<AgentRunPhase>.unchanged(),
       ),
     );
   }
@@ -339,6 +461,11 @@ class AgentSessionDocumentDomainStateMockData {
   AgentSessionDocumentDomainStateMockData._();
 
   static AgentSessionDocumentDomainState single({int seed = 0, int depth = 0}) {
+    if (depth > 8) {
+      throw UnsupportedError(
+        'AgentSessionDocumentDomainStateMockData cannot seed a cyclic contract graph: the nested chain is deeper than 8 levels',
+      );
+    }
     throw UnsupportedError(
       'AgentSessionDocumentDomainStateMockData has no seedable value: featureState is ZfaFeatureState<AgentSessionDocument>, which this emitter cannot seed',
     );
@@ -364,18 +491,56 @@ class AgentSessionDocumentDomainStateMockData {
 }
 
 String _boundaryDescribe(Object? value) {
-  if (value == null) return 'null';
+  if (value == null) {
+    return 'null';
+  }
   final text = value.toString();
   final clipped = text.length > 60 ? '${text.substring(0, 60)}…' : text;
   return '${value.runtimeType} ("$clipped")';
 }
 
+List<FieldViolation> _boundaryPrefix(
+  List<FieldViolation> violations,
+  String path,
+) {
+  return violations
+      .map(
+        (violation) => FieldViolation(
+          path: path + violation.path,
+          expected: violation.expected,
+          actual: violation.actual,
+          code: violation.code,
+        ),
+      )
+      .toList();
+}
+
 T? _boundaryAs<T>(Object? value, String path, List<FieldViolation> violations) {
-  if (value is T) return value;
+  if (value is T) {
+    return value;
+  }
   violations.add(
     FieldViolation(
       path: path,
       expected: '$T',
+      actual: _boundaryDescribe(value),
+    ),
+  );
+  return null;
+}
+
+Map<String, Object?>? _boundaryObject(
+  Object? value,
+  String path,
+  List<FieldViolation> violations,
+) {
+  if (value is Map<String, Object?>) {
+    return value;
+  }
+  violations.add(
+    FieldViolation(
+      path: path,
+      expected: 'Map<String, Object?>',
       actual: _boundaryDescribe(value),
     ),
   );
@@ -411,4 +576,19 @@ final class AgentSessionDocumentDomainStateLenses {
     AgentSessionDocumentDomainState root,
     ZfaFeatureState<AgentSessionDocument> value,
   ) => root.copyWith(featureState: value);
+
+  ZorphyLens<AgentSessionDocumentDomainState, AgentRunPhase> get runPhase =>
+      const ZorphyLens<AgentSessionDocumentDomainState, AgentRunPhase>(
+        path: AgentSessionDocumentDomainState.runPhasePointer,
+        get: _getRunPhase,
+        set: _setRunPhase,
+      );
+
+  static AgentRunPhase _getRunPhase(AgentSessionDocumentDomainState root) =>
+      root.runPhase;
+
+  static AgentSessionDocumentDomainState _setRunPhase(
+    AgentSessionDocumentDomainState root,
+    AgentRunPhase value,
+  ) => root.copyWith(runPhase: value);
 }

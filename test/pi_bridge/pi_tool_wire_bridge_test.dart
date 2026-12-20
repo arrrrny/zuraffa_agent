@@ -191,6 +191,9 @@ void main() {
       final b = bridge(tools: [navigateTool()]);
       final piTool = b.toPiTools(context: ZfaContext.root()).single;
 
+      // The mounted tool is typed at the wire, never `dynamic` (ZFA011).
+      expect(piTool, isA<AgentTool<Object?, PiToolWireDetails>>());
+
       final result = await piTool.execute('call-aborted', const {
         'url': 'https://zuraffa.com',
       }, isAborted: () => true);

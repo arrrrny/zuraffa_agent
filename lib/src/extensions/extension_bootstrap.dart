@@ -68,7 +68,7 @@ class ExtensionBootstrap {
           toolCallId: ctx.toolCallId,
           toolName: ctx.toolName,
           args: ctx.args,
-          result: AgentToolResult<dynamic>(
+          result: AgentToolResult<Object?>(
             content: accumulated.content ?? current.result.content,
             details: accumulated.details ?? current.result.details,
             terminate: accumulated.terminate ?? current.result.terminate,

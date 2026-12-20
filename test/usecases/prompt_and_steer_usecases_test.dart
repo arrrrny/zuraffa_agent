@@ -66,6 +66,26 @@ void main() {
           if (block is TextBlock) block.text,
   ];
 
+  test('the turn use cases extend the kernel use-case template', () {
+    // `execute` is the kernel hook (it answers the raw document and takes the
+    // context last); `call` is the template that wraps it in
+    // Result<AgentSessionDocument, AppFailure>. The intermediate base carries
+    // the kernel's `Zfa` prefix so that contract stays recognizable.
+    final prompt = PromptAgentUseCase(store: store, agent: RecordingAgent());
+    final steer = SteerAgentUseCase(store: store, agent: RecordingAgent());
+    final followUp = FollowUpAgentUseCase(
+      store: store,
+      agent: RecordingAgent(),
+    );
+    final abort = AbortTurnUseCase(store: store, agent: RecordingAgent());
+
+    expect(prompt, isA<ZfaTurnUseCase<PromptAgentIntent>>());
+    expect(steer, isA<ZfaTurnUseCase<SteerAgentIntent>>());
+    expect(followUp, isA<ZfaTurnUseCase<FollowUpAgentIntent>>());
+    expect(abort, isA<ZfaTurnUseCase<AbortTurnIntent>>());
+    expect(prompt, isA<ZfaUseCase<PromptAgentIntent, AgentSessionDocument>>());
+  });
+
   test(
     'prompt runs the turn, projects it, and charges the cost ledger',
     () async {

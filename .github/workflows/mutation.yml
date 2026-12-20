@@ -1,0 +1,32 @@
+name: mutation
+
+# The ZFA019 federated-blueprint caller of the shared mutation gate
+# (zuraffa_codegen#760): the workflow file the audit requires, SHA-pinned to
+# the same gate version the `ci` workflow's diff gate uses.
+#
+# Scope is discovered from the tree instead of a manifest: `auto-scope` walks
+# every hand-written lib/**/*.dart and `auto-workspace` extends that walk to
+# the federated packages under packages/. `mutation-scope.xml` stays the
+# precise PR-diff scope the `ci` workflow grades.
+#
+# Parked on workflow_dispatch: the `ci` workflow already gates every PR diff
+# through the committed scope manifest, so an auto-scope run on the same PR
+# would sweep the tree twice.
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  mutation:
+    uses: arrrrny/zuraffa_mutation_gate/.github/workflows/reusable-mutation.yml@dada4ec42adf05735601bfaa20c36132e92df1df
+    with:
+      mode: diff
+      auto-scope: true
+      auto-workspace: true
+      min-kill-rate: 100

@@ -536,7 +536,7 @@ void main() {
           display: 'key $awsKey',
           data: {
             'note': 'key $awsKey',
-            'nested': {'deep': 'key $awsKey'},
+            'nested': {'deep': 'key $awsKey', 'count': 3},
             'count': 7,
             'flags': [true, 'key $awsKey'],
           },
@@ -547,6 +547,8 @@ void main() {
       expect(custom.display, isNot(contains(awsKey)));
       expect(custom.data['note'], isNot(contains(awsKey)));
       expect((custom.data['nested'] as Map)['deep'], isNot(contains(awsKey)));
+      // A rebuilt map keeps its non-string leaves typed.
+      expect((custom.data['nested'] as Map)['count'], 3);
       expect(custom.data['count'], 7);
       expect((custom.data['flags'] as List)[0], true);
       expect((custom.data['flags'] as List)[1], isNot(contains(awsKey)));
