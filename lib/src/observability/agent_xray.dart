@@ -31,6 +31,7 @@ import 'package:zuraffa_core/zuraffa_core.dart' show ZfaCostLedger;
 
 import '../domain/entities/agent_session_document/agent_session_document.dart';
 import '../domain/entities/tool_execution_record/tool_execution_record.dart';
+import 'secret_scrubber.dart';
 
 /// How many rows of one kind a debug session retains.
 ///
@@ -64,7 +65,7 @@ const String agentXrayMarker = 'zfa-agent-xray';
 /// AgentXray.detach();
 /// ```
 final class AgentXray {
-  AgentXray._({this.sessionId});
+  AgentXray._(this._scrubber, {this.sessionId});
 
   /// Whether the inspector may retain anything at all.
   ///
@@ -75,6 +76,9 @@ final class AgentXray {
 
   /// The session this inspector was attached for, when known.
   final String? sessionId;
+
+  /// The scrubber every retained diagnostic payload passes through.
+  final SecretScrubber _scrubber;
 
   static AgentXray? _active;
 
@@ -103,11 +107,17 @@ final class AgentXray {
   /// Attaches the process inspector and returns it.
   ///
   /// Idempotent: a second call returns the already-attached inspector (the
-  /// first [sessionId] wins). Returns `null` in a release build, where the
+  /// first [sessionId] and [scrubber] win). [scrubber] redacts every retained
+  /// diagnostic payload (sessions, tool calls, approvals, aborts); it defaults
+  /// to
+  /// [SecretScrubber.defaults]. Returns `null` in a release build, where the
   /// branch is removed at compile time.
-  static AgentXray? attach({String? sessionId}) {
+  static AgentXray? attach({String? sessionId, SecretScrubber? scrubber}) {
     if (!enabled) return null;
-    return _active ??= AgentXray._(sessionId: sessionId);
+    return _active ??= AgentXray._(
+      scrubber ?? SecretScrubber.defaults(),
+      sessionId: sessionId,
+    );
   }
 
   /// Detaches and drops every retained row.
@@ -122,16 +132,20 @@ final class AgentXray {
   static void noteSession(AgentSessionDocument session) {
     final xray = active;
     if (xray == null) return;
-    final wire = _jsonSafe(session.toWire()) as Map<String, Object?>;
+    final wire =
+        xray._scrub(_jsonSafe(session.toWire())) as Map<String, Object?>;
     _retainNewest(xray._sessions, session.sessionId, wire);
     xray._append('session', wire);
   }
 
   /// Records the newest projected tool execution.
+  ///
+  /// The row is scrubbed before retention: its arguments and output are raw
+  /// model/tool data, and the X-Ray surface is queryable over the VM service.
   static void noteTool(ToolExecutionRecord tool) {
     final xray = active;
     if (xray == null) return;
-    final wire = _jsonSafe(tool.toWire()) as Map<String, Object?>;
+    final wire = xray._scrub(_jsonSafe(tool.toWire())) as Map<String, Object?>;
     _retainNewest(xray._tools, '${tool.sessionId}/${tool.toolCallId}', wire);
     xray._append('tool', wire);
   }
@@ -149,15 +163,15 @@ final class AgentXray {
     final xray = active;
     if (xray == null) return null;
     final id = 'approval-${xray._approvalSeq++}';
-    final entry = <String, Object?>{
+    final entry = xray._scrub(<String, Object?>{
       'id': id,
       'toolName': toolName,
       'tier': tier,
       'deadlineMs': deadline.inMilliseconds,
       'args': _jsonSafe(args),
       'status': 'pending',
-    };
-    xray._approvals[id] = entry;
+    }) as Map<String, Object?>;
+    _retainNewest(xray._approvals, id, entry);
     xray._append('approval', entry);
     return id;
   }
@@ -206,7 +220,7 @@ final class AgentXray {
     if (xray == null) return;
     final abort = <String, Object?>{
       'aborted': true,
-      'reason': reason?.toString(),
+      'reason': reason == null ? null : xray._scrub(reason.toString()),
     };
     // Both the host and the worker funnel through here in an in-process run;
     // the same abort is one event, not two.
@@ -266,9 +280,13 @@ final class AgentXray {
   }
 
   /// Opens a cursor over the retained event stream.
+  ///
+  /// Open cursors are bounded like every other retained row: the oldest is
+  /// evicted beyond [agentXrayRetention], and polling it then answers
+  /// `unknown or cancelled stream`.
   Map<String, Object?> openStream() {
     final id = 'agent-xray-stream-${_streamSeq++}';
-    _streams[id] = 0;
+    _retainNewest(_streams, id, 0);
     return <String, Object?>{'streamId': id, 'cursor': 0};
   }
 
@@ -305,6 +323,25 @@ final class AgentXray {
   /// Cancels [streamId]; returns whether it existed.
   bool cancelStream(String streamId) => _streams.remove(streamId) != null;
 
+  /// Deep-scrubs every string in [value] with the attached [SecretScrubber].
+  ///
+  /// Diagnostic payloads carry raw tool arguments, outputs and approval args;
+  /// the X-Ray query surface is reachable over the VM service, so a secret is
+  /// redacted at retention time, never at read time.
+  Object? _scrub(Object? value) {
+    if (value is String) return _scrubber.scrub(value);
+    if (value is Map) {
+      return <String, Object?>{
+        for (final entry in value.entries)
+          entry.key.toString(): _scrub(entry.value),
+      };
+    }
+    if (value is Iterable) {
+      return <Object?>[for (final item in value) _scrub(item)];
+    }
+    return value;
+  }
+
   void _append(String kind, Map<String, Object?> data) {
     _events.add(<String, Object?>{'seq': _seq++, 'kind': kind, 'data': data});
     if (_events.length > agentXrayEventRetention) {
@@ -318,11 +355,7 @@ final class AgentXray {
 ///
 /// A map preserves insertion order, so re-inserting an updated key moves it
 /// to the end: the row just written is never the one evicted.
-void _retainNewest(
-  Map<String, Map<String, Object?>> rows,
-  String key,
-  Map<String, Object?> row,
-) {
+void _retainNewest<V>(Map<String, V> rows, String key, V row) {
   rows
     ..remove(key)
     ..[key] = row;

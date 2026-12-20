@@ -468,6 +468,57 @@ void main() {
       );
     });
   });
+
+  group('PiContextAdapter retention and budget validation', () {
+    test('the message snapshot map is bounded while totals keep counting', () {
+      final adapter = PiContextAdapter(context: ZfaContext.root());
+      for (var i = 0; i <= piContextMessageRetention; i++) {
+        adapter.recordUsage(
+          'msg-$i',
+          const Usage(inputTokens: 1, outputTokens: 0),
+        );
+      }
+      expect(adapter.recordedTokens, piContextMessageRetention + 1);
+
+      // The oldest snapshot was evicted, so its replay is charged again: a
+      // bounded map trades replay safety for a fixed footprint.
+      adapter.recordUsage(
+        'msg-0',
+        const Usage(inputTokens: 1, outputTokens: 0),
+      );
+      expect(adapter.recordedTokens, piContextMessageRetention + 2);
+
+      // The newest snapshot is still retained: its replay stays free.
+      adapter.recordUsage(
+        'msg-$piContextMessageRetention',
+        const Usage(inputTokens: 1, outputTokens: 0),
+      );
+      expect(adapter.recordedTokens, piContextMessageRetention + 2);
+    });
+
+    test('a non-positive turn budget is rejected, never silently disabled', () {
+      for (final budget in <int>[0, -1]) {
+        expect(
+          () => PiContextAdapter(
+            context: ZfaContext.root(),
+            maxTokenBudget: budget,
+          ),
+          throwsArgumentError,
+          reason: 'maxTokenBudget: $budget',
+        );
+      }
+      for (final budget in <double>[0, -0.5, double.nan]) {
+        expect(
+          () => PiContextAdapter(
+            context: ZfaContext.root(),
+            maxUsdBudget: budget,
+          ),
+          throwsArgumentError,
+          reason: 'maxUsdBudget: $budget',
+        );
+      }
+    });
+  });
 }
 
 ZfaCostLedger _ledger() => ZfaCostLedger(limits: const CostBudget.unlimited());

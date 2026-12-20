@@ -31,6 +31,7 @@ void main() {
   PiEventPatchProjector projector({
     PiCostEstimator? costEstimator,
     String sessionId = 's1',
+    void Function(String toolCallId)? onToolChanged,
   }) => PiEventPatchProjector(
     store: store,
     sessionId: sessionId,
@@ -40,6 +41,7 @@ void main() {
     frameBudget: Duration.zero,
     scheduler: manualScheduler,
     costEstimator: costEstimator,
+    onToolChanged: onToolChanged,
   );
 
   AgentSessionDocument document() =>
@@ -227,6 +229,42 @@ void main() {
     expect(record.output, 'final answer');
     expect(record.isError, isFalse);
     expect(subject.toolExecutions.value.single.output, 'final answer');
+  });
+
+  test('the tool-changed hook reports every written tool call id', () {
+    final changed = <String>[];
+    final subject = projector(onToolChanged: changed.add);
+
+    subject.project(
+      ToolExecutionStart(toolCallId: 't1', toolName: 'lookup', args: {}),
+    );
+    runFrame();
+    expect(changed, <String>['t1']);
+
+    subject.project(
+      ToolExecutionUpdate(
+        toolCallId: 't1',
+        toolName: 'lookup',
+        args: {},
+        partialResult: 'half',
+      ),
+    );
+    runFrame();
+    expect(changed, <String>['t1', 't1']);
+
+    subject.project(
+      ToolExecutionStart(toolCallId: 't2', toolName: 'boom', args: {}),
+    );
+    subject.project(
+      ToolExecutionEnd(
+        toolCallId: 't2',
+        toolName: 'boom',
+        args: {},
+        result: 'done',
+        isError: false,
+      ),
+    );
+    expect(changed.toSet(), <String>{'t1', 't2'});
   });
 
   test('a tool terminal event is never lost inside a coalesced burst', () {

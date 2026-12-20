@@ -556,6 +556,44 @@ void main() {
     await rig.host.close();
   });
 
+  test('a broadcast diffs only the tool rows that changed', () async {
+    final controller = StreamController<AgentEvent>();
+    final agent = Agent(streamFn: (context, config) => controller.stream);
+    final rig = await _startWorker(agent);
+    final run = rig.host.prompt('go');
+
+    for (var i = 0; i < 12; i++) {
+      controller.add(
+        ToolExecutionStart(
+          toolCallId: 't$i',
+          toolName: 'search',
+          args: const <String, dynamic>{'q': 'x'},
+        ),
+      );
+      controller.add(
+        ToolExecutionEnd(
+          toolCallId: 't$i',
+          toolName: 'search',
+          args: const <String, dynamic>{},
+          result: 'r$i',
+          isError: false,
+        ),
+      );
+      await pumpEventQueue();
+      // The tool table now holds i + 1 historical rows, yet one broadcast
+      // reads exactly the one row the projector touched.
+      expect(
+        rig.workerStore.readAll(ToolExecutionRecord.descriptor),
+        hasLength(i + 1),
+      );
+      expect(rig.worker.lastBroadcastToolRowsRead, 1);
+    }
+
+    await controller.close();
+    await run;
+    await rig.host.close();
+  });
+
   test(
     'start() resumes the diff baseline from the stored session row',
     () async {
@@ -601,6 +639,49 @@ void main() {
         equals(_session(rig.workerStore)!.toWire()),
         reason: 'the UI replica must converge on the worker row',
       );
+      await rig.host.close();
+    },
+  );
+
+  test(
+    'start() seeds the dirty set so a stored tool row reaches the replica',
+    () async {
+      final controller = StreamController<AgentEvent>();
+      final agent = Agent(streamFn: (context, config) => controller.stream);
+      final uiStore = _store();
+      final workerStore = _store();
+      // A resumed worker already holds the row: the last-sent map starts
+      // empty, so only the seeding at start() makes the first broadcast
+      // diff it. Without the seed the host replica never receives it.
+      workerStore.upsert(
+        ToolExecutionRecord.descriptor,
+        ToolExecutionRecord.fromTrusted(
+          sessionId: _sessionId,
+          toolCallId: 't-existing',
+          toolName: 'search',
+          arguments: const <String, Object?>{'q': 'x'},
+          output: 'already there',
+          isError: false,
+          turnIndex: 1,
+        ),
+      );
+      final rig = await _startWorker(
+        agent,
+        uiStore: uiStore,
+        workerStore: workerStore,
+      );
+
+      final run = rig.host.prompt('go');
+      await controller.close();
+      await run;
+      await pumpEventQueue();
+
+      final replica = uiStore.read(
+        ToolExecutionRecord.descriptor,
+        _toolKey('t-existing'),
+      );
+      expect(replica, isNotNull);
+      expect(replica!.output, 'already there');
       await rig.host.close();
     },
   );
@@ -724,71 +805,74 @@ void main() {
     },
   );
 
-  test('a tail failure recorded between runs is not blamed on the next run', () async {
-    final controller = StreamController<AgentEvent>.broadcast();
-    final agent = Agent(streamFn: (context, config) => controller.stream);
-    final control = ReceivePort();
-    final events = <AgentIsolateEvent>[];
-    control.listen((event) {
-      if (event is AgentIsolateEvent) events.add(event);
-    });
-    final sessionIn = ReceivePort();
-    final toolIn = ReceivePort();
-    final frames = <void Function()>[];
-    final worker = AgentIsolateWorker(
-      agent: agent,
-      store: _store(),
-      sessionId: _sessionId,
-      workingDirectory: '/work',
-      modelId: 'test-model',
-      providerId: 'test-provider',
-      scheduler: (delay, onFrame) {
-        frames.add(onFrame);
-        return () => frames.remove(onFrame);
-      },
-    );
-    worker.start(
-      AgentIsolateBootstrap(
-        control: control.sendPort,
-        // Every session frame fails at the transport.
-        sessionPatches: _ThrowingSendPort(),
-        toolPatches: toolIn.sendPort,
-      ),
-    );
-    await pumpEventQueue();
+  test(
+    'a tail failure recorded between runs is not blamed on the next run',
+    () async {
+      final controller = StreamController<AgentEvent>.broadcast();
+      final agent = Agent(streamFn: (context, config) => controller.stream);
+      final control = ReceivePort();
+      final events = <AgentIsolateEvent>[];
+      control.listen((event) {
+        if (event is AgentIsolateEvent) events.add(event);
+      });
+      final sessionIn = ReceivePort();
+      final toolIn = ReceivePort();
+      final frames = <void Function()>[];
+      final worker = AgentIsolateWorker(
+        agent: agent,
+        store: _store(),
+        sessionId: _sessionId,
+        workingDirectory: '/work',
+        modelId: 'test-model',
+        providerId: 'test-provider',
+        scheduler: (delay, onFrame) {
+          frames.add(onFrame);
+          return () => frames.remove(onFrame);
+        },
+      );
+      worker.start(
+        AgentIsolateBootstrap(
+          control: control.sendPort,
+          // Every session frame fails at the transport.
+          sessionPatches: _ThrowingSendPort(),
+          toolPatches: toolIn.sendPort,
+        ),
+      );
+      await pumpEventQueue();
 
-    // Run 1 projects one session change into a coalesced frame, held back by
-    // the scheduler; its AgentEnd broadcast sees the unchanged store, so the
-    // run settles cleanly.
-    final run1 = worker.prompt('one');
-    await pumpEventQueue();
-    controller.add(MessageUpdate(message: _assistant([TextBlock('x')])));
-    await pumpEventQueue();
-    await controller.close();
-    await run1;
-    await pumpEventQueue();
-    expect(events.whereType<AgentRunCompleted>(), hasLength(1));
+      // Run 1 projects one session change into a coalesced frame, held back by
+      // the scheduler; its AgentEnd broadcast sees the unchanged store, so the
+      // run settles cleanly.
+      final run1 = worker.prompt('one');
+      await pumpEventQueue();
+      controller.add(MessageUpdate(message: _assistant([TextBlock('x')])));
+      await pumpEventQueue();
+      await controller.close();
+      await run1;
+      await pumpEventQueue();
+      expect(events.whereType<AgentRunCompleted>(), hasLength(1));
 
-    // The held frame broadcasts after run 1 settled: its send failure is
-    // recorded between runs.
-    final pending = List<void Function()>.of(frames);
-    frames.clear();
-    for (final frame in pending) {
-      frame();
-    }
-    await pumpEventQueue();
+      // The held frame broadcasts after run 1 settled: its send failure is
+      // recorded between runs.
+      final pending = List<void Function()>.of(frames);
+      frames.clear();
+      for (final frame in pending) {
+        frame();
+      }
+      await pumpEventQueue();
 
-    // Run 2 must settle normally, not inherit run 1's late send failure.
-    await worker.prompt('two');
-    await pumpEventQueue();
-    expect(events.whereType<AgentRunCompleted>(), hasLength(2));
-    expect(events.whereType<AgentRunFailed>(), isEmpty);
+      // Run 2 must settle normally, not inherit run 1's late send failure.
+      await worker.prompt('two');
+      await pumpEventQueue();
+      expect(events.whereType<AgentRunCompleted>(), hasLength(2));
+      expect(events.whereType<AgentRunFailed>(), isEmpty);
 
-    await worker.stop();
-    control.close();
-    sessionIn.close();
-    toolIn.close();
-  });
+      await worker.stop();
+      control.close();
+      sessionIn.close();
+      toolIn.close();
+    },
+  );
 
   test(
     'prompt() rejects an already-cancelled context without dispatching',

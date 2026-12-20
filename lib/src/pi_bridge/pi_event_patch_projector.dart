@@ -93,6 +93,7 @@ final class PiEventPatchProjector {
     this.frameBudget = const Duration(milliseconds: 16),
     PiProjectorScheduler? scheduler,
     PiCostEstimator? costEstimator,
+    this.onToolChanged,
   }) : _scheduler = scheduler ?? _timerScheduler,
        _costEstimator = costEstimator ?? _zeroCost {
     _seed();
@@ -115,6 +116,13 @@ final class PiEventPatchProjector {
   /// How long a burst may accumulate before its composed patch is written.
   final Duration frameBudget;
 
+  /// Called with a tool call id every time that row is written to the store.
+  ///
+  /// The isolate worker keeps a dirty set from it, so a broadcast diffs only
+  /// the rows that changed instead of reading, filtering and sorting the
+  /// session's whole tool history on every frame.
+  final void Function(String toolCallId)? onToolChanged;
+
   final ZfaStore _store;
   final PiProjectorScheduler _scheduler;
   final PiCostEstimator _costEstimator;
@@ -127,6 +135,14 @@ final class PiEventPatchProjector {
       <String, ToolExecutionRecord>{};
   final Map<String, ToolExecutionRecordPatch> _pendingToolPatches =
       <String, ToolExecutionRecordPatch>{};
+
+  /// This session's tool rows, kept in step with the store by [flush].
+  ///
+  /// Seeded once from the store at construction; afterwards only the rows a
+  /// frame wrote are read back, so the ordered view below never re-scans the
+  /// session's whole tool history.
+  final Map<String, ToolExecutionRecord> _toolRows =
+      <String, ToolExecutionRecord>{};
 
   /// The most recently committed turn fingerprints, oldest first.
   ///
@@ -224,6 +240,8 @@ final class PiEventPatchProjector {
     _pendingToolStarts.clear();
     for (final entry in starts) {
       _store.upsert(ToolExecutionRecord.descriptor, entry.value);
+      _toolRows[entry.key] = entry.value;
+      onToolChanged?.call(entry.key);
     }
 
     final patches = List<MapEntry<String, ToolExecutionRecordPatch>>.of(
@@ -231,13 +249,17 @@ final class PiEventPatchProjector {
     )..sort((a, b) => a.key.compareTo(b.key));
     _pendingToolPatches.clear();
     for (final entry in patches) {
-      _store.patch(
-        ToolExecutionRecord.descriptor,
-        _toolKey(sessionId, entry.key),
-        entry.value,
-      );
+      final key = _toolKey(sessionId, entry.key);
+      _store.patch(ToolExecutionRecord.descriptor, key, entry.value);
+      final row = _store.read(ToolExecutionRecord.descriptor, key);
+      if (row == null) {
+        _toolRows.remove(entry.key);
+      } else {
+        _toolRows[entry.key] = row;
+      }
+      onToolChanged?.call(entry.key);
     }
-    _tools.value = _readTools();
+    _tools.value = _orderedTools();
   }
 
   /// Settles pending work, detaches from the agent, and stops projecting.
@@ -294,15 +316,22 @@ final class PiEventPatchProjector {
   List<ToolExecutionRecord> _readTools() {
     // One store can serve several sessions: this projector's view is only the
     // rows keyed by its own sessionId, never a sibling session's tools.
-    final records =
-        _store
-            .readAll(ToolExecutionRecord.descriptor)
-            .where((record) => record.sessionId == sessionId)
-            .toList()
-          ..sort((a, b) {
-            final byTurn = a.turnIndex.compareTo(b.turnIndex);
-            return byTurn != 0 ? byTurn : a.toolCallId.compareTo(b.toolCallId);
-          });
+    final records = _store
+        .readAll(ToolExecutionRecord.descriptor)
+        .where((record) => record.sessionId == sessionId);
+    for (final record in records) {
+      _toolRows[record.toolCallId] = record;
+    }
+    return _orderedTools();
+  }
+
+  /// The retained tool rows, ordered by turn then id.
+  List<ToolExecutionRecord> _orderedTools() {
+    final records = _toolRows.values.toList()
+      ..sort((a, b) {
+        final byTurn = a.turnIndex.compareTo(b.turnIndex);
+        return byTurn != 0 ? byTurn : a.toolCallId.compareTo(b.toolCallId);
+      });
     return List<ToolExecutionRecord>.unmodifiable(records);
   }
 
