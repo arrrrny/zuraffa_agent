@@ -691,6 +691,78 @@ void main() {
       );
     });
 
+    test(
+      'a Windows rename refusal replaces the target through move-aside',
+      () async {
+        final source = await writeSource();
+        final target = File('${dir.path}/pi.jsonl');
+        await target.writeAsString('stale target\n');
+        final renames = <String>[];
+
+        final report = await LegacySessionMigrator(
+          sourcePath: source.path,
+          targetPath: target.path,
+          fileRename: (file, newPath) {
+            renames.add('${file.path} -> $newPath');
+            return _windowsRename(file, newPath);
+          },
+        ).run();
+
+        expect(report.alreadyMigrated, isFalse);
+        final storage = JsonlSessionStorage(target.path);
+        await storage.init();
+        final ids = (await storage.loadEntries()).map((entry) => entry.id);
+        await storage.close();
+        expect(ids, containsAll(_legacyIds));
+        expect(
+          renames,
+          hasLength(3),
+          reason:
+              'refused replace, move the target aside, install the staged tree',
+        );
+        expect(renames[1], contains('.replaced.'));
+        expect(
+          dir.listSync().where((entity) => entity.path.contains('.replaced.')),
+          isEmpty,
+          reason: 'the backup is deleted once the swap succeeded',
+        );
+      },
+    );
+
+    test('a failed swap restores the target that was moved aside', () async {
+      final source = await writeSource();
+      final target = File('${dir.path}/pi.jsonl');
+      const original = 'original target\n';
+      await target.writeAsString(original);
+
+      await expectLater(
+        LegacySessionMigrator(
+          sourcePath: source.path,
+          targetPath: target.path,
+          fileRename: (file, newPath) {
+            // Windows semantics, plus the staged install always failing: the
+            // window between move-aside and install (disk full, sharing
+            // violation) must not lose the target.
+            if (file.path.contains('.migrating')) {
+              throw FileSystemException('swap refused', newPath);
+            }
+            return _windowsRename(file, newPath);
+          },
+        ).run(),
+        throwsA(isA<FileSystemException>()),
+      );
+
+      expect(await target.readAsString(), original);
+      expect(
+        dir.listSync().where(
+          (entity) =>
+              entity.path.contains('.replaced.') ||
+              entity.path.contains('.migrating'),
+        ),
+        isEmpty,
+      );
+    });
+
     test('the provenance fingerprint is a SHA-256 of the source', () async {
       final source = await writeSource();
       final target = '${dir.path}/pi.jsonl';
@@ -827,6 +899,20 @@ String _header(int version) => jsonEncode({
 });
 
 String _meta(String leaf) => jsonEncode({'_meta': true, 'activeLeafId': leaf});
+
+/// Windows rename semantics: renaming onto an existing path is refused.
+///
+/// POSIX `rename` replaces the destination, which is why the move-aside
+/// fallback never runs on Linux/macOS without this seam.
+Future<File> _windowsRename(File file, String newPath) async {
+  if (FileSystemEntity.typeSync(newPath) != FileSystemEntityType.notFound) {
+    throw FileSystemException(
+      'Cannot create a file when that file already exists',
+      newPath,
+    );
+  }
+  return file.rename(newPath);
+}
 
 Map<String, dynamic> _entry(
   String type,
