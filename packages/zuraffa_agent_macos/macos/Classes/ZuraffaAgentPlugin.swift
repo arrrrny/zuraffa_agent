@@ -48,7 +48,12 @@ public class ZuraffaAgentPlugin: NSObject, FlutterPlugin {
     let query = baseQuery(key: key)
     // Atomic overwrite: update in place, and only add when the item is
     // absent. Delete-then-add destroys the stored secret when the add fails.
-    let attributesToUpdate: [String: Any] = [kSecValueData as String: data]
+    // Accessibility rides the update too, so an item created by an older
+    // release is tightened to ThisDeviceOnly instead of staying migratable.
+    let attributesToUpdate: [String: Any] = [
+      kSecValueData as String: data,
+      kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+    ]
     var status = SecItemUpdate(query as CFDictionary, attributesToUpdate as CFDictionary)
     if status == errSecItemNotFound {
       var attributes = query

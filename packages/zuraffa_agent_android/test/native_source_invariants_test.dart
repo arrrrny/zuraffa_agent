@@ -54,4 +54,18 @@ void main() {
     expect(source, contains('corrupted secure store entry'));
     expect(source, contains('if (parts.size != 2) throw'));
   });
+
+  test('migrates entries written before the AAD binding', () {
+    expect(source, contains('catch (e: AEADBadTagException)'));
+    expect(source, contains('decrypt(iv, ciphertext, null)'));
+    expect(source, contains('writeSecret(context, key, legacy)'));
+  });
+
+  test('settles the result even when an Error escapes the I/O thread', () {
+    expect(source, contains('catch (e: Throwable)'));
+  });
+
+  test('runs home-directory creation off the platform thread', () {
+    expect(source, contains('"getAgentHome" -> runOffMainThread'));
+  });
 }

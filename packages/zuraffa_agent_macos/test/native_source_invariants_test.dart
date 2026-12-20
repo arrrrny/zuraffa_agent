@@ -44,6 +44,16 @@ void main() {
     );
   });
 
+  test('tightens the accessibility of existing items on update', () {
+    expect(
+      source,
+      contains(
+        'kSecAttrAccessible as String: '
+        'kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly',
+      ),
+    );
+  });
+
   test('reports corrupt UTF-8 as its own error, never keychain status 0', () {
     expect(source, contains('String(data: data, encoding: .utf8)'));
     expect(source, contains('secureStoreCorrupt'));

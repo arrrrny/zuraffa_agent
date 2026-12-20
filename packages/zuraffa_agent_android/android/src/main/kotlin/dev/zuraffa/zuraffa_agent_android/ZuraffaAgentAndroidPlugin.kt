@@ -14,6 +14,7 @@ import io.flutter.plugin.common.MethodChannel.Result
 import java.security.KeyStore
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -63,15 +64,14 @@ class ZuraffaAgentAndroidPlugin : FlutterPlugin, MethodCallHandler {
         }
         try {
             when (call.method) {
-                "getAgentHome" -> {
+                "getAgentHome" -> runOffMainThread(result, "unavailable") {
                     val home = java.io.File(context.filesDir, "zuraffa_agent")
                     // mkdirs() answers false both on failure and when the
                     // directory already exists: isDirectory tells them apart.
                     if (!home.mkdirs() && !home.isDirectory) {
-                        result.error("unavailable", "home creation failed", null)
-                    } else {
-                        result.success(home.absolutePath)
+                        throw IllegalStateException("home creation failed")
                     }
+                    home.absolutePath
                 }
                 "secureRead", "secureWrite", "secureDelete" -> {
                     val key = call.argument<String>("key")
@@ -111,13 +111,17 @@ class ZuraffaAgentAndroidPlugin : FlutterPlugin, MethodCallHandler {
      * SharedPreferences work never block the platform UI thread) and settles
      * [result] back on the main thread.
      */
-    private fun runOffMainThread(result: Result, block: () -> Any?) {
+    private fun runOffMainThread(
+        result: Result,
+        errorCode: String = "secureStoreFailure",
+        block: () -> Any?
+    ) {
         ioExecutor.execute {
             try {
                 val value = block()
                 mainHandler.post { result.success(value) }
-            } catch (e: Exception) {
-                mainHandler.post { result.error("secureStoreFailure", e.message, null) }
+            } catch (e: Throwable) {
+                mainHandler.post { result.error(errorCode, e.message, null) }
             }
         }
     }
@@ -175,14 +179,25 @@ class ZuraffaAgentAndroidPlugin : FlutterPlugin, MethodCallHandler {
         val parts = packed.split(":")
         // Fail closed: a malformed entry is corruption, not an absent key.
         if (parts.size != 2) throw IllegalStateException("corrupted secure store entry")
+        val iv = decodeBase64(parts[0])
+        val ciphertext = decodeBase64(parts[1])
+        return try {
+            decrypt(iv, ciphertext, key.toByteArray(Charsets.UTF_8))
+        } catch (e: AEADBadTagException) {
+            // Entries written before the AAD binding decrypt only without it.
+            // Rewrite them with AAD before returning, so the unprotected blob
+            // does not survive the migration; a failed rewrite fails closed.
+            val legacy = decrypt(iv, ciphertext, null)
+            writeSecret(context, key, legacy)
+            legacy
+        }
+    }
+
+    private fun decrypt(iv: ByteArray, ciphertext: ByteArray, aad: ByteArray?): String {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(
-            Cipher.DECRYPT_MODE,
-            masterKey(),
-            GCMParameterSpec(GCM_TAG_BITS, decodeBase64(parts[0]))
-        )
-        cipher.updateAAD(key.toByteArray(Charsets.UTF_8))
-        return String(cipher.doFinal(decodeBase64(parts[1])), Charsets.UTF_8)
+        cipher.init(Cipher.DECRYPT_MODE, masterKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
+        if (aad != null) cipher.updateAAD(aad)
+        return String(cipher.doFinal(ciphertext), Charsets.UTF_8)
     }
 
     private fun deleteSecret(context: Context, key: String) {
