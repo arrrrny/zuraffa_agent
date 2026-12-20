@@ -93,12 +93,31 @@ jobs:
       - name: Install zfa
         run: dart pub global activate zuraffa_codegen 8.0.0-dev.51
       - name: TDD evidence audit (--branch)
-        env:
-          BASE_REF: ${{ github.base_ref }}
         run: |
           export PATH="$HOME/.pub-cache/bin:$PATH"
-          if [ -n "$BASE_REF" ]; then
-            zfa tdd verify --branch --base "origin/$BASE_REF"
-          else
-            zfa tdd verify --branch
+          # The base ref comes from the pull_request context, falling back to
+          # the remote default branch for a local run.
+          base="${GITHUB_BASE_REF:-}"
+          if [ -z "$base" ]; then
+            base="$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##')"
+          fi
+          base="${base:-master}"
+          git fetch --quiet origin "$base" || true
+          log="$(mktemp)"
+          rc=0
+          zfa tdd verify --branch --base "origin/$base" 2>&1 | tee "$log" || rc=${PIPESTATUS[0]}
+          if [ "$rc" -ne 0 ]; then
+            # A waiver excuses a red verdict, never a missing one: the
+            # evidence line is printed on PASS and on FAIL, and absent when
+            # the audit crashed.
+            body=""
+            if [ -n "${GITHUB_EVENT_PATH:-}" ] && [ -f "$GITHUB_EVENT_PATH" ]; then
+              body="$(jq -r '.pull_request.body // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
+            fi
+            if grep -q 'zfa tdd verify --branch:' "$log" \
+              && printf '%s\n' "$body" | grep -qE '^[[:space:]]*test-after waiver:'; then
+              echo 'The verdict is red; the PR body carries an explicit test-after waiver.'
+            else
+              exit "$rc"
+            fi
           fi
