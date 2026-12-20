@@ -205,8 +205,17 @@ Future<int> _runCommand(
     // A shutdown request aborts the turn cooperatively: pi stops the run at
     // its next event boundary, prompt() returns, and the lock below is
     // released in order instead of by an abrupt process kill.
-    final shutdown = (host.shutdownSignal ?? _defaultShutdownSignal)();
-    unawaited(shutdown.then((_) => agent.abort()));
+    final stopWatching = Completer<void>();
+    final shutdown =
+        (host.shutdownSignal ??
+        () => _defaultShutdownSignal(stop: stopWatching.future))();
+    var cancelled = false;
+    unawaited(
+      shutdown.then((_) {
+        cancelled = true;
+        agent.abort();
+      }),
+    );
     var lastText = '';
     final unsubscribe = agent.subscribe((event) {
       if (event is MessageUpdate) {
@@ -231,9 +240,14 @@ Future<int> _runCommand(
     });
     try {
       await agent.prompt(prompt);
-      return ZfaAgentExitCodes.success;
+      // An aborted run did not complete: report the interrupted status so
+      // automation can tell it from a finished turn.
+      return cancelled
+          ? ZfaAgentExitCodes.cancelled
+          : ZfaAgentExitCodes.success;
     } finally {
       unsubscribe();
+      if (!stopWatching.isCompleted) stopWatching.complete();
     }
   } finally {
     await lock.release();
@@ -297,7 +311,7 @@ Future<int> _attachCommand(
   void Function(String) err,
 ) async {
   final token = _token(parsed);
-  final port = _intFlag(parsed, 'port', min: 0, max: 65535);
+  final port = _intFlag(parsed, 'port', min: 1, max: 65535);
   if (port == null) {
     throw const ZfaAgentUsageException('attach requires --port <n>');
   }
@@ -376,10 +390,16 @@ Future<int> _streamAttached<T>(
       if (!finished.isCompleted) finished.complete();
     },
   );
-  await Future.any(<Future<void>>[
-    finished.future,
-    (host.shutdownSignal ?? _defaultShutdownSignal)(),
-  ]);
+  final stopWatching = Completer<void>();
+  try {
+    await Future.any(<Future<void>>[
+      finished.future,
+      (host.shutdownSignal ??
+          () => _defaultShutdownSignal(stop: stopWatching.future))(),
+    ]);
+  } finally {
+    if (!stopWatching.isCompleted) stopWatching.complete();
+  }
   await subscription.cancel();
   await client.close();
   if (streamError != null) {
@@ -524,7 +544,7 @@ List<ProcessSignal> shutdownSignals({bool? isWindows}) => <ProcessSignal>[
   if (!(isWindows ?? Platform.isWindows)) ProcessSignal.sigterm,
 ];
 
-Future<void> _defaultShutdownSignal() {
+Future<void> _defaultShutdownSignal({Future<void>? stop}) {
   final completer = Completer<void>();
   final subscriptions = <StreamSubscription<ProcessSignal>>[];
   for (final signal in shutdownSignals()) {
@@ -534,11 +554,20 @@ Future<void> _defaultShutdownSignal() {
       }),
     );
   }
-  return completer.future.whenComplete(() async {
+  Future<void> cancelSubscriptions() async {
     for (final subscription in subscriptions) {
       await subscription.cancel();
     }
-  });
+  }
+
+  // Cancel once the signal fires, and also once the caller's work ends
+  // first: an open watch subscription keeps the isolate alive after main
+  // returns, so a completed turn must tear it down too.
+  unawaited(completer.future.whenComplete(cancelSubscriptions));
+  if (stop != null) {
+    unawaited(stop.whenComplete(cancelSubscriptions));
+  }
+  return completer.future;
 }
 
 final class _ParsedArgs {
@@ -635,8 +664,16 @@ final class _ParsedArgs {
         continue;
       }
       final name = arg.substring(2);
-      if (name == 'help' || name == 'allow-remote' || name == 'version') {
-        flags[name] = 'true';
+      if (_booleanFlags.contains(name)) {
+        // `--flag true|false` is the space form of `--flag=true|false`;
+        // without this the value would be silently dropped as a positional.
+        final next = i + 1 < args.length ? args[i + 1] : '';
+        if (next == 'true' || next == 'false') {
+          flags[name] = next;
+          i++;
+        } else {
+          flags[name] = 'true';
+        }
         continue;
       }
       if (i + 1 >= args.length) {
@@ -670,7 +707,7 @@ Commands:
           --max-clients <n> Concurrent attach cap, at least 1 (default: 16).
 
   attach  Attach to a running daemon over SocketZfaLink.
-          --port <n>        Daemon port 0..65535 (required).
+          --port <n>        Daemon port 1..65535 (required).
           --host <ip>       Daemon address (default: 127.0.0.1).
           --token <t>       Daemon token (or ZFA_AGENT_DAEMON_TOKEN).
           --entity <e>      session | tool (default: session).
@@ -683,5 +720,6 @@ Commands:
           Print the CLI version (same as `version`).
   help    Print this help.
 
-Exit codes: 0 success, 1 failure, 2 usage, 3 drift, 4 session lock.
+Exit codes: 0 success, 1 failure, 2 usage, 3 drift, 4 session lock,
+130 cancelled (shutdown request).
 ''';

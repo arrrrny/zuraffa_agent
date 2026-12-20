@@ -7,6 +7,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:test/test.dart';
@@ -339,6 +340,26 @@ void main() {
       expect(result[2], contains('cleartext'));
     });
 
+    test('--allow-remote false (space form) is not read as true', () async {
+      final result = await invoke(<String>[
+        'serve',
+        '--token',
+        't',
+        '--host',
+        '0.0.0.0',
+        '--allow-remote',
+        'false',
+      ]);
+      expect(result[0], ZfaAgentExitCodes.usage);
+      expect(result[2], contains('cleartext'));
+    });
+
+    test('--h is the boolean short form of --help', () async {
+      final result = await invoke(<String>['--h']);
+      expect(result[0], ZfaAgentExitCodes.success);
+      expect(result[1], contains('Usage: zrf'));
+    });
+
     test('a non-boolean --allow-remote value is a usage error', () async {
       final result = await invoke(<String>[
         'serve',
@@ -360,6 +381,11 @@ void main() {
         ),
         (<String>['attach', '--port', '1', '--count', '0'], '--count'),
         (<String>['attach', '--port', '65536'], '--port'),
+        // Port 0 is bind-only: an attach client cannot target it.
+        (
+          <String>['attach', '--port', '0', '--token', 't'],
+          '--port must be at least 1',
+        ),
       ]) {
         final result = await invoke(args);
         expect(result[0], ZfaAgentExitCodes.usage, reason: '$args');
@@ -391,7 +417,8 @@ void main() {
       );
 
       shutdown.complete();
-      expect(await run, ZfaAgentExitCodes.success);
+      // An interrupted run did not complete: it reports the cancelled status.
+      expect(await run, ZfaAgentExitCodes.cancelled);
       expect(agent.aborts, 1);
 
       final released = await AgentSessionLock.acquire(
@@ -412,6 +439,34 @@ void main() {
         ProcessSignal.sigterm,
       ]);
     });
+
+    test('a completed run lets the process exit', () async {
+      // The default watcher opens signal subscriptions; main returning with
+      // them still live keeps the isolate alive. The fixture runs a turn
+      // that completes at once and returns from main, so only the process
+      // exit tells the watcher was cancelled.
+      final process = await Process.start(Platform.resolvedExecutable, <String>[
+        'run',
+        'test/cli/run_exit_fixture.dart',
+      ]);
+      final stdoutText = process.stdout.transform(utf8.decoder).join();
+      final stderrText = process.stderr.transform(utf8.decoder).join();
+      final code = await process.exitCode.timeout(
+        const Duration(minutes: 2),
+        onTimeout: () {
+          process.kill(ProcessSignal.sigkill);
+          return -1;
+        },
+      );
+      expect(
+        code,
+        0,
+        reason:
+            'a completed run must let the process exit\n'
+            'stdout: ${await stdoutText}\n'
+            'stderr: ${await stderrText}',
+      );
+    }, timeout: const Timeout(Duration(minutes: 3)));
   });
 
   group('modelFromEnvironment', () {
