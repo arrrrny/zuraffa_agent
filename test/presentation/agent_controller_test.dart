@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:test/test.dart';
 import 'package:zuraffa_core/zuraffa_core.dart';
 import 'package:zuraffa_agent/src/presentation/agent/agent_controller.zfa.dart';
@@ -113,6 +115,69 @@ void main() {
         isA<AsyncSliceFailed<AgentSessionDocument>>(),
       );
     });
+
+    test(
+      'an out-of-order completion cannot overwrite a newer slice state',
+      () async {
+        final firstStarted = Completer<void>();
+        final releaseFirst = Completer<void>();
+        var calls = 0;
+
+        LoopStreamFn gatedLoop() =>
+            ({
+              required context,
+              required config,
+              required apiKey,
+              required abortSignal,
+            }) async* {
+              calls += 1;
+              if (calls == 1) {
+                firstStarted.complete();
+                await releaseFirst.future;
+              }
+              yield MessageEnd(
+                message: AssistantMessage(
+                  id: 'm$calls',
+                  content: [TextBlock('reply $calls')],
+                ),
+              );
+            };
+
+        final subject = controller(loop: gatedLoop());
+        final older = subject.dispatch(
+          PromptAgentIntent(prompt: 'older', sessionId: 's1', turnIndex: 0),
+          ZfaContext.root(),
+        );
+        // The first turn owns the agent from here on.
+        await firstStarted.future;
+
+        // The agent refuses a second concurrent turn: that failure is the
+        // newer dispatch's slice state, written while the older one is still
+        // in flight.
+        final newer = await subject.dispatch(
+          PromptAgentIntent(prompt: 'newer', sessionId: 's2', turnIndex: 0),
+          ZfaContext.root(),
+        );
+        expect(newer.isErr, isTrue);
+        expect(
+          subject.state.value.activeSlice,
+          isA<AsyncSliceFailed<AgentSessionDocument>>(),
+        );
+
+        releaseFirst.complete();
+        final olderResult = await older;
+        expect(olderResult.isOk, isTrue, reason: '${olderResult.errorOrNull}');
+
+        // The older dispatch resumed last: its completion is stale, so the
+        // per-slice generation guard must drop it instead of overwriting the
+        // newer state.
+        expect(
+          subject.state.value.activeSlice,
+          isA<AsyncSliceFailed<AgentSessionDocument>>(),
+          reason: 'the stale completion overwrote the newer slice state',
+        );
+      },
+    );
 
     test(
       'dispatch(approve) settles approvalSlice with a void outcome',
