@@ -64,4 +64,15 @@ void main() {
     expect(source, contains('key == trimmed'));
     expect(source, contains('!key.contains("\\u{0000}")'));
   });
+
+  test('runs Keychain IPC off the main thread and settles on main', () {
+    expect(source, contains('DispatchQueue(label:'));
+    expect(source, contains('keychainQueue.async'));
+    expect(source, contains('DispatchQueue.main.async'));
+  });
+
+  test('never force-unwraps the UTF-8 data', () {
+    expect(source, contains('Data(value.utf8)'));
+    expect(source, isNot(contains('data(using: .utf8)!')));
+  });
 }
