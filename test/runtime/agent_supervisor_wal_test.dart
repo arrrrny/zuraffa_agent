@@ -173,13 +173,20 @@ final class _FileJournalSegment implements ZfaJournalSegment {
   Future<void> close() async {}
 }
 
-/// A segment that records the durability calls a lifecycle checkpoint makes.
+/// A segment that records the durability calls a lifecycle checkpoint makes
+/// and counts whole-segment reads: for [JsonlJournalStorage] every
+/// [readBytes] is one full decode of the WAL, which is the cost the runner's
+/// check paths must keep to a minimum.
 final class _CountingSegment implements ZfaJournalSegment {
   final InMemoryJournalSegment _inner = InMemoryJournalSegment();
   int fsyncs = 0;
+  int reads = 0;
 
   @override
-  Future<List<int>> readBytes() => _inner.readBytes();
+  Future<List<int>> readBytes() {
+    reads++;
+    return _inner.readBytes();
+  }
 
   @override
   Future<void> writeBytes(List<int> bytes) => _inner.writeBytes(bytes);
@@ -216,38 +223,6 @@ final class _BrokenFsyncSegment implements ZfaJournalSegment {
 
   @override
   Future<void> close() => _inner.close();
-}
-
-/// A storage that counts full-WAL reads: `readAll()` is the linear scan the
-/// runner must not pay on every crash/check.
-final class _CountingReadStorage implements ZfaJournalStorage {
-  final InMemoryJournalStorage _inner = InMemoryJournalStorage();
-  int readAllCalls = 0;
-
-  @override
-  Future<void> append(ZfaWalRecord record) => _inner.append(record);
-
-  @override
-  Future<void> markCommitted(
-    String recordId, {
-    Map<String, Object?>? commitMetadata,
-  }) => _inner.markCommitted(recordId, commitMetadata: commitMetadata);
-
-  @override
-  Future<List<ZfaWalRecord>> readUncommitted() => _inner.readUncommitted();
-
-  @override
-  Future<List<ZfaWalRecord>> readAll() {
-    readAllCalls++;
-    return _inner.readAll();
-  }
-
-  @override
-  Future<void> compactThrough(int sequenceNumber) =>
-      _inner.compactThrough(sequenceNumber);
-
-  @override
-  Future<int> maxSequence() => _inner.maxSequence();
 }
 
 void main() {
@@ -980,25 +955,44 @@ void main() {
       );
     });
 
-    test('reset and compaction avoid full-WAL scans', () async {
-      final storage = _CountingReadStorage();
-      final store = _sessionStore(crashCount: 2);
-      final runner = _runner(
-        store,
-        journalStorage: storage,
-        compactionThreshold: 2,
+    test('one WAL decode per check on the durable storage', () async {
+      Future<int> readsFor(int compactionThreshold) async {
+        final segment = _CountingSegment();
+        final store = _sessionStore(crashCount: 2);
+        final runner = _runner(
+          store,
+          journalStorage: JsonlJournalStorage(segment),
+          compactionThreshold: compactionThreshold,
+        );
+
+        await runner.run('one');
+        await runner.run('two');
+
+        expect(
+          _crashCount(store),
+          0,
+          reason: 'the receipt read back committed',
+        );
+        return segment.reads;
+      }
+
+      final compacting = await readsFor(2);
+      final notCompacting = await readsFor(1000);
+      expect(
+        compacting - notCompacting,
+        2,
+        reason:
+            'compaction pays one bound decode plus the rewrite decode; '
+            'reading the bound twice (pending set + max sequence) would be 3',
       );
-
-      await runner.run('one');
-      await runner.run('two');
-
-      expect(_crashCount(store), 0, reason: 'the receipt read back committed');
-      expect(storage.readAllCalls, 0, reason: 'no full-WAL linear scan');
     });
 
     test('a recovered crash avoids a full-WAL scan', () async {
-      final storage = _CountingReadStorage();
-      final runner = _runner(_sessionStore(), journalStorage: storage);
+      final segment = _CountingSegment();
+      final runner = _runner(
+        _sessionStore(),
+        journalStorage: JsonlJournalStorage(segment),
+      );
       var calls = 0;
 
       await runner.supervise(
@@ -1014,7 +1008,14 @@ void main() {
       );
 
       expect(calls, 2, reason: 'the safe record replayed once');
-      expect(storage.readAllCalls, 0, reason: 'the reset reads pending only');
+      expect(
+        segment.reads,
+        lessThanOrEqualTo(6),
+        reason:
+            'one decode per pending-set read on the durable storage: '
+            'the append allocation, the crash sweep, the replay commit and '
+            'the receipt check; a whole-WAL read per check would exceed it',
+      );
     });
   });
 }

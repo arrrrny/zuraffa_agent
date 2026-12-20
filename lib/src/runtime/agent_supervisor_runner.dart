@@ -235,7 +235,17 @@ final class AgentSupervisorRunner {
   /// turn may not have reached the projector yet: its pending record is the
   /// only persisted trace of that turn index, and a restart must never reuse
   /// it (issue #341). One shared read serves concurrent callers.
-  Future<void> _hydrateTurnFloor() => _turnFloorHydration ??= _readTurnFloor();
+  Future<void> _hydrateTurnFloor() async {
+    try {
+      await (_turnFloorHydration ??= _readTurnFloor());
+    } catch (_) {
+      // A transient WAL read failure (or a torn segment) must not poison
+      // every later turn: the memo holds the failed future forever, so it is
+      // cleared here and the next run() retries the read.
+      _turnFloorHydration = null;
+      rethrow;
+    }
+  }
 
   Future<void> _readTurnFloor() async {
     for (final record in await _journal.readUncommitted()) {
@@ -547,18 +557,20 @@ final class AgentSupervisorRunner {
   Future<void> _compactIfNeeded() async {
     if (_committedSinceCompaction < compactionThreshold) return;
     _committedSinceCompaction = 0;
-    // The pending set is the only bound compaction needs: every sequence
-    // below the lowest pending one is committed (or already compacted), so
-    // the whole WAL does not have to be read back to find that bound.
+    // One read serves both bounds: the lowest pending sequence (a compaction
+    // must never cross it) and the highest sequence (with nothing pending,
+    // every record is committed and compactable). Asking the storage twice
+    // would decode the whole segment twice on a durable journal.
     var lowestPending = 0;
-    for (final record in await _journal.readUncommitted()) {
-      if (lowestPending == 0 || record.sequence < lowestPending) {
+    var highest = 0;
+    for (final record in await _journal.readAll()) {
+      if (record.sequence > highest) highest = record.sequence;
+      if (record.status == ZfaWalStatus.pending &&
+          (lowestPending == 0 || record.sequence < lowestPending)) {
         lowestPending = record.sequence;
       }
     }
-    final through = lowestPending == 0
-        ? await _journal.storage.maxSequence()
-        : lowestPending - 1;
+    final through = lowestPending == 0 ? highest : lowestPending - 1;
     if (through <= 0) return;
     await _journal.compactThrough(through);
   }
