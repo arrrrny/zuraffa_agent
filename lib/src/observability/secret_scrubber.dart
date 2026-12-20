@@ -1,10 +1,12 @@
 /// Default secret patterns + opt-in labeling (FR-005, SC-006,
 /// contracts/observability.md).
 ///
-/// Pure Dart; no pi dependency. [SecretScrubber.defaults] reuses the regex set
-/// from spec 109's `ToolResultSanitizer` (awsKey, githubPat, jwt,
-/// privateKeyHeader, slackToken, stripeLiveKey) plus email/phone for general
-/// PII. A pattern that fails to compile or a scrub that throws surfaces as a
+/// Pure Dart; no pi dependency. [SecretScrubber.defaults] starts from spec
+/// 109's `ToolResultSanitizer` regex set (awsKey, githubPat, jwt,
+/// privateKeyHeader, slackToken, stripeLiveKey) and also carries the full PEM
+/// private-key block rule, Anthropic/OpenAI/Google API-key rules and
+/// `Authorization`/`Bearer` header rules, plus email/phone for general PII. A
+/// pattern that fails to compile or a scrub that throws surfaces as a
 /// [SecretScrubberError] so the caller can fail closed (FR-003, SC-002).
 ///
 /// [SecretScrubber.structuredIdentifiersSafe] is the variant a host that
@@ -57,7 +59,7 @@ class SecretScrubber {
     required Map<String, _SecretMatchValidator> validators,
   }) : _compiled = _compile(rules, validators);
 
-  /// The default rule set: spec 109's six secret patterns plus email/phone.
+  /// The default rule set: the shared secret/PII rules ([_baseRules]).
   ///
   /// [policyRules] are the rules a host's governance policy declares. They are
   /// applied BEFORE the defaults, and a policy rule shadows a PII default of
@@ -99,9 +101,9 @@ class SecretScrubber {
   ///
   /// It starts from the default rules and adds boundary-aware rules for the
   /// values any payload carries: payment cards (Luhn-checked), CVVs, IBANs
-  /// (mod-97 checked), session cookies, and `Authorization` / `Bearer`
-  /// headers. Its phone rule only matches structured numbers, so an
-  /// EAN-13/UPC barcode, a numeric SKU or an order id survives untouched.
+  /// (mod-97 checked) and session cookies. Its phone rule only matches
+  /// structured numbers, so an EAN-13/UPC barcode, a numeric SKU or an order
+  /// id survives untouched.
   factory SecretScrubber.structuredIdentifiersSafe() => SecretScrubber._(
     rules: [
       ..._baseRules(),
@@ -201,12 +203,12 @@ class SecretScrubber {
     // trailing line is still key material (fail closed).
     RedactionRule.fromTrusted(
       name: 'private-key',
-      pattern: r'-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----',
+      pattern: r'-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----',
       replacement: '[REDACTED:private-key]',
     ),
     RedactionRule.fromTrusted(
       name: 'private-key-header',
-      pattern: r'-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*',
+      pattern: r'-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]*',
       replacement: '[REDACTED:private-key-header]',
     ),
     RedactionRule.fromTrusted(

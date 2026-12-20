@@ -1,7 +1,8 @@
 // SecretScrubber tests (FR-005, SC-006, contracts/observability.md).
 //
-// The scrubber redacts secret-like payloads by default (awsKey, githubPat,
-// jwt, privateKeyHeader, slackToken, stripeLiveKey) plus general PII
+// The scrubber redacts secret-like payloads by default: the shared base rules
+// (awsKey, githubPat, jwt, full PEM private keys, provider API keys,
+// slackToken, stripeLiveKey, Authorization/Bearer) plus general PII
 // (email, phone). A scrubber failure fails closed (FR-003) — the caller
 // turns a thrown [SecretScrubberError] into a typed fail-closed outcome.
 import 'package:test/test.dart';
@@ -385,6 +386,36 @@ void main() {
         body2,
       ].join('\n');
       final out = scrubber.scrub(pem);
+      expect(out, contains('[REDACTED:private-key-header]'));
+      expect(out, isNot(contains(body1)));
+      expect(out, isNot(contains(body2)));
+    });
+
+    test('redacts a complete PGP armored private key block', () {
+      final body1 = 'kQOYBF8xYzABCdEfGhIjKlMnOpQrStUvWxYz012345';
+      final body2 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmn';
+      final pgp = [
+        '-----BEGIN PGP PRIVATE KEY BLOCK-----',
+        body1,
+        body2,
+        '-----END PGP PRIVATE KEY BLOCK-----',
+      ].join('\n');
+      final out = scrubber.scrub(pgp);
+      expect(out, contains('[REDACTED:private-key]'));
+      expect(out, isNot(contains(body1)));
+      expect(out, isNot(contains(body2)));
+      expect(out, isNot(contains('END PGP PRIVATE KEY BLOCK')));
+    });
+
+    test('redacts a truncated PGP private key block with no footer', () {
+      final body1 = 'kQOYBF8xYzABCdEfGhIjKlMnOpQrStUvWxYz012345';
+      final body2 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmn';
+      final pgp = [
+        '-----BEGIN PGP PRIVATE KEY BLOCK-----',
+        body1,
+        body2,
+      ].join('\n');
+      final out = scrubber.scrub(pgp);
       expect(out, contains('[REDACTED:private-key-header]'));
       expect(out, isNot(contains(body1)));
       expect(out, isNot(contains(body2)));
