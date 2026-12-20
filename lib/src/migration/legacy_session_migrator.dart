@@ -83,12 +83,12 @@ typedef SessionFileRename = Future<File> Function(File file, String newPath);
 class LegacySessionMigrator {
   /// Creates a migrator from [sourcePath] to [targetPath].
   ///
-  /// [fileRename] overrides the filesystem rename, for tests that simulate a
+  /// [fileRename] is the filesystem rename, for tests that simulate a
   /// platform whose rename cannot replace an existing file.
   const LegacySessionMigrator({
     required this.sourcePath,
     required this.targetPath,
-    this.fileRename,
+    this.fileRename = _systemRename,
   });
 
   /// The v7 JSONL session to read.
@@ -97,8 +97,8 @@ class LegacySessionMigrator {
   /// The pi JSONL tree to write.
   final String targetPath;
 
-  /// Overrides the filesystem rename; see [SessionFileRename].
-  final SessionFileRename? fileRename;
+  /// The filesystem rename; see [SessionFileRename]. Defaults to [File.rename].
+  final SessionFileRename fileRename;
 
   /// Runs the migration.
   ///
@@ -198,18 +198,25 @@ class LegacySessionMigrator {
   Future<void> _replaceTarget(File staged) async {
     final target = File(targetPath);
     try {
-      await _renameFile(staged, target.path);
+      await fileRename(staged, target.path);
       return;
     } on FileSystemException {
       if (!await target.exists()) rethrow;
     }
     final backup = File('${target.path}.replaced.$pid.${_stagedCounter++}');
-    await _renameFile(target, backup.path);
+    await fileRename(target, backup.path);
     try {
-      await _renameFile(staged, target.path);
-    } on Object {
-      await _renameFile(backup, target.path);
-      rethrow;
+      await fileRename(staged, target.path);
+    } on Object catch (error, stackTrace) {
+      try {
+        await fileRename(backup, target.path);
+      } on Object catch (restoreError) {
+        throw StateError(
+          'failed to restore ${target.path} from ${backup.path}: '
+          '$restoreError (original failure: $error)',
+        );
+      }
+      Error.throwWithStackTrace(error, stackTrace);
     }
     try {
       await backup.delete();
@@ -217,9 +224,6 @@ class LegacySessionMigrator {
       // The target is already the migrated tree; cleanup is best effort.
     }
   }
-
-  Future<File> _renameFile(File file, String newPath) =>
-      (fileRename ?? _systemRename)(file, newPath);
 
   LegacySessionMigrationReport _report({
     required LegacySessionFile parsed,

@@ -734,12 +734,14 @@ void main() {
       final target = File('${dir.path}/pi.jsonl');
       const original = 'original target\n';
       await target.writeAsString(original);
+      final renames = <String>[];
 
       await expectLater(
         LegacySessionMigrator(
           sourcePath: source.path,
           targetPath: target.path,
           fileRename: (file, newPath) {
+            renames.add('${file.path} -> $newPath');
             // Windows semantics, plus the staged install always failing: the
             // window between move-aside and install (disk full, sharing
             // violation) must not lose the target.
@@ -752,6 +754,9 @@ void main() {
         throwsA(isA<FileSystemException>()),
       );
 
+      expect(renames, hasLength(4));
+      expect(renames[1], contains('.replaced.'));
+      expect(renames[3], endsWith(' -> ${target.path}'));
       expect(await target.readAsString(), original);
       expect(
         dir.listSync().where(
@@ -761,6 +766,45 @@ void main() {
         ),
         isEmpty,
       );
+    });
+
+    test('a failed restore names the stranded backup', () async {
+      final source = await writeSource();
+      final target = File('${dir.path}/pi.jsonl');
+      await target.writeAsString('original target\n');
+
+      await expectLater(
+        LegacySessionMigrator(
+          sourcePath: source.path,
+          targetPath: target.path,
+          fileRename: (file, newPath) {
+            if (file.path.contains('.migrating')) {
+              throw FileSystemException('swap refused', newPath);
+            }
+            if (file.path.contains('.replaced.')) {
+              throw FileSystemException('restore refused', newPath);
+            }
+            return _windowsRename(file, newPath);
+          },
+        ).run(),
+        throwsA(
+          isA<StateError>().having(
+            (error) => error.message,
+            'message',
+            allOf(
+              contains('.replaced.'),
+              contains('restore refused'),
+              contains('swap refused'),
+            ),
+          ),
+        ),
+      );
+
+      final stranded = dir.listSync().whereType<File>().where(
+        (file) => file.path.contains('.replaced.'),
+      );
+      expect(stranded, hasLength(1));
+      expect(target.existsSync(), isFalse);
     });
 
     test('the provenance fingerprint is a SHA-256 of the source', () async {
