@@ -72,12 +72,23 @@ class LegacySessionMigrationReport {
   final String? tearReason;
 }
 
+/// Renames [file] to [newPath] — the migration's filesystem seam.
+///
+/// The default is [File.rename]. Windows refuses to rename onto an existing
+/// file while POSIX replaces it, so tests inject a fake with Windows semantics
+/// to exercise the move-aside/restore fallback on every host.
+typedef SessionFileRename = Future<File> Function(File file, String newPath);
+
 /// Migrates legacy JSONL sessions into pi trees.
 class LegacySessionMigrator {
   /// Creates a migrator from [sourcePath] to [targetPath].
+  ///
+  /// [fileRename] is the filesystem rename, for tests that simulate a
+  /// platform whose rename cannot replace an existing file.
   const LegacySessionMigrator({
     required this.sourcePath,
     required this.targetPath,
+    this.fileRename = _systemRename,
   });
 
   /// The v7 JSONL session to read.
@@ -85,6 +96,9 @@ class LegacySessionMigrator {
 
   /// The pi JSONL tree to write.
   final String targetPath;
+
+  /// The filesystem rename; see [SessionFileRename]. Defaults to [File.rename].
+  final SessionFileRename fileRename;
 
   /// Runs the migration.
   ///
@@ -184,18 +198,25 @@ class LegacySessionMigrator {
   Future<void> _replaceTarget(File staged) async {
     final target = File(targetPath);
     try {
-      await staged.rename(target.path);
+      await fileRename(staged, target.path);
       return;
     } on FileSystemException {
       if (!await target.exists()) rethrow;
     }
     final backup = File('${target.path}.replaced.$pid.${_stagedCounter++}');
-    await target.rename(backup.path);
+    await fileRename(target, backup.path);
     try {
-      await staged.rename(target.path);
-    } on Object {
-      await backup.rename(target.path);
-      rethrow;
+      await fileRename(staged, target.path);
+    } on Object catch (error, stackTrace) {
+      try {
+        await fileRename(backup, target.path);
+      } on Object catch (restoreError) {
+        throw StateError(
+          'failed to restore ${target.path} from ${backup.path}: '
+          '$restoreError (original failure: $error)',
+        );
+      }
+      Error.throwWithStackTrace(error, stackTrace);
     }
     try {
       await backup.delete();
@@ -255,6 +276,8 @@ class LegacySessionMigrator {
 
 /// Distinguishes staged temp files of concurrent migrations in one process.
 int _stagedCounter = 0;
+
+Future<File> _systemRename(File file, String newPath) => file.rename(newPath);
 
 /// Distinguishes staged temp files across processes that reuse a pid.
 final Random _stagedRandom = Random();
