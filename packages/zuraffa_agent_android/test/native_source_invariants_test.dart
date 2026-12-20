@@ -114,4 +114,21 @@ void main() {
   test('runs home-directory creation off the platform thread', () {
     expect(source, contains('"getAgentHome" -> runOffMainThread'));
   });
+
+  test('resolves the Kotlin plugin version it declares', () {
+    // Inside the nested `dependencies` closure `$ext.` resolves a different
+    // ExtraPropertiesExtension than the one the assignment set, so the
+    // Kotlin plugin classpath cannot be resolved and the native android job
+    // dies before compiling anything. The bare name resolves the declared
+    // extra property.
+    final gradle = File('android/build.gradle').readAsStringSync();
+    expect(gradle, contains('ext.kotlin_version = "2.1.0"'));
+    expect(gradle, isNot(contains(r'$ext.kotlin_version')));
+    expect(
+      gradle,
+      contains(
+        r'classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version")',
+      ),
+    );
+  });
 }
