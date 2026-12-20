@@ -72,14 +72,20 @@ Future<Isolate?> _inProcessSpawner(
   return null;
 }
 
-Future<_Rig> _startWorker(Agent agent, {int patchWindow = 32}) async {
-  final uiStore = _store();
-  final workerStore = _store();
-  final context = ZfaContext.root();
+Future<_Rig> _startWorker(
+  Agent agent, {
+  int patchWindow = 32,
+  ZfaContext? context,
+  ZfaStore? uiStore,
+  ZfaStore? workerStore,
+}) async {
+  final resolvedUiStore = uiStore ?? _store();
+  final resolvedWorkerStore = workerStore ?? _store();
+  final resolvedContext = context ?? ZfaContext.root();
   final frames = <void Function()>[];
   final worker = AgentIsolateWorker(
     agent: agent,
-    store: workerStore,
+    store: resolvedWorkerStore,
     sessionId: _sessionId,
     workingDirectory: '/work',
     modelId: 'test-model',
@@ -91,8 +97,8 @@ Future<_Rig> _startWorker(Agent agent, {int patchWindow = 32}) async {
     },
   );
   final host = await AgentIsolateHost.spawn(
-    store: uiStore,
-    context: context,
+    store: resolvedUiStore,
+    context: resolvedContext,
     sessionId: _sessionId,
     workingDirectory: '/work',
     modelId: 'test-model',
@@ -103,9 +109,9 @@ Future<_Rig> _startWorker(Agent agent, {int patchWindow = 32}) async {
   return _Rig(
     host: host,
     worker: worker,
-    uiStore: uiStore,
-    workerStore: workerStore,
-    context: context,
+    uiStore: resolvedUiStore,
+    workerStore: resolvedWorkerStore,
+    context: resolvedContext,
     frames: frames,
   );
 }
@@ -120,6 +126,41 @@ Future<void> _waitFor(
   while (!condition()) {
     if (watch.elapsed > const Duration(seconds: 10)) fail(reason);
     await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
+}
+
+/// A [SendPort] whose writes always fail: the transport failure shape that
+/// used to leave the worker's patch tail permanently rejected.
+final class _ThrowingSendPort implements SendPort {
+  @override
+  void send(Object? message) => throw StateError('patch send failed');
+
+  @override
+  bool operator ==(Object other) => identical(this, other);
+
+  @override
+  int get hashCode => identityHashCode(this);
+}
+
+/// An agent whose command surface throws synchronously, the shape a disposed
+/// or misconfigured pi agent produces.
+final class _ThrowingCommandsAgent extends Agent {
+  _ThrowingCommandsAgent()
+    : super(streamFn: (context, config) => const Stream<AgentEvent>.empty());
+
+  int aborts = 0;
+
+  @override
+  void steer(AgentMessage message) => throw StateError('steer failed');
+
+  @override
+  void followUp(AgentMessage message) => throw StateError('follow-up failed');
+
+  @override
+  void abort() {
+    aborts++;
+    if (aborts == 1) throw StateError('abort failed');
+    super.abort();
   }
 }
 
@@ -512,6 +553,302 @@ void main() {
       reason: 'the aborted run never settled',
     );
     expect(error, isA<AppFailure>());
+    await rig.host.close();
+  });
+
+  test(
+    'start() resumes the diff baseline from the stored session row',
+    () async {
+      final controller = StreamController<AgentEvent>();
+      final agent = Agent(streamFn: (context, config) => controller.stream);
+      final uiStore = _store();
+      final workerStore = _store();
+      final resumed = AgentSessionDocument.fromTrusted(
+        sessionId: _sessionId,
+        workingDirectory: '/work',
+        modelId: 'test-model',
+        providerId: 'test-provider',
+        runPhase: AgentRunPhaseStreaming.fromTrusted(
+          turnIndex: 2,
+          streamingText: 'stale',
+        ),
+        turnCount: 2,
+        inputTokens: 10,
+        outputTokens: 5,
+        cacheReadTokens: 3,
+        totalCostUsd: 0.5,
+        supervisorCrashCount: 1,
+      );
+      uiStore.upsert(AgentSessionDocument.descriptor, resumed);
+      workerStore.upsert(AgentSessionDocument.descriptor, resumed);
+      final rig = await _startWorker(
+        agent,
+        uiStore: uiStore,
+        workerStore: workerStore,
+      );
+
+      final run = rig.host.prompt('go');
+      await controller.close();
+      await run;
+      await pumpEventQueue();
+
+      // The worker must diff from the resumed row, not from a zeroed seed:
+      // with the seed baseline the idle phase never reaches the UI replica
+      // and it keeps the stale streaming phase forever.
+      expect(_session(rig.uiStore)!.runPhase, isA<AgentRunPhaseIdle>());
+      expect(
+        _session(rig.uiStore)!.toWire(),
+        equals(_session(rig.workerStore)!.toWire()),
+        reason: 'the UI replica must converge on the worker row',
+      );
+      await rig.host.close();
+    },
+  );
+
+  test(
+    'a failed patch send does not poison the tail and stop() reports stopped',
+    () async {
+      final controller = StreamController<AgentEvent>();
+      final agent = Agent(streamFn: (context, config) => controller.stream);
+      final control = ReceivePort();
+      final events = <AgentIsolateEvent>[];
+      control.listen((event) {
+        if (event is AgentIsolateEvent) events.add(event);
+      });
+      final sessionIn = ReceivePort();
+      final toolIn = ReceivePort();
+      final frames = <void Function()>[];
+      final worker = AgentIsolateWorker(
+        agent: agent,
+        store: _store(),
+        sessionId: _sessionId,
+        workingDirectory: '/work',
+        modelId: 'test-model',
+        providerId: 'test-provider',
+        scheduler: (delay, onFrame) {
+          frames.add(onFrame);
+          return () => frames.remove(onFrame);
+        },
+      );
+      worker.start(
+        AgentIsolateBootstrap(
+          control: control.sendPort,
+          // Every session frame fails at the transport.
+          sessionPatches: _ThrowingSendPort(),
+          toolPatches: toolIn.sendPort,
+        ),
+      );
+      await pumpEventQueue();
+
+      final run = worker.prompt('go');
+      controller.add(MessageUpdate(message: _assistant([TextBlock('x')])));
+      await pumpEventQueue();
+      final pending = List<void Function()>.of(frames);
+      frames.clear();
+      for (final frame in pending) {
+        frame();
+      }
+      await pumpEventQueue();
+      await controller.close();
+      await run;
+      await pumpEventQueue();
+
+      // The rejected send used to leave _sessionTail rejected forever, so
+      // stop() threw while awaiting it and never sent AgentWorkerStopped.
+      await worker.stop().timeout(const Duration(seconds: 5));
+      await pumpEventQueue();
+      expect(events.whereType<AgentWorkerStopped>(), isNotEmpty);
+      control.close();
+      sessionIn.close();
+      toolIn.close();
+    },
+  );
+
+  test(
+    'a synchronous throw in a command handler is reported, not crashed',
+    () async {
+      final agent = _ThrowingCommandsAgent();
+      final control = ReceivePort();
+      final events = <AgentIsolateEvent>[];
+      SendPort? commands;
+      control.listen((event) {
+        if (event is AgentIsolateEvent) events.add(event);
+        if (event is AgentIsolateReady) commands = event.commands;
+      });
+      final sessionIn = ReceivePort();
+      final toolIn = ReceivePort();
+      final worker = AgentIsolateWorker(
+        agent: agent,
+        store: _store(),
+        sessionId: _sessionId,
+        workingDirectory: '/work',
+        modelId: 'test-model',
+        providerId: 'test-provider',
+      );
+      worker.start(
+        AgentIsolateBootstrap(
+          control: control.sendPort,
+          sessionPatches: sessionIn.sendPort,
+          toolPatches: toolIn.sendPort,
+        ),
+      );
+      await pumpEventQueue();
+
+      commands!.send(AgentSteerCommand(UserMessage.text('steer')));
+      await pumpEventQueue();
+      commands!.send(AgentFollowUpCommand(UserMessage.text('follow-up')));
+      await pumpEventQueue();
+      commands!.send(const AgentAbortCommand('abort'));
+      await pumpEventQueue();
+
+      final messages = events
+          .whereType<AgentCommandFailed>()
+          .map((event) => event.message)
+          .toList();
+      expect(messages, hasLength(3));
+      expect(messages[0], contains('steer failed'));
+      expect(messages[1], contains('follow-up failed'));
+      expect(messages[2], contains('abort failed'));
+      // A command error is not a run outcome: the host and the daemon treat
+      // AgentRunFailed as terminal for the active run, so it must never be
+      // sent for a steer/follow-up/abort throw while pi keeps executing.
+      expect(events.whereType<AgentRunFailed>(), isEmpty);
+
+      // The listener survived every throw: a later command still works.
+      commands!.send(const AgentPatchAck());
+      await pumpEventQueue();
+      await worker.stop();
+      control.close();
+      sessionIn.close();
+      toolIn.close();
+    },
+  );
+
+  test('a tail failure recorded between runs is not blamed on the next run', () async {
+    final controller = StreamController<AgentEvent>.broadcast();
+    final agent = Agent(streamFn: (context, config) => controller.stream);
+    final control = ReceivePort();
+    final events = <AgentIsolateEvent>[];
+    control.listen((event) {
+      if (event is AgentIsolateEvent) events.add(event);
+    });
+    final sessionIn = ReceivePort();
+    final toolIn = ReceivePort();
+    final frames = <void Function()>[];
+    final worker = AgentIsolateWorker(
+      agent: agent,
+      store: _store(),
+      sessionId: _sessionId,
+      workingDirectory: '/work',
+      modelId: 'test-model',
+      providerId: 'test-provider',
+      scheduler: (delay, onFrame) {
+        frames.add(onFrame);
+        return () => frames.remove(onFrame);
+      },
+    );
+    worker.start(
+      AgentIsolateBootstrap(
+        control: control.sendPort,
+        // Every session frame fails at the transport.
+        sessionPatches: _ThrowingSendPort(),
+        toolPatches: toolIn.sendPort,
+      ),
+    );
+    await pumpEventQueue();
+
+    // Run 1 projects one session change into a coalesced frame, held back by
+    // the scheduler; its AgentEnd broadcast sees the unchanged store, so the
+    // run settles cleanly.
+    final run1 = worker.prompt('one');
+    await pumpEventQueue();
+    controller.add(MessageUpdate(message: _assistant([TextBlock('x')])));
+    await pumpEventQueue();
+    await controller.close();
+    await run1;
+    await pumpEventQueue();
+    expect(events.whereType<AgentRunCompleted>(), hasLength(1));
+
+    // The held frame broadcasts after run 1 settled: its send failure is
+    // recorded between runs.
+    final pending = List<void Function()>.of(frames);
+    frames.clear();
+    for (final frame in pending) {
+      frame();
+    }
+    await pumpEventQueue();
+
+    // Run 2 must settle normally, not inherit run 1's late send failure.
+    await worker.prompt('two');
+    await pumpEventQueue();
+    expect(events.whereType<AgentRunCompleted>(), hasLength(2));
+    expect(events.whereType<AgentRunFailed>(), isEmpty);
+
+    await worker.stop();
+    control.close();
+    sessionIn.close();
+    toolIn.close();
+  });
+
+  test(
+    'prompt() rejects an already-cancelled context without dispatching',
+    () async {
+      var dispatched = false;
+      final agent = Agent(
+        streamFn: (context, config) async* {
+          dispatched = true;
+        },
+      );
+      final context = ZfaContext.root();
+      context.cancellation.cancel('operator stop');
+      final rig = await _startWorker(agent, context: context);
+
+      await expectLater(
+        rig.host.prompt('go'),
+        throwsA(
+          isA<AppFailure>().having(
+            (failure) => failure.message,
+            'message',
+            contains('operator stop'),
+          ),
+        ),
+      );
+      expect(
+        dispatched,
+        isFalse,
+        reason: 'a prompt on a cancelled context must never reach the worker',
+      );
+      await rig.host.close();
+    },
+  );
+
+  test('prompt() rejects an elapsed deadline without dispatching', () async {
+    var dispatched = false;
+    final agent = Agent(
+      streamFn: (context, config) async* {
+        dispatched = true;
+      },
+    );
+    final context = ZfaContext.root(
+      deadline: DateTime.now().subtract(const Duration(seconds: 1)),
+    );
+    final rig = await _startWorker(agent, context: context);
+
+    await expectLater(
+      rig.host.prompt('go'),
+      throwsA(
+        isA<AppFailure>().having(
+          (failure) => failure.message,
+          'message',
+          contains('deadline'),
+        ),
+      ),
+    );
+    expect(
+      dispatched,
+      isFalse,
+      reason: 'a prompt past its deadline must never reach the worker',
+    );
     await rig.host.close();
   });
 }
