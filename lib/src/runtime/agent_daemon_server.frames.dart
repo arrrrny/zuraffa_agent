@@ -39,16 +39,37 @@ extension _DaemonFrames on AgentDaemonServer {
 
   /// Credits the worker once the attached clients' write queues have drained,
   /// so a slow client holds the producer back instead of growing a queue.
+  ///
+  /// The wait is bounded: a peer whose queue has not drained by the deadline
+  /// is evicted (its own write timeout bounds each write, but a slow-but-alive
+  /// peer could otherwise keep a growing queue forever), and this acknowledge
+  /// must never freeze the worker (and every healthy client) behind it.
   void _acknowledge(List<_DaemonClient> targets) {
     final commands = _commands;
     if (commands == null) return;
-    final tails = targets.map((client) => client.tail).toList();
+    // Snapshot each queue tail now: the credit covers the frames just sent,
+    // not whatever is appended while this wait runs.
+    final tails = <(_DaemonClient, Future<void>)>[
+      for (final client in targets) (client, client.tail),
+    ];
     unawaited(() async {
-      try {
-        await Future.wait(tails);
-      } on Object {
-        // A dead client must not stop the credit from flowing.
-      }
+      final deadline = writeTimeout * 2;
+      await Future.wait([
+        for (final (client, tail) in tails)
+          tail
+              .timeout(deadline)
+              .then(
+                (_) {},
+                onError: (Object error) {
+                  if (error is TimeoutException) {
+                    client._evict(
+                      'write queue did not drain within '
+                      '${deadline.inMilliseconds}ms',
+                    );
+                  }
+                },
+              ),
+      ]);
       if (!_stopping) commands.send(const AgentPatchAck());
     }());
   }

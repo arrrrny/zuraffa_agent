@@ -29,6 +29,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:pi/pi.dart';
 import 'package:zuraffa_core/zuraffa_core.dart';
@@ -65,6 +66,8 @@ final class AgentDaemonServer {
     this.port = 0,
     this.maxClients = 16,
     this.handshakeTimeout = const Duration(seconds: 10),
+    this.maxFrameBytes = 1 << 20,
+    this.writeTimeout = const Duration(seconds: 10),
     this.lockDirectory,
     this.scheduler,
     int? patchWindow,
@@ -73,6 +76,20 @@ final class AgentDaemonServer {
        patchWindow = patchWindow ?? AgentIsolateWorker.defaultPatchWindow {
     if (authToken.isEmpty) {
       throw ArgumentError.value(authToken, 'authToken', 'must not be empty');
+    }
+    if (maxFrameBytes <= 0) {
+      throw ArgumentError.value(
+        maxFrameBytes,
+        'maxFrameBytes',
+        'must be positive',
+      );
+    }
+    if (writeTimeout <= Duration.zero) {
+      throw ArgumentError.value(
+        writeTimeout,
+        'writeTimeout',
+        'must be positive',
+      );
     }
   }
 
@@ -106,6 +123,17 @@ final class AgentDaemonServer {
   /// How long a fresh connection has to complete the hello handshake.
   final Duration handshakeTimeout;
 
+  /// The largest client->server frame (line) the daemon decodes.
+  ///
+  /// A peer that streams past this without a newline is refused with a
+  /// `frame_too_large` error frame and disconnected, so one client can never
+  /// grow the daemon's read buffer without bound.
+  final int maxFrameBytes;
+
+  /// How long one socket write (or close flush) may take before the client
+  /// is evicted as a stalled consumer.
+  final Duration writeTimeout;
+
   /// Where the session lock file lives (see [AgentSessionLock.acquire]).
   final String? lockDirectory;
 
@@ -120,7 +148,8 @@ final class AgentDaemonServer {
 
   final String _serverId = _randomId();
   final List<_DaemonClient> _clients = <_DaemonClient>[];
-  final Completer<void> _ready = Completer<void>();
+  Completer<void> _ready = Completer<void>();
+  int _startAttempt = 0;
   final Completer<void> _done = Completer<void>();
 
   ServerSocket? _server;
@@ -158,15 +187,6 @@ final class AgentDaemonServer {
         directory: lockDirectory,
       );
       _server = await ServerSocket.bind(address, port);
-      _server!.listen(
-        _onAccept,
-        onError: (Object error) => _log('accept error: $error'),
-      );
-      _log(
-        'daemon ${_shortId(_serverId)} listening on '
-        '${address.address}:${_server!.port} session=$sessionId '
-        'protocol=$agentDaemonProtocolVersion',
-      );
 
       _store = ZfaStore(
         registry: ZfaTypeRegistry([
@@ -180,7 +200,13 @@ final class AgentDaemonServer {
       _control = control;
       _sessionIn = sessionIn;
       _toolIn = toolIn;
-      control.cast<AgentIsolateEvent>().listen(_onControl);
+      // Pin this attempt's identity and readiness gate: a late event from an
+      // abandoned attempt's worker must never complete the retry's gate.
+      final attempt = ++_startAttempt;
+      final ready = _ready;
+      control.cast<AgentIsolateEvent>().listen(
+        (event) => _onControl(event, attempt: attempt, ready: ready),
+      );
       sessionIn.listen(_onSessionFrame);
       toolIn.listen(_onToolFrame);
 
@@ -202,7 +228,19 @@ final class AgentDaemonServer {
           toolPatches: toolIn.sendPort,
         ),
       );
-      await _ready.future;
+      // Accept only once the store, the ports and the worker's command port
+      // exist: a client that connects earlier would miss its snapshot or hit
+      // a not-ready command path.
+      await ready.future;
+      _server!.listen(
+        _onAccept,
+        onError: (Object error) => _log('accept error: $error'),
+      );
+      _log(
+        'daemon ${_shortId(_serverId)} listening on '
+        '${address.address}:${_server!.port} session=$sessionId '
+        'protocol=$agentDaemonProtocolVersion',
+      );
     } on Object {
       await _abandonStart();
       rethrow;
@@ -211,8 +249,16 @@ final class AgentDaemonServer {
 
   /// Releases everything a failed [start] already acquired: clients, the
   /// bound socket, the worker, the control ports and the session lock.
+  ///
+  /// The readiness completer is replaced too: a late ready event from the
+  /// abandoned worker must not satisfy the next [start].
   Future<void> _abandonStart() async {
     _started = false;
+    // Invalidate the abandoned attempt before the first await: its worker may
+    // still deliver a late ready event while the rest of this method runs.
+    _startAttempt++;
+    _ready = Completer<void>();
+    _commands = null;
     for (final client in List<_DaemonClient>.of(_clients)) {
       await client.close();
     }
@@ -274,7 +320,7 @@ final class AgentDaemonServer {
       // this frame is what lets `attach` exit instead of waiting for SIGINT.
       if (client.authenticated && !client.closed) {
         client.send(<String, Object?>{'type': 'bye'});
-        await client.tail;
+        await client.tail.timeout(writeTimeout, onTimeout: () {});
       }
       await client.close();
     }
@@ -300,11 +346,19 @@ final class AgentDaemonServer {
     await _done.future;
   }
 
-  void _onControl(AgentIsolateEvent event) {
+  void _onControl(
+    AgentIsolateEvent event, {
+    required int attempt,
+    required Completer<void> ready,
+  }) {
+    // A late event from an abandoned attempt's worker is dropped: its command
+    // port is dead, and completing this attempt's gate with it would hand the
+    // retry a worker that no longer exists.
+    if (attempt != _startAttempt) return;
     switch (event) {
-      case final AgentIsolateReady ready:
-        _commands = ready.commands;
-        if (!_ready.isCompleted) _ready.complete();
+      case final AgentIsolateReady readyEvent:
+        _commands = readyEvent.commands;
+        if (!ready.isCompleted) ready.complete();
       case AgentRunStarted():
         break;
       case AgentRunCompleted():

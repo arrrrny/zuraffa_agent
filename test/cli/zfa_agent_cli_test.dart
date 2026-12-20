@@ -18,6 +18,24 @@ import '../../bin/zfa_agent.dart' as cli;
 const _sessionId = 's1';
 const _token = 'daemon-secret-token';
 
+/// Attaches a control-role client: the only role allowed to send mutating
+/// command frames. A control client receives no patch stream, so the session
+/// decoder is a harmless placeholder.
+Future<AgentDaemonClient<AgentSessionDocument>> _attachControl({
+  required String host,
+  required int port,
+  required String token,
+  String? clientId,
+}) => AgentDaemonClient.connect<AgentSessionDocument>(
+  host: host,
+  port: port,
+  token: token,
+  entity: AgentDaemonEntity.control,
+  decoder: decodeAgentSessionPatch,
+  emptyPatch: AgentSessionDocumentPatch.new,
+  clientId: clientId,
+);
+
 ZfaStore _store() => ZfaStore(
   registry: ZfaTypeRegistry([
     AgentSessionDocument.descriptor,
@@ -492,7 +510,7 @@ void main() {
     });
 
     test(
-      'a tool client attaches and its command frames reach the running agent',
+      'a tool client attaches and a control client drives the running agent',
       () async {
         final toolClient = await AgentDaemonClient.attachTool(
           host: '127.0.0.1',
@@ -500,7 +518,15 @@ void main() {
           token: _token,
         );
         await toolClient.ready;
-        await _waitFor(() => daemon.clientCount == 1);
+        // Mutating command frames are control-only; the tool attach stays
+        // covered as the observer role it is.
+        final controlClient = await _attachControl(
+          host: '127.0.0.1',
+          port: daemon.boundPort,
+          token: _token,
+        );
+        await controlClient.ready;
+        await _waitFor(() => daemon.clientCount == 2);
 
         // A run must be in progress: with no turn active the agent may
         // legitimately drop steer/follow-up/abort frames, so attach+detach
@@ -511,9 +537,9 @@ void main() {
           reason: 'the run should start',
         );
 
-        toolClient.steer('go left');
-        toolClient.followUp('then right');
-        toolClient.abort('operator stop');
+        controlClient.steer('go left');
+        controlClient.followUp('then right');
+        controlClient.abort('operator stop');
 
         await _waitFor(
           () =>
@@ -531,6 +557,7 @@ void main() {
         await rig.events.close();
 
         await toolClient.close();
+        await controlClient.close();
         await _waitFor(() => daemon.clientCount == 0);
       },
     );
@@ -905,7 +932,8 @@ void main() {
       );
 
       // A driver client starts the run the CLI attach client will observe.
-      final driver = await AgentDaemonClient.attachSession(
+      // Starting a run mutates the agent, which is control-role work.
+      final driver = await _attachControl(
         host: '127.0.0.1',
         port: port,
         token: _token,
