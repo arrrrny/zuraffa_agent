@@ -23,6 +23,8 @@ final class AgentSessionDocumentController
 
   bool _disposed = false;
 
+  final Map<String, int> _sliceGenerations = <String, int>{};
+
   final PromptAgentUseCase _promptAgentUseCase;
 
   final ApproveToolUseCase _approveToolUseCase;
@@ -61,11 +63,26 @@ final class AgentSessionDocumentController
     };
   }
 
+  int _nextSliceGeneration(String slice) {
+    final int next = (_sliceGenerations[slice] ?? 0) + 1;
+    _sliceGenerations[slice] = next;
+    return next;
+  }
+
   void patchUiState(
     AgentSessionDocumentUiState Function(AgentSessionDocumentUiState) patch,
   ) {
     if (_disposed) return;
     _state.value = patch(_state.value);
+  }
+
+  void _patchSlice(
+    String slice,
+    int generation,
+    AgentSessionDocumentUiState Function(AgentSessionDocumentUiState) patch,
+  ) {
+    if (_sliceGenerations[slice] != generation) return;
+    patchUiState(patch);
   }
 
   @override
@@ -78,14 +95,15 @@ final class AgentSessionDocumentController
     PromptAgentIntent intent,
     ZfaContext ctx,
   ) async {
-    patchUiState((ui) {
+    final int generation = _nextSliceGeneration('activeSlice');
+    _patchSlice('activeSlice', generation, (ui) {
       return ui.copyWith(
         activeSlice: AsyncSlice<AgentSessionDocument>.loading(),
       );
     });
     try {
       final result = await _promptAgentUseCase.call(intent, ctx);
-      patchUiState((ui) {
+      _patchSlice('activeSlice', generation, (ui) {
         return ui.copyWith(
           activeSlice: result.fold(
             (value) => AsyncSliceReady<AgentSessionDocument>(data: value),
@@ -101,7 +119,7 @@ final class AgentSessionDocumentController
       return normalized;
     } on Object catch (error, stackTrace) {
       final failure = AppFailure.from(error, stackTrace);
-      patchUiState((ui) {
+      _patchSlice('activeSlice', generation, (ui) {
         return ui.copyWith(
           activeSlice: AsyncSlice<AgentSessionDocument>.failed(
             failure: failure,
@@ -116,12 +134,13 @@ final class AgentSessionDocumentController
     ApproveToolIntent intent,
     ZfaContext ctx,
   ) async {
-    patchUiState((ui) {
+    final int generation = _nextSliceGeneration('approvalSlice');
+    _patchSlice('approvalSlice', generation, (ui) {
       return ui.copyWith(approvalSlice: AsyncSlice<void>.loading());
     });
     try {
       final result = await _approveToolUseCase.call(intent, ctx);
-      patchUiState((ui) {
+      _patchSlice('approvalSlice', generation, (ui) {
         return ui.copyWith(
           approvalSlice: result.fold(
             (value) => AsyncSliceReady<void>(data: null),
@@ -136,7 +155,7 @@ final class AgentSessionDocumentController
       return normalized;
     } on Object catch (error, stackTrace) {
       final failure = AppFailure.from(error, stackTrace);
-      patchUiState((ui) {
+      _patchSlice('approvalSlice', generation, (ui) {
         return ui.copyWith(
           approvalSlice: AsyncSlice<void>.failed(failure: failure),
         );
@@ -149,12 +168,13 @@ final class AgentSessionDocumentController
     RejectToolIntent intent,
     ZfaContext ctx,
   ) async {
-    patchUiState((ui) {
+    final int generation = _nextSliceGeneration('approvalSlice');
+    _patchSlice('approvalSlice', generation, (ui) {
       return ui.copyWith(approvalSlice: AsyncSlice<void>.loading());
     });
     try {
       final result = await _rejectToolUseCase.call(intent, ctx);
-      patchUiState((ui) {
+      _patchSlice('approvalSlice', generation, (ui) {
         return ui.copyWith(
           approvalSlice: result.fold(
             (value) => AsyncSliceReady<void>(data: null),
@@ -169,7 +189,7 @@ final class AgentSessionDocumentController
       return normalized;
     } on Object catch (error, stackTrace) {
       final failure = AppFailure.from(error, stackTrace);
-      patchUiState((ui) {
+      _patchSlice('approvalSlice', generation, (ui) {
         return ui.copyWith(
           approvalSlice: AsyncSlice<void>.failed(failure: failure),
         );
