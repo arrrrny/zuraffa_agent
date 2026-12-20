@@ -136,6 +136,14 @@ final class PiEventPatchProjector {
   final Map<String, ToolExecutionRecordPatch> _pendingToolPatches =
       <String, ToolExecutionRecordPatch>{};
 
+  /// This session's tool rows, kept in step with the store by [flush].
+  ///
+  /// Seeded once from the store at construction; afterwards only the rows a
+  /// frame wrote are read back, so the ordered view below never re-scans the
+  /// session's whole tool history.
+  final Map<String, ToolExecutionRecord> _toolRows =
+      <String, ToolExecutionRecord>{};
+
   /// The most recently committed turn fingerprints, oldest first.
   ///
   /// Bounded: only a replay of the recent tail matters, so old entries are
@@ -232,6 +240,7 @@ final class PiEventPatchProjector {
     _pendingToolStarts.clear();
     for (final entry in starts) {
       _store.upsert(ToolExecutionRecord.descriptor, entry.value);
+      _toolRows[entry.key] = entry.value;
       onToolChanged?.call(entry.key);
     }
 
@@ -240,14 +249,17 @@ final class PiEventPatchProjector {
     )..sort((a, b) => a.key.compareTo(b.key));
     _pendingToolPatches.clear();
     for (final entry in patches) {
-      _store.patch(
-        ToolExecutionRecord.descriptor,
-        _toolKey(sessionId, entry.key),
-        entry.value,
-      );
+      final key = _toolKey(sessionId, entry.key);
+      _store.patch(ToolExecutionRecord.descriptor, key, entry.value);
+      final row = _store.read(ToolExecutionRecord.descriptor, key);
+      if (row == null) {
+        _toolRows.remove(entry.key);
+      } else {
+        _toolRows[entry.key] = row;
+      }
       onToolChanged?.call(entry.key);
     }
-    _tools.value = _readTools();
+    _tools.value = _orderedTools();
   }
 
   /// Settles pending work, detaches from the agent, and stops projecting.
@@ -304,15 +316,22 @@ final class PiEventPatchProjector {
   List<ToolExecutionRecord> _readTools() {
     // One store can serve several sessions: this projector's view is only the
     // rows keyed by its own sessionId, never a sibling session's tools.
-    final records =
-        _store
-            .readAll(ToolExecutionRecord.descriptor)
-            .where((record) => record.sessionId == sessionId)
-            .toList()
-          ..sort((a, b) {
-            final byTurn = a.turnIndex.compareTo(b.turnIndex);
-            return byTurn != 0 ? byTurn : a.toolCallId.compareTo(b.toolCallId);
-          });
+    final records = _store
+        .readAll(ToolExecutionRecord.descriptor)
+        .where((record) => record.sessionId == sessionId);
+    for (final record in records) {
+      _toolRows[record.toolCallId] = record;
+    }
+    return _orderedTools();
+  }
+
+  /// The retained tool rows, ordered by turn then id.
+  List<ToolExecutionRecord> _orderedTools() {
+    final records = _toolRows.values.toList()
+      ..sort((a, b) {
+        final byTurn = a.turnIndex.compareTo(b.turnIndex);
+        return byTurn != 0 ? byTurn : a.toolCallId.compareTo(b.toolCallId);
+      });
     return List<ToolExecutionRecord>.unmodifiable(records);
   }
 

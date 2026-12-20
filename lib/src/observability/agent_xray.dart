@@ -107,8 +107,9 @@ final class AgentXray {
   /// Attaches the process inspector and returns it.
   ///
   /// Idempotent: a second call returns the already-attached inspector (the
-  /// first [sessionId] and [scrubber] win). [scrubber] redacts the diagnostic
-  /// payloads retained for tool calls and approvals; it defaults to
+  /// first [sessionId] and [scrubber] win). [scrubber] redacts every retained
+  /// diagnostic payload (sessions, tool calls, approvals, aborts); it defaults
+  /// to
   /// [SecretScrubber.defaults]. Returns `null` in a release build, where the
   /// branch is removed at compile time.
   static AgentXray? attach({String? sessionId, SecretScrubber? scrubber}) {
@@ -131,7 +132,8 @@ final class AgentXray {
   static void noteSession(AgentSessionDocument session) {
     final xray = active;
     if (xray == null) return;
-    final wire = _jsonSafe(session.toWire()) as Map<String, Object?>;
+    final wire =
+        xray._scrub(_jsonSafe(session.toWire())) as Map<String, Object?>;
     _retainNewest(xray._sessions, session.sessionId, wire);
     xray._append('session', wire);
   }
@@ -218,7 +220,7 @@ final class AgentXray {
     if (xray == null) return;
     final abort = <String, Object?>{
       'aborted': true,
-      'reason': reason?.toString(),
+      'reason': reason == null ? null : xray._scrub(reason.toString()),
     };
     // Both the host and the worker funnel through here in an in-process run;
     // the same abort is one event, not two.

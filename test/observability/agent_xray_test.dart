@@ -486,4 +486,36 @@ void main() {
     expect(approval, isNot(contains(secret)));
     expect(approval, contains('[REDACTED:anthropic-api-key]'));
   });
+
+  test('session and abort payloads are scrubbed before retention', () {
+    const secret = 'sk-ant-abcdefghijklmnopqrstuvwx';
+    AgentXray.attach(sessionId: 's1');
+    AgentXray.noteSession(
+      AgentSessionDocument.fromTrusted(
+        sessionId: 's1',
+        workingDirectory: '/work',
+        modelId: 'model-1',
+        providerId: 'provider-1',
+        runPhase: AgentRunPhaseStreaming.fromTrusted(
+          turnIndex: 1,
+          streamingText: 'token=$secret',
+        ),
+        turnCount: 1,
+        inputTokens: 0,
+        outputTokens: 0,
+        cacheReadTokens: 0,
+        totalCostUsd: 0,
+        supervisorCrashCount: 0,
+      ),
+    );
+    AgentXray.noteAbort('aborted with token=$secret');
+
+    final xray = XrayTestClient.inProcess();
+    final session = jsonEncode(xray.sessions().single);
+    expect(session, isNot(contains(secret)));
+    expect(session, contains('[REDACTED:anthropic-api-key]'));
+    final abort = jsonEncode(xray.abort());
+    expect(abort, isNot(contains(secret)));
+    expect(abort, contains('[REDACTED:anthropic-api-key]'));
+  });
 }

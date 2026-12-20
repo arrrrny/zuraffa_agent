@@ -644,6 +644,49 @@ void main() {
   );
 
   test(
+    'start() seeds the dirty set so a stored tool row reaches the replica',
+    () async {
+      final controller = StreamController<AgentEvent>();
+      final agent = Agent(streamFn: (context, config) => controller.stream);
+      final uiStore = _store();
+      final workerStore = _store();
+      // A resumed worker already holds the row: the last-sent map starts
+      // empty, so only the seeding at start() makes the first broadcast
+      // diff it. Without the seed the host replica never receives it.
+      workerStore.upsert(
+        ToolExecutionRecord.descriptor,
+        ToolExecutionRecord.fromTrusted(
+          sessionId: _sessionId,
+          toolCallId: 't-existing',
+          toolName: 'search',
+          arguments: const <String, Object?>{'q': 'x'},
+          output: 'already there',
+          isError: false,
+          turnIndex: 1,
+        ),
+      );
+      final rig = await _startWorker(
+        agent,
+        uiStore: uiStore,
+        workerStore: workerStore,
+      );
+
+      final run = rig.host.prompt('go');
+      await controller.close();
+      await run;
+      await pumpEventQueue();
+
+      final replica = uiStore.read(
+        ToolExecutionRecord.descriptor,
+        _toolKey('t-existing'),
+      );
+      expect(replica, isNotNull);
+      expect(replica!.output, 'already there');
+      await rig.host.close();
+    },
+  );
+
+  test(
     'a failed patch send does not poison the tail and stop() reports stopped',
     () async {
       final controller = StreamController<AgentEvent>();

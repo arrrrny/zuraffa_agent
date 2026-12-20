@@ -135,8 +135,9 @@ class PiContextAdapter {
   /// usage when no explicit USD cost is supplied. [maxTokenBudget] and
   /// [maxUsdBudget] bound one turn independently of the ledger's own limits;
   /// [beginTurn] opens the next window. Both must be positive when supplied
-  /// ([ArgumentError] otherwise): a zero or negative bound would otherwise
-  /// silently disable enforcement. [now] is the clock deadline checks
+  /// ([ArgumentError] otherwise): a zero, negative or NaN bound would
+  /// otherwise silently disable enforcement. [now] is the clock deadline
+  /// checks
   /// read (defaults to the context's [ZfaContext.clock]), and
   /// [deadlineScheduler] schedules the deadline abort.
   PiContextAdapter({
@@ -155,7 +156,7 @@ class PiContextAdapter {
         'must be positive: a non-positive budget cannot be enforced',
       );
     }
-    if (maxUsdBudget != null && maxUsdBudget <= 0) {
+    if (maxUsdBudget != null && (maxUsdBudget.isNaN || maxUsdBudget <= 0)) {
       throw ArgumentError.value(
         maxUsdBudget,
         'maxUsdBudget',

@@ -507,7 +507,7 @@ void main() {
           reason: 'maxTokenBudget: $budget',
         );
       }
-      for (final budget in <double>[0, -0.5]) {
+      for (final budget in <double>[0, -0.5, double.nan]) {
         expect(
           () => PiContextAdapter(
             context: ZfaContext.root(),
