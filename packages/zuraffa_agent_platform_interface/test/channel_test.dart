@@ -7,12 +7,17 @@
 // driven through a recorded channel transport here. The real MethodChannel
 // transport is exercised by the Flutter OS implementation packages.
 import 'package:test/test.dart';
-import 'package:zuraffa_agent_platform_interface/zuraffa_agent_platform_interface.dart';
 import 'package:zuraffa_core/runtime.dart';
 import 'package:zuraffa_core/testing.dart';
 
-// The mirrors are internal test shapes, not public contract: reach them
-// relatively so the test does not read as a consumer of its own package.
+// The member is analyzed from the root workspace before packages/ resolves
+// (`zci workspace all` runs no pub-get), so this package's `package:` URIs
+// are not registered there: reach the library and the mirrors relatively so
+// the test analyzes and runs from either context. The mirrors are internal
+// test shapes, not public contract, so a relative import also keeps the test
+// from reading as a consumer of its own package.
+// ignore: avoid_relative_lib_imports
+import '../lib/zuraffa_agent_platform_interface.dart';
 // ignore: avoid_relative_lib_imports
 import '../lib/src/platform_errors.dart';
 
