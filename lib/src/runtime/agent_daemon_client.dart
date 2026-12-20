@@ -33,8 +33,7 @@ final class AgentDaemonClient<T> {
   }) {
     _subscription = _socket
         .cast<List<int>>()
-        .transform(utf8.decoder)
-        .transform(const LineSplitter())
+        .transform(const AgentDaemonLineSplitter(_maxFrameBytes))
         .listen(_onLine, onError: _onSocketError, onDone: _onSocketDone);
     // A caller may never await [ready]: mark the handshake future as handled
     // so a socket that dies before the welcome frame is not reported as an
@@ -122,6 +121,11 @@ final class AgentDaemonClient<T> {
   final Socket _socket;
   final ZfaPatchDecoder<T> _decoder;
 
+  /// The largest daemon frame this client decodes, matching the server's
+  /// default `maxFrameBytes`: a peer that streams past it without a newline is
+  /// refused instead of growing this client's read buffer without bound.
+  static const int _maxFrameBytes = 1 << 20;
+
   /// Builds an empty patch for control frames the link must not surface.
   final ZorphyPatch<T> Function() emptyPatch;
   final Completer<void> _welcome = Completer<void>();
@@ -174,18 +178,39 @@ final class AgentDaemonClient<T> {
     final wire = decoded.cast<String, Object?>();
     final type = wire['type'];
     if (type == 'welcome') {
-      _protocol = wire['protocol'] as int?;
-      _serverId = wire['serverId'] as String?;
+      final protocol = wire['protocol'];
+      final serverId = wire['serverId'];
+      if (protocol is! int || serverId is! String) {
+        _reportControlError(
+          AgentDaemonException(
+            'malformed_frame',
+            'A welcome frame must carry an int protocol and a String serverId '
+                '(got protocol: ${protocol.runtimeType}, '
+                'serverId: ${serverId.runtimeType}).',
+          ),
+        );
+        return;
+      }
+      _protocol = protocol;
+      _serverId = serverId;
       if (!_welcome.isCompleted) _welcome.complete();
       return;
     }
     if (type == 'error') {
-      final error = AgentDaemonException(
-        wire['code'] as String? ?? 'error',
-        wire['detail'] as String?,
-      );
-      _error = error;
-      if (!_welcome.isCompleted) _welcome.completeError(error);
+      final code = wire['code'];
+      final detail = wire['detail'];
+      if (code is! String || (detail != null && detail is! String)) {
+        _reportControlError(
+          AgentDaemonException(
+            'malformed_frame',
+            'An error frame must carry a String code and an optional String '
+                'detail (got code: ${code.runtimeType}, '
+                'detail: ${detail.runtimeType}).',
+          ),
+        );
+        return;
+      }
+      _reportControlError(AgentDaemonException(code, detail as String?));
       return;
     }
     if (type == 'bye') {
@@ -210,8 +235,13 @@ final class AgentDaemonClient<T> {
   /// [ready] and a plain end of [patches] — never a raw `SocketException`.
   void _onSocketDone() => _connectionLost();
 
-  void _onSocketError(Object error, StackTrace stackTrace) =>
-      _connectionLost(error);
+  void _onSocketError(Object error, StackTrace stackTrace) {
+    if (error is AgentDaemonFrameException) {
+      _reportControlError(AgentDaemonException(error.code, error.detail));
+      return;
+    }
+    _connectionLost(error);
+  }
 
   void _connectionLost([Object? cause]) {
     _fail(
@@ -231,6 +261,20 @@ final class AgentDaemonClient<T> {
     _welcome.completeError(error);
   }
 
+  /// Surfaces a control-frame or write failure.
+  ///
+  /// Before the handshake it fails [ready]; afterwards it is emitted on
+  /// [patches] so a streaming caller sees it instead of losing it, and the
+  /// last one stays readable through [error].
+  void _reportControlError(AgentDaemonException error) {
+    _error = error;
+    if (!_welcome.isCompleted) {
+      _welcome.completeError(error);
+    } else {
+      _emitError(error, StackTrace.current);
+    }
+  }
+
   void _emit(ZorphyPatch<T> patch) {
     if (!_patches.isClosed) _patches.add(patch);
   }
@@ -240,8 +284,37 @@ final class AgentDaemonClient<T> {
   }
 
   /// Sends one control frame to the daemon.
+  ///
+  /// A write on a closed or dead socket is reported as a typed
+  /// [AgentDaemonException] through [_reportControlError] instead of throwing
+  /// a raw [StateError]/[SocketException] at the caller.
   void _send(Map<String, Object?> frame) {
-    _socket.add(utf8.encode('${jsonEncode(frame)}\n'));
+    if (_closed) {
+      _reportControlError(
+        const AgentDaemonException(
+          'connection_closed',
+          'The client is closed.',
+        ),
+      );
+      return;
+    }
+    try {
+      _socket.add(utf8.encode('${jsonEncode(frame)}\n'));
+    } on StateError catch (error) {
+      _reportControlError(
+        AgentDaemonException(
+          'connection_closed',
+          'The daemon connection is closed: $error',
+        ),
+      );
+    } on SocketException catch (error) {
+      _reportControlError(
+        AgentDaemonException(
+          'connection_closed',
+          'The daemon connection failed: $error',
+        ),
+      );
+    }
   }
 
   /// Sends a prompt to the hosted agent.

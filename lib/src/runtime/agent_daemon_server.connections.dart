@@ -93,104 +93,6 @@ final class _DaemonClient {
   }
 }
 
-/// A frame-level protocol error raised by [_BoundedLineSplitter].
-final class _DaemonFrameException implements Exception {
-  const _DaemonFrameException(this.code, this.detail);
-
-  final String code;
-  final String detail;
-
-  @override
-  String toString() => '_DaemonFrameException($code): $detail';
-}
-
-/// Splits newline-delimited frames, refusing one longer than [maxBytes].
-///
-/// [LineSplitter] buffers until a newline arrives, so a peer that streams
-/// forever without one grows the buffer without bound. This splitter counts
-/// the pending line's bytes as they arrive and fails the moment the limit is
-/// crossed, then stops reading. Complete lines are decoded strictly: invalid
-/// UTF-8 is a protocol error too, never replacement text.
-final class _BoundedLineSplitter
-    extends StreamTransformerBase<List<int>, String> {
-  const _BoundedLineSplitter(this.maxBytes);
-
-  final int maxBytes;
-
-  @override
-  Stream<String> bind(Stream<List<int>> stream) {
-    late StreamController<String> controller;
-    StreamSubscription<List<int>>? subscription;
-    final pending = BytesBuilder();
-    var pendingLength = 0;
-    var failed = false;
-
-    void fail(String code, String detail) {
-      if (failed) return;
-      failed = true;
-      pending.clear();
-      controller.addError(_DaemonFrameException(code, detail));
-      unawaited(subscription?.cancel());
-      unawaited(controller.close());
-    }
-
-    void addLine(List<int> bytes) {
-      String line;
-      try {
-        line = utf8.decode(bytes);
-      } on FormatException {
-        fail('invalid_utf8', 'frame is not valid UTF-8');
-        return;
-      }
-      controller.add(line);
-    }
-
-    void onData(List<int> chunk) {
-      if (failed) return;
-      var start = 0;
-      for (var i = 0; i < chunk.length; i++) {
-        if (chunk[i] != 0x0A) continue;
-        final segment = chunk.sublist(start, i);
-        if (pendingLength + segment.length > maxBytes) {
-          fail('frame_too_large', 'frame exceeds $maxBytes bytes');
-          return;
-        }
-        pending.add(segment);
-        addLine(pending.takeBytes());
-        pendingLength = 0;
-        if (failed) return;
-        start = i + 1;
-      }
-      if (start >= chunk.length) return;
-      final rest = chunk.sublist(start);
-      if (pendingLength + rest.length > maxBytes) {
-        fail('frame_too_large', 'frame exceeds $maxBytes bytes');
-        return;
-      }
-      pending.add(rest);
-      pendingLength += rest.length;
-    }
-
-    controller = StreamController<String>(
-      onListen: () {
-        subscription = stream.listen(
-          onData,
-          onError: controller.addError,
-          onDone: () {
-            if (failed) return;
-            if (pendingLength > 0) addLine(pending.takeBytes());
-            if (!failed) unawaited(controller.close());
-          },
-        );
-      },
-      onPause: () => subscription?.pause(),
-      onResume: () => subscription?.resume(),
-      onCancel: () => subscription?.cancel(),
-    );
-    return controller.stream;
-  }
-}
-
 extension _DaemonConnections on AgentDaemonServer {
   void _onAccept(Socket socket) {
     if (_stopping) {
@@ -225,12 +127,12 @@ extension _DaemonConnections on AgentDaemonServer {
     });
     client.subscription = socket
         .cast<List<int>>()
-        .transform(_BoundedLineSplitter(maxFrameBytes))
+        .transform(AgentDaemonLineSplitter(maxFrameBytes))
         .listen(
           (line) => _onLine(client, line),
           onDone: () => _onClientDone(client),
           onError: (Object error) {
-            if (error is _DaemonFrameException) {
+            if (error is AgentDaemonFrameException) {
               _reject(client, error.code, detail: error.detail);
             } else {
               _onClientDone(client);
