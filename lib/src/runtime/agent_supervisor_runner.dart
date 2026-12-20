@@ -72,6 +72,9 @@ final class AgentSupervisorRunner {
            store
                .read(AgentSessionDocument.descriptor, sessionId)
                ?.supervisorCrashCount ??
+           0,
+       _turnIndex =
+           store.read(AgentSessionDocument.descriptor, sessionId)?.turnCount ??
            0 {
     _supervisor = ZfaSupervisor(
       storage: journalStorage ?? InMemoryJournalStorage(),
@@ -123,7 +126,12 @@ final class AgentSupervisorRunner {
           ),
           RetryMiddleware<ZorphyIntentBase, void>(
             maxAttempts: retryAttempts,
-            retryOn: (failure) => failure is! CancelledFailure,
+            // A park outcome is not retried: an expired credential or a
+            // foreground-only step cannot succeed on a second attempt, and
+            // its checkpoint belongs to the foreground tier (issue #341).
+            retryOn: (failure) =>
+                !AgentSupervisorRunner.projectRunOutcome(failure)
+                    .parksForForeground,
           ),
         ],
       );
@@ -131,7 +139,8 @@ final class AgentSupervisorRunner {
   Future<void> _tail = Future<void>.value();
   int _committedSinceCompaction = 0;
   int _crashCount;
-  int _turnIndex = 0;
+  int _turnIndex;
+  Future<void>? _turnFloorHydration;
   bool _suspended = false;
 
   /// The worker this runner supervises.
@@ -198,7 +207,8 @@ final class AgentSupervisorRunner {
   /// successful turn is followed by a receipt verification and a crash-count
   /// reset; a crashed turn recovers the safe records and throws the kernel's
   /// failure when the sweep stops.
-  Future<void> run(Object input) {
+  Future<void> run(Object input) async {
+    await _hydrateTurnFloor();
     _turnIndex++;
     // The journaled payload is the intent's OWN wire map: zorphy 3.9's
     // boundary verifies the discriminator on a concrete intent, so a
@@ -208,7 +218,7 @@ final class AgentSupervisorRunner {
       turnIndex: _turnIndex,
       prompt: input is String ? input : '$input',
     );
-    return supervise(
+    await supervise(
       intentName: 'prompt_agent',
       wirePayload: intent.toWire(),
       decodeIntent: (wire) => PromptAgentIntent.fromWire(wire).getOrThrow(),
@@ -216,6 +226,32 @@ final class AgentSupervisorRunner {
       // only what recovery would rehydrate (and an unsafe intent never does).
       sideEffect: (intent) => _runTurn(input),
     );
+  }
+
+  /// Raises [_turnIndex] once per runner to the highest turn a pending WAL
+  /// record already carries.
+  ///
+  /// The session document's turn count is the primary source, but a crashed
+  /// turn may not have reached the projector yet: its pending record is the
+  /// only persisted trace of that turn index, and a restart must never reuse
+  /// it (issue #341). One shared read serves concurrent callers.
+  Future<void> _hydrateTurnFloor() async {
+    try {
+      await (_turnFloorHydration ??= _readTurnFloor());
+    } catch (_) {
+      // A transient WAL read failure (or a torn segment) must not poison
+      // every later turn: the memo holds the failed future forever, so it is
+      // cleared here and the next run() retries the read.
+      _turnFloorHydration = null;
+      rethrow;
+    }
+  }
+
+  Future<void> _readTurnFloor() async {
+    for (final record in await _journal.readUncommitted()) {
+      final turn = record.wirePayload['turnIndex'];
+      if (turn is int && turn > _turnIndex) _turnIndex = turn;
+    }
   }
 
   /// Registers [decodeIntent] and [sideEffect] for [intentName] without
@@ -270,7 +306,7 @@ final class AgentSupervisorRunner {
         await _compactIfNeeded();
         return;
       }
-      await _onCrash(failure);
+      await _onCrash(failure, intentName: intentName, wirePayload: wirePayload);
     });
   }
 
@@ -397,20 +433,41 @@ final class AgentSupervisorRunner {
   /// Recovery runs before the limit is enforced, so a replay-safe record that
   /// can still commit is never stranded by the halt; when that recovery resets
   /// the count the run continues instead of halting.
-  Future<void> _onCrash(AppFailure failure) async {
+  Future<void> _onCrash(
+    AppFailure failure, {
+    required String intentName,
+    required Map<String, Object?> wirePayload,
+  }) async {
     if (projectRunOutcome(failure).parksForForeground) {
       await _journal.flush();
       throw failure;
     }
     final crashes = _recordCrash();
-    final pending = (await _journal.readUncommitted()).toList()
+    final digest = ZfaWalJournal.computeIntentDigest(wirePayload);
+    final attempted = (await _journal.readUncommitted()).toList()
       ..sort((a, b) => a.sequence.compareTo(b.sequence));
+    // The failing turn's record, when the dispatch got as far as journaling
+    // it: the newest pending record with this intent's name and payload.
+    String? failingRecordId;
+    for (final record in attempted) {
+      if (record.intentName == intentName && record.intentDigest == digest) {
+        failingRecordId = record.recordId;
+      }
+    }
     final result = await _supervisor.recover(_context);
+    final stillPending = <String>{
+      for (final record in await _journal.readUncommitted()) record.recordId,
+    };
     if (result.isOk) {
       final replayed = result.valueOrNull ?? 0;
-      await _resetCrashCountIfCommittedRecords(
-        pending.take(replayed).toList(growable: false),
-      );
+      final attemptedIds = attempted
+          .take(replayed)
+          .map((record) => record.recordId)
+          .toList(growable: false);
+      if (attemptedIds.isNotEmpty &&
+          attemptedIds.every((id) => !stillPending.contains(id))) {
+        _resetCrashCount();
+      }
       _committedSinceCompaction += replayed;
       await _compactIfNeeded();
     }
@@ -424,6 +481,13 @@ final class AgentSupervisorRunner {
       );
     }
     if (result.isErr) throw result.errorOrNull!;
+    // A sweep that returned Ok without committing this turn's record (e.g.
+    // recover() == Ok(0) because the failure happened before the WAL append,
+    // or a bounded sweep that stopped short) did not recover the failing
+    // intent: swallowing it would report a failed turn as completed.
+    final recovered =
+        failingRecordId != null && !stillPending.contains(failingRecordId);
+    if (!recovered) throw failure;
   }
 
   int _recordCrash() {
@@ -452,23 +516,21 @@ final class AgentSupervisorRunner {
   }
 
   /// Resets the count only when the just-committed record reads committed.
+  ///
+  /// The committed check reads the pending set, not the whole WAL: a record
+  /// that is no longer pending was committed (compaction only crosses
+  /// committed sequences), so an empty pending match is the receipt.
   Future<void> _resetCrashCountIfCommitted(
     String intentName,
     Map<String, Object?> wirePayload,
   ) async {
     if (_crashCount == 0) return;
     final digest = ZfaWalJournal.computeIntentDigest(wirePayload);
-    final matches =
-        (await _journal.readAll())
-            .where(
-              (record) =>
-                  record.intentName == intentName &&
-                  record.intentDigest == digest,
-            )
-            .toList()
-          ..sort((a, b) => a.sequence.compareTo(b.sequence));
-    if (matches.isEmpty) return;
-    if (matches.last.status != ZfaWalStatus.committed) return;
+    final stillPending = (await _journal.readUncommitted()).any(
+      (record) =>
+          record.intentName == intentName && record.intentDigest == digest,
+    );
+    if (stillPending) return;
     _resetCrashCount();
   }
 
@@ -477,11 +539,11 @@ final class AgentSupervisorRunner {
     List<ZfaWalRecord> attempted,
   ) async {
     if (attempted.isEmpty) return;
-    final records = <String, ZfaWalRecord>{
-      for (final record in await _journal.readAll()) record.recordId: record,
+    final pending = <String>{
+      for (final record in await _journal.readUncommitted()) record.recordId,
     };
     final committed = attempted.every(
-      (record) => records[record.recordId]?.status == ZfaWalStatus.committed,
+      (record) => !pending.contains(record.recordId),
     );
     if (!committed) return;
     _resetCrashCount();
@@ -495,24 +557,20 @@ final class AgentSupervisorRunner {
   Future<void> _compactIfNeeded() async {
     if (_committedSinceCompaction < compactionThreshold) return;
     _committedSinceCompaction = 0;
-    final records = await _journal.readAll();
-    var highestCommitted = 0;
+    // One read serves both bounds: the lowest pending sequence (a compaction
+    // must never cross it) and the highest sequence (with nothing pending,
+    // every record is committed and compactable). Asking the storage twice
+    // would decode the whole segment twice on a durable journal.
     var lowestPending = 0;
-    for (final record in records) {
-      if (record.status == ZfaWalStatus.committed) {
-        if (record.sequence > highestCommitted) {
-          highestCommitted = record.sequence;
-        }
-      } else if (lowestPending == 0 || record.sequence < lowestPending) {
+    var highest = 0;
+    for (final record in await _journal.readAll()) {
+      if (record.sequence > highest) highest = record.sequence;
+      if (record.status == ZfaWalStatus.pending &&
+          (lowestPending == 0 || record.sequence < lowestPending)) {
         lowestPending = record.sequence;
       }
     }
-    if (highestCommitted == 0) return;
-    final through = lowestPending == 0
-        ? highestCommitted
-        : (highestCommitted < lowestPending - 1
-              ? highestCommitted
-              : lowestPending - 1);
+    final through = lowestPending == 0 ? highest : lowestPending - 1;
     if (through <= 0) return;
     await _journal.compactThrough(through);
   }
