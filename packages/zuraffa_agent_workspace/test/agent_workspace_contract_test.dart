@@ -130,8 +130,11 @@ void main() {
         expect(match, isNotNull, reason: 'unparsable store binding: $binding');
         expect(match!.group(1), 'AgentSessionDocument');
         final pointer = match.group(2)!;
+        // The generated switch-table, not the flat `fieldByPath`: the
+        // document addresses nested pointers (`/runPhase/streamingText`),
+        // and this is the resolver the harness registers for the renderer.
         expect(
-          AgentSessionDocument.descriptor.fieldByPath(pointer),
+          AgentSessionDocument.resolvePath(pointer),
           isNotNull,
           reason: 'store binding "$binding" does not resolve on the mirror',
         );
@@ -200,7 +203,7 @@ void main() {
       expect(bound, hasLength(1), reason: 'rebuilt ${rebuilt.length} elements');
       expect(
         (bound.single.widget as ZfaBoundBuilder).binding,
-        'domain:/runPhase/streamingText',
+        'store:AgentSessionDocument/{id}/runPhase/streamingText',
       );
     });
 

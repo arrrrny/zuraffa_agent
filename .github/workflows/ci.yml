@@ -33,17 +33,115 @@ jobs:
     with:
       test-concurrency: 2
 
-  mutation:
-    # The scope manifest, not --auto-scope: auto-scope infers `flutter test`
-    # for this pure-Dart package and treats every discovered file as a
-    # promotion on first adoption (the committed manifest at the PR base is
-    # the promotion baseline), so the first auto-scope PR would sweep the
-    # whole 81-file scope with the wrong runner. Seeding the manifest through
-    # the ratchet and teaching auto-scope the package's `dart test` command is
-    # the follow-up that flips this input.
-    uses: arrrrny/zuraffa_mutation_gate/.github/workflows/reusable-mutation.yml@dada4ec42adf05735601bfaa20c36132e92df1df
-    with:
-      mode: diff
-      auto-scope: false
-      scope: mutation-scope.xml
-      min-kill-rate: 100
+  # The mutation gate moved to its own caller, `.github/workflows/mutation.yml`
+  # (the federated blueprint wires the reusable workflow there): one caller,
+  # Tier 2 `--auto-scope --auto-workspace`, no duplicate sweep on every PR.
+
+  proof:
+    # The trust-boundary gate over this tree: `zfa proof check --json` prints
+    # the ProofReport wire form, whose `exitCode` is the first failing phase's
+    # own code (0 clean, 1 drift, 2 boundary violation, 3 missing receipt,
+    # 4 version skew). The process exit alone is ExitProtocol-mapped and loses
+    # the phase, so the report field is the gate.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          # The same deterministic Dart toolchain the pipeline pins: the
+          # proof's verdict must not drift with a moving `stable` channel.
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
+      - name: Pub get
+        run: dart pub get --enforce-lockfile
+      - name: Install zfa
+        # zuraffa_codegen is the CLI's home; it is not a dependency of this
+        # package, so CI activates it explicitly at the version this tree is
+        # proven with. Bumping it is part of adopting a new proof rule.
+        run: dart pub global activate zuraffa_codegen 8.0.0-dev.51
+      - name: Proof check
+        # Tolerates exactly the one known upstream gap: the workspace audit
+        # does not count the repository root as an app-facing member yet
+        # (arrrrny/zuraffa_codegen#1262). Every other proof code still blocks.
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.pub-cache/bin:$PATH"
+          rc=0
+          zfa proof check --json > proof-report.json || rc=$?
+          cat proof-report.json || true
+          # No report at all means the CLI crashed, not a proof verdict.
+          [ -s proof-report.json ] || exit 1
+          if jq -e '.exitCode == 0' proof-report.json; then exit 0; fi
+          if jq -e '.summary.errors == 1 and .byCode == {"ZFA019": 1}' proof-report.json; then
+            echo '::warning::proof is red only on the known ZFA019 workspace-discovery gap (arrrrny/zuraffa_codegen#1262)'
+            exit 0
+          fi
+          exit 1
+
+  tdd-verify:
+    # The fleet TDD gate's evidence check (AGENTS.md "TDD GATE" part 2): for
+    # every `lib/` behaviour this branch changes, did its failing test land
+    # first? A red verdict blocks a merge unless the PR body carries an
+    # explicit `test-after waiver: <reason>` line.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # The audit walks this branch's own commits against its base.
+          fetch-depth: 0
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
+      - name: Pub get
+        run: dart pub get --enforce-lockfile
+      - name: Install zfa
+        run: dart pub global activate zuraffa_codegen 8.0.0-dev.51
+      - name: TDD evidence audit (--branch)
+        run: |
+          export PATH="$HOME/.pub-cache/bin:$PATH"
+          # The base ref comes from the pull_request context, falling back to
+          # the remote default branch for a local run.
+          base="${GITHUB_BASE_REF:-}"
+          if [ -z "$base" ]; then
+            base="$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##')"
+          fi
+          base="${base:-master}"
+          git fetch --quiet origin "$base" || true
+          # The auditor scopes itself to the nearest pubspec.yaml, so one run
+          # walks one package only. Audit the repository root and every
+          # packages/ member, and aggregate the verdicts.
+          roots="."
+          for d in packages/*/; do
+            [ -f "$d/pubspec.yaml" ] && roots="$roots $d"
+          done
+          rc=0
+          waivable=1
+          for root in $roots; do
+            echo "== zfa tdd verify --branch (package root: $root)"
+            out="$(cd "$root" && zfa tdd verify --branch --base "origin/$base" 2>&1)" && r=0 || r=$?
+            printf '%s\n' "$out"
+            if [ "$r" -ne 0 ]; then
+              rc="$r"
+              # A waiver excuses a red verdict, never a missing one: the
+              # evidence line is printed on PASS and on FAIL, and absent when
+              # the audit crashed.
+              printf '%s\n' "$out" | grep -q 'zfa tdd verify --branch:' || waivable=0
+            fi
+          done
+          if [ "$rc" -ne 0 ]; then
+            body=""
+            if [ -n "${GITHUB_EVENT_PATH:-}" ] && [ -f "$GITHUB_EVENT_PATH" ]; then
+              body="$(jq -r '.pull_request.body // empty' "$GITHUB_EVENT_PATH" 2>/dev/null || true)"
+            fi
+            if [ "$waivable" -eq 1 ] \
+              && printf '%s\n' "$body" | grep -qE '^[[:space:]]*([-*][[:space:]]+)?test-after waiver:'; then
+              echo 'The verdict is red; the PR body carries an explicit test-after waiver.'
+            else
+              exit "$rc"
+            fi
+          fi

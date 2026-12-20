@@ -1,0 +1,38 @@
+name: mutation
+
+# The mutation gate's own caller (the federated blueprint's ZFA019 wiring):
+# the proof check reads the gate from this exact path, and the reusable
+# workflow owns every step so no gate logic is duplicated here.
+#
+# Tier 2 (a federated plugin workspace): the PR diff at a 100% kill rate,
+# with the scope discovered instead of read from a manifest.
+#
+# `auto-scope` is the right input for this package. The gate derives a
+# package's runner from its dependency sections only: `environment.flutter`
+# and the top-level `flutter:` plugin block are pub metadata, not
+# dependencies, so this pure-Dart root sweeps under `dart test -j 2`.
+# `auto-workspace` discovers every `packages/*` member and routes each one to
+# its own suite (`flutter test --concurrency=2` for the Flutter members).
+# `mutation-scope.xml` stays committed as the explicit ratchet manifest and is
+# what a `mode: sharded` sweep reads.
+
+on:
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+concurrency:
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  mutation:
+    uses: arrrrny/zuraffa_mutation_gate/.github/workflows/reusable-mutation.yml@dada4ec42adf05735601bfaa20c36132e92df1df
+    with:
+      mode: diff
+      auto-scope: true
+      auto-workspace: true
+      min-kill-rate: 100
