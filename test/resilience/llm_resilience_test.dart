@@ -22,6 +22,27 @@ final class _StreamDisconnect implements Exception {
   String toString() => 'StateError: SSE connection closed while receiving data';
 }
 
+/// Mimics `dart:io`'s private `_HttpException` runtime type, which the
+/// classifier must recognize by name (the engine cannot import `dart:io`).
+final class _HttpException implements Exception {
+  const _HttpException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'HttpException: $message';
+}
+
+/// Mimics `package:http`'s `ClientException` runtime type.
+final class ClientException implements Exception {
+  const ClientException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'ClientException: $message';
+}
+
 void main() {
   group('classifyLlmFailure', () {
     test('HTTP 429 becomes a RateLimitFailure carrying Retry-After', () {
@@ -39,6 +60,49 @@ void main() {
       expect(rate.scope, 'llm');
       expect(rate.code, 'rate_limit_exceeded');
       expect(rate.isRetryable, isTrue);
+    });
+
+    test('HTTP 401 becomes an UnauthenticatedFailure', () {
+      final failure = classifyLlmFailure(
+        const LlmProviderError(
+          statusCode: 401,
+          message: 'invalid api key',
+          vendorCode: 'invalid_api_key',
+        ),
+      );
+      expect(failure, isA<UnauthenticatedFailure>());
+      expect(failure!.code, 'invalid_api_key');
+      expect(failure.isRetryable, isFalse);
+    });
+
+    test('HTTP 403 becomes a PolicyDeniedFailure', () {
+      final failure = classifyLlmFailure(
+        const LlmProviderError(
+          statusCode: 403,
+          message: 'model not allowed for this key',
+          vendorCode: 'permission_denied',
+        ),
+      );
+      expect(failure, isA<PolicyDeniedFailure>());
+      expect(failure!.code, 'permission_denied');
+    });
+
+    test('HTTP 408 becomes a NetworkFailure carrying the status', () {
+      final failure = classifyLlmFailure(
+        const LlmProviderError(statusCode: 408, message: 'request timeout'),
+      );
+      expect(failure, isA<NetworkFailure>());
+      final network = failure! as NetworkFailure;
+      expect(network.statusCode, 408);
+      expect(network.reason, NetworkFailureReason.connect);
+    });
+
+    test('HTTP 500 stays a NetworkFailure', () {
+      final failure = classifyLlmFailure(
+        const LlmProviderError(statusCode: 500, message: 'boom'),
+      );
+      expect(failure, isA<NetworkFailure>());
+      expect((failure! as NetworkFailure).statusCode, 500);
     });
 
     test('a context-window overflow becomes a PolicyDeniedFailure', () {
@@ -166,6 +230,22 @@ void main() {
       }
     });
 
+    test('Retry-After is clamped to a non-negative bounded wait', () {
+      RateLimitFailure retryAfterOf(String header) =>
+          classifyLlmFailure(
+                LlmProviderError(
+                  statusCode: 429,
+                  message: 'slow',
+                  retryAfterHeader: header,
+                ),
+              )!
+              as RateLimitFailure;
+
+      expect(retryAfterOf('-30').retryAfter, Duration.zero);
+      expect(retryAfterOf('0').retryAfter, Duration.zero);
+      expect(retryAfterOf('999999999999').retryAfter, const Duration(hours: 1));
+    });
+
     test('an HTTP transport error keeps its protocol family', () {
       final reset =
           classifyLlmFailure(
@@ -179,6 +259,29 @@ void main() {
           classifyLlmFailure(const HttpException('Unexpected response format'))!
               as NetworkFailure;
       expect(protocol.reason, NetworkFailureReason.protocol);
+    });
+
+    test(
+      'the private _HttpException runtime type is an HTTP transport error',
+      () {
+        final failure =
+            classifyLlmFailure(
+                  const _HttpException('Connection closed before full header'),
+                )!
+                as NetworkFailure;
+        expect(failure.reason, NetworkFailureReason.reset);
+        expect(failure.vendorCode, 'http');
+      },
+    );
+
+    test('a ClientException is an HTTP transport error', () {
+      final failure =
+          classifyLlmFailure(
+                const ClientException('Connection closed while receiving data'),
+              )!
+              as NetworkFailure;
+      expect(failure.reason, NetworkFailureReason.reset);
+      expect(failure.vendorCode, 'http');
     });
 
     test('a socket error names every offline hint', () {

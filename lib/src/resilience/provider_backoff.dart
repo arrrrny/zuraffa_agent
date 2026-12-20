@@ -11,6 +11,8 @@ import 'dart:math' as math;
 
 import 'package:pi/pi.dart';
 
+import 'llm_resilience.dart';
+
 /// How many attempts one provider turn gets and how long it waits between
 /// them.
 final class ProviderBackoffPolicy {
@@ -53,23 +55,26 @@ final class ProviderBackoffPolicy {
 
   /// The wait after the [attempt]-th (1-based) failed attempt.
   Duration delayFor(int attempt) {
-    if (attempt < 1) return Duration.zero;
+    if (attempt < 1 || initialDelay <= Duration.zero) return Duration.zero;
+    final ceiling = math.max(0, maxDelay.inMicroseconds).toDouble();
     final grown =
         initialDelay.inMicroseconds * math.pow(multiplier, attempt - 1);
-    final capped = math.min<double>(
-      grown.toDouble(),
-      maxDelay.inMicroseconds.toDouble(),
-    );
+    // A large exponent makes pow overflow to infinity (and 0 * infinity is
+    // NaN); both collapse onto the ceiling instead of crashing on round().
+    final capped = grown.isFinite
+        ? math.min<double>(grown.toDouble(), ceiling)
+        : ceiling;
     if (jitter == 0) return Duration(microseconds: capped.round());
     final spread = capped * jitter;
     final fraction = ((attempt * 2654435761) % 1000) / 1000;
-    final jittered = math.min<double>(
-      capped + spread * fraction,
-      maxDelay.inMicroseconds.toDouble(),
-    );
+    final jittered = math.min<double>(capped + spread * fraction, ceiling);
     return Duration(microseconds: jittered.round());
   }
 }
+
+/// pi folds an HTTP refusal as `LLM error: <status> - <body>`; anchored on
+/// that token so a 4xx body that merely contains the digits is not retried.
+final RegExp _llmErrorStatus = RegExp(r'llm error:\s*(429|5\d\d)\b');
 
 /// Whether a refused assistant message is a transient provider failure.
 ///
@@ -80,9 +85,7 @@ bool isTransientProviderFailure(AssistantMessage message) {
   if (message.stopReason != StopReason.refused) return false;
   final text = message.text.toLowerCase();
   if (!text.contains('llm error')) return false;
-  // pi folds an HTTP refusal as `LLM error: <status> - <body>`; anchor on that
-  // token so a 4xx body that merely contains the digits is not retried.
-  if (RegExp(r'llm error:\s*(429|5\d\d)\b').hasMatch(text)) return true;
+  if (_llmErrorStatus.hasMatch(text)) return true;
   const markers = [
     'rate limit',
     'too many requests',
@@ -103,9 +106,12 @@ bool isTransientProviderFailure(AssistantMessage message) {
 /// A failed attempt is retried only when it emitted no content at all
 /// ([MessageStart] or [MessageUpdate]): once text or tool-call deltas were
 /// streamed, a retry would duplicate them, so the failure passes through.
+/// A transient exception thrown before any content is retried the same way.
 /// [sleep] is injectable for tests; [onRetry] observes each scheduled retry.
 /// [retryAfterOf] may extract the provider's own retry hint (for example from
-/// the error body); when it answers a duration it replaces the policy delay.
+/// the error body); when it answers a duration it replaces the policy delay,
+/// clamped to `[Duration.zero, policy.maxDelay]`. An abort during the backoff
+/// surfaces the last failure instead of dropping it.
 LoopStreamFn retryingLoopStreamFn({
   required LoopStreamFn inner,
   ProviderBackoffPolicy policy = const ProviderBackoffPolicy(),
@@ -124,35 +130,82 @@ LoopStreamFn retryingLoopStreamFn({
     for (var attempt = 1; ; attempt++) {
       var sawContent = false;
       AssistantMessage? failure;
-      await for (final event in inner(
-        context: context,
-        config: config,
-        apiKey: apiKey,
-        abortSignal: abortSignal,
-      )) {
-        if (event is MessageStart || event is MessageUpdate) {
-          sawContent = true;
-        } else if (event is MessageEnd && event.message is AssistantMessage) {
-          final message = event.message as AssistantMessage;
-          if (!sawContent &&
-              attempt < policy.maxAttempts &&
-              isRetryable(message)) {
-            failure = message;
-            // Abandon the failed attempt: nothing the inner stream emits
-            // after the retryable end may reach the agent loop.
-            break;
+      Object? thrown;
+      StackTrace? thrownStack;
+      try {
+        await for (final event in inner(
+          context: context,
+          config: config,
+          apiKey: apiKey,
+          abortSignal: abortSignal,
+        )) {
+          if (event is MessageStart || event is MessageUpdate) {
+            sawContent = true;
+          } else if (event is MessageEnd && event.message is AssistantMessage) {
+            final message = event.message as AssistantMessage;
+            if (!sawContent &&
+                attempt < policy.maxAttempts &&
+                isRetryable(message)) {
+              failure = message;
+              // Abandon the failed attempt: nothing the inner stream emits
+              // after the retryable end may reach the agent loop.
+              break;
+            }
           }
+          yield event;
         }
-        yield event;
+      } on Object catch (error, stackTrace) {
+        if (sawContent ||
+            attempt >= policy.maxAttempts ||
+            !_isRetryableThrown(error)) {
+          rethrow;
+        }
+        thrown = error;
+        thrownStack = stackTrace;
       }
-      if (failure == null) return;
-      if (abortSignal?.isCompleted ?? false) return;
-      final delay = retryAfterOf?.call(failure) ?? policy.delayFor(attempt);
-      onRetry?.call(attempt, delay, failure);
+      if (failure == null && thrown == null) return;
+      if (abortSignal?.isCompleted ?? false) {
+        for (final event in _terminalFailure(failure, thrown, thrownStack)) {
+          yield event;
+        }
+        return;
+      }
+      final hinted = failure == null
+          ? policy.delayFor(attempt)
+          : (retryAfterOf?.call(failure) ?? policy.delayFor(attempt));
+      final delay = _clampDelay(hinted, policy.maxDelay);
+      if (failure != null) onRetry?.call(attempt, delay, failure);
       await _sleepUnlessAborted(delay, abortSignal, sleep);
-      if (abortSignal?.isCompleted ?? false) return;
+      if (abortSignal?.isCompleted ?? false) {
+        for (final event in _terminalFailure(failure, thrown, thrownStack)) {
+          yield event;
+        }
+        return;
+      }
     }
   };
+}
+
+/// The last failure of an aborted attempt: a retryable end is re-surfaced as
+/// its [MessageEnd], a thrown error rethrown with its original stack.
+Iterable<AgentEvent> _terminalFailure(
+  AssistantMessage? failure,
+  Object? thrown,
+  StackTrace? thrownStack,
+) {
+  if (failure != null) return [MessageEnd(message: failure)];
+  Error.throwWithStackTrace(thrown!, thrownStack!);
+}
+
+/// Whether a thrown error is a transient provider failure worth a retry.
+bool _isRetryableThrown(Object error) =>
+    error is TimeoutException ||
+    (classifyLlmFailure(error)?.isRetryable ?? false);
+
+Duration _clampDelay(Duration delay, Duration maxDelay) {
+  final ceiling = maxDelay.isNegative ? Duration.zero : maxDelay;
+  if (delay.isNegative) return Duration.zero;
+  return delay > ceiling ? ceiling : delay;
 }
 
 Future<void> _sleep(Duration delay) => Future<void>.delayed(delay);
@@ -163,5 +216,21 @@ Future<void> _sleepUnlessAborted(
   Future<void> Function(Duration) sleep,
 ) async {
   if (abortSignal == null) return sleep(delay);
-  await Future.any<void>([sleep(delay), abortSignal.future]);
+  if (abortSignal.isCompleted) return;
+  // An injected sleep owns its timer; only the default one can be cancelled.
+  if (sleep != _sleep) {
+    await Future.any<void>([sleep(delay), abortSignal.future]);
+    return;
+  }
+  final done = Completer<void>();
+  final timer = Timer(delay, () {
+    if (!done.isCompleted) done.complete();
+  });
+  unawaited(
+    abortSignal.future.then((_) {
+      timer.cancel();
+      if (!done.isCompleted) done.complete();
+    }),
+  );
+  await done.future;
 }

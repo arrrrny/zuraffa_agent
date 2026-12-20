@@ -105,6 +105,28 @@ AppFailure? _classifyHttp(Object error, StackTrace? stackTrace) {
       code: error.vendorCode ?? 'context_window_exceeded',
     );
   }
+  if (status == 401) {
+    return AppFailure.unauthenticated(
+      message: error.message,
+      code: error.vendorCode,
+    );
+  }
+  if (status == 403) {
+    return AppFailure.policyDenied(
+      message: error.message,
+      code: error.vendorCode,
+    );
+  }
+  if (status == 408) {
+    // The kernel has no `timeout` network reason; `connect` is documented as
+    // "timed out before a response", which is exactly a 408.
+    return AppFailure.network(
+      message: error.message,
+      statusCode: status,
+      reason: NetworkFailureReason.connect,
+      vendorCode: error.vendorCode,
+    );
+  }
   if (status >= 500) {
     return AppFailure.network(
       message: error.message,
@@ -116,16 +138,32 @@ AppFailure? _classifyHttp(Object error, StackTrace? stackTrace) {
   return null;
 }
 
+/// The longest `Retry-After` wait honored.
+///
+/// A hint beyond this is a server mistake (or clock skew) that would stall the
+/// caller for no benefit, and an unbounded value could sleep for days.
+const Duration _maxRetryAfter = Duration(hours: 1);
+
 /// Parses `Retry-After` as seconds or as an HTTP date, or answers `null`.
+///
+/// The result is clamped to `[Duration.zero, _maxRetryAfter]`: a negative
+/// header waits zero and an absurd one waits at most the ceiling.
 Duration? _retryAfter(String? header) {
   if (header == null) return null;
   final trimmed = header.trim();
   final seconds = int.tryParse(trimmed);
-  if (seconds != null) return Duration(seconds: seconds);
+  if (seconds != null) {
+    // Clamp before scaling: seconds * 1e6 can overflow the microsecond int.
+    return Duration(seconds: seconds.clamp(0, _maxRetryAfter.inSeconds));
+  }
   final at = _parseHttpDate(trimmed);
   if (at == null) return null;
-  final wait = at.difference(DateTime.now());
-  return wait.isNegative ? Duration.zero : wait;
+  return _clampRetryAfter(at.difference(DateTime.now()));
+}
+
+Duration _clampRetryAfter(Duration wait) {
+  if (wait.isNegative) return Duration.zero;
+  return wait > _maxRetryAfter ? _maxRetryAfter : wait;
 }
 
 /// Parses an HTTP-date (`Retry-After` allows one), or answers `null`.
@@ -255,6 +293,10 @@ _TransportKind _transportKind(Object error) {
     case 'SocketException':
       return _TransportKind.socket;
     case 'HttpException':
+    // dart:io throws its private subclass; the runtime type carries it.
+    case '_HttpException':
+    // package:http wraps every client-side transport error in this one.
+    case 'ClientException':
       return _TransportKind.http;
     default:
       return _TransportKind.none;

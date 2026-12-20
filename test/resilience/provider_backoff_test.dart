@@ -93,6 +93,25 @@ void main() {
     test('none disables retries', () {
       expect(ProviderBackoffPolicy.none.maxAttempts, 1);
     });
+
+    test('a zero initial delay never overflows to NaN', () {
+      const policy = ProviderBackoffPolicy(
+        initialDelay: Duration.zero,
+        jitter: 0.5,
+      );
+      expect(policy.delayFor(64), Duration.zero);
+      // 2^1999 is double.infinity, so 0 * infinity used to be NaN.
+      expect(policy.delayFor(2000), Duration.zero);
+    });
+
+    test('a huge exponent caps at maxDelay instead of overflowing', () {
+      const policy = ProviderBackoffPolicy(
+        initialDelay: Duration(milliseconds: 1),
+        multiplier: 10,
+        maxDelay: Duration(seconds: 2),
+      );
+      expect(policy.delayFor(400), const Duration(seconds: 2));
+    });
   });
 
   group('isTransientProviderFailure', () {
@@ -198,6 +217,41 @@ void main() {
       expect(delays, [const Duration(seconds: 2)]);
     });
 
+    test(
+      'a provider retry hint above the ceiling is clamped to maxDelay',
+      () async {
+        final delays = <Duration>[];
+        final fn = retryingLoopStreamFn(
+          inner: _scripted([
+            [MessageEnd(message: _failure('429 - slow down'))],
+            [MessageEnd(message: _answer('ok'))],
+          ], calls: <int>[]),
+          retryAfterOf: (_) => const Duration(minutes: 5),
+          sleep: (delay) async => delays.add(delay),
+        );
+
+        await _run(fn);
+
+        expect(delays, [const Duration(seconds: 8)]);
+      },
+    );
+
+    test('a negative provider retry hint waits zero', () async {
+      final delays = <Duration>[];
+      final fn = retryingLoopStreamFn(
+        inner: _scripted([
+          [MessageEnd(message: _failure('429 - slow down'))],
+          [MessageEnd(message: _answer('ok'))],
+        ], calls: <int>[]),
+        retryAfterOf: (_) => const Duration(seconds: -5),
+        sleep: (delay) async => delays.add(delay),
+      );
+
+      await _run(fn);
+
+      expect(delays, [Duration.zero]);
+    });
+
     test('gives up after the policy attempts', () async {
       final calls = <int>[];
       final delays = <Duration>[];
@@ -272,26 +326,145 @@ void main() {
       expect(delays, isEmpty);
     });
 
-    test('an abort during the backoff stops the retry', () async {
-      final calls = <int>[];
+    test(
+      'an abort during the backoff surfaces the failure, stops retry',
+      () async {
+        final calls = <int>[];
+        final abort = Completer<void>();
+        final delays = <Duration>[];
+        final fn = retryingLoopStreamFn(
+          inner: _scripted([
+            [MessageEnd(message: _failure('429 - slow down'))],
+            [MessageEnd(message: _answer('never'))],
+          ], calls: calls),
+          sleep: (delay) async {
+            delays.add(delay);
+            abort.complete();
+          },
+        );
+
+        final events = await _run(fn, abortSignal: abort);
+
+        expect(calls, [1]);
+        expect(delays, hasLength(1));
+        final ends = events.whereType<MessageEnd>().toList();
+        expect(ends, hasLength(1));
+        expect(
+          (ends.single.message as AssistantMessage).text,
+          'LLM error: 429 - slow down',
+        );
+      },
+    );
+
+    test('an abort during the default sleep cancels the delay timer', () async {
       final abort = Completer<void>();
-      final delays = <Duration>[];
+      final calls = <int>[];
+      final timers = <Timer>[];
       final fn = retryingLoopStreamFn(
         inner: _scripted([
           [MessageEnd(message: _failure('429 - slow down'))],
           [MessageEnd(message: _answer('never'))],
         ], calls: calls),
-        sleep: (delay) async {
-          delays.add(delay);
-          abort.complete();
-        },
       );
 
-      final events = await _run(fn, abortSignal: abort);
+      final events = <AgentEvent>[];
+      await runZoned(
+        () async {
+          final done = Completer<void>();
+          fn(
+            context: _context(),
+            config: _config(),
+            apiKey: 'test-key',
+            abortSignal: abort,
+          ).listen(events.add, onDone: done.complete);
+          await Future<void>.delayed(Duration.zero);
+          expect(timers, hasLength(1));
+          expect(timers.single.isActive, isTrue);
+          abort.complete();
+          await done.future;
+        },
+        zoneSpecification: ZoneSpecification(
+          createTimer: (self, parent, zone, duration, callback) {
+            final timer = parent.createTimer(zone, duration, callback);
+            if (duration > Duration.zero) timers.add(timer);
+            return timer;
+          },
+        ),
+      );
 
       expect(calls, [1]);
-      expect(delays, hasLength(1));
-      expect(events, isEmpty);
+      expect(timers.single.isActive, isFalse);
+      expect(events.whereType<MessageEnd>(), hasLength(1));
+    });
+
+    test('retries a transient throw before any content', () async {
+      final calls = <int>[];
+      final delays = <Duration>[];
+      final fn = retryingLoopStreamFn(
+        inner:
+            ({
+              required AgentContext context,
+              required AgentLoopConfig config,
+              required String apiKey,
+              required Completer<void>? abortSignal,
+            }) {
+              calls.add(calls.length + 1);
+              if (calls.length == 1) {
+                throw TimeoutException('connect timed out');
+              }
+              return Stream<AgentEvent>.fromIterable([
+                MessageEnd(message: _answer('ok')),
+              ]);
+            },
+        sleep: (delay) async => delays.add(delay),
+      );
+
+      final events = await _run(fn);
+
+      expect(calls, [1, 2]);
+      expect(delays, [const Duration(milliseconds: 500)]);
+      expect(events.whereType<MessageEnd>(), hasLength(1));
+    });
+
+    test('rethrows a non-transient throw before any content', () async {
+      final calls = <int>[];
+      final fn = retryingLoopStreamFn(
+        inner:
+            ({
+              required AgentContext context,
+              required AgentLoopConfig config,
+              required String apiKey,
+              required Completer<void>? abortSignal,
+            }) {
+              calls.add(1);
+              throw StateError('bug');
+            },
+        sleep: (delay) async {},
+      );
+
+      await expectLater(_run(fn), throwsA(isA<StateError>()));
+      expect(calls, hasLength(1));
+    });
+
+    test('a throw after content is never retried', () async {
+      final calls = <int>[];
+      final fn = retryingLoopStreamFn(
+        inner:
+            ({
+              required AgentContext context,
+              required AgentLoopConfig config,
+              required String apiKey,
+              required Completer<void>? abortSignal,
+            }) async* {
+              calls.add(1);
+              yield MessageUpdate(message: _answer('partial'));
+              throw TimeoutException('late');
+            },
+        sleep: (delay) async {},
+      );
+
+      await expectLater(_run(fn), throwsA(isA<TimeoutException>()));
+      expect(calls, [1]);
     });
   });
 }
