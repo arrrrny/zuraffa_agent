@@ -13,13 +13,36 @@ public class ZuraffaAgentPlugin: NSObject, FlutterPlugin {
     registrar.addMethodCallDelegate(instance, channel: channel)
   }
 
+  /// Serial queue for Keychain IPC: the SecItem calls can block on a Keychain
+  /// unlock or an ACL prompt, which must never stall the Flutter UI thread.
+  private let keychainQueue = DispatchQueue(label: "dev.zuraffa.zuraffa_agent.keychain")
+
   public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
     switch call.method {
     case "getAgentHome": agentHome(result)
-    case "secureRead": secureRead(call, result: result)
-    case "secureWrite": secureWrite(call, result: result)
-    case "secureDelete": secureDelete(call, result: result)
+    case "secureRead", "secureWrite", "secureDelete":
+      // The Keychain work runs off the main thread; every reply settles on it.
+      let settle = settleOnMain(result)
+      keychainQueue.async { [weak self] in
+        guard let self = self else {
+          settle(FlutterError(code: "unavailable", message: "plugin released", details: nil))
+          return
+        }
+        switch call.method {
+        case "secureRead": self.secureRead(call, result: settle)
+        case "secureWrite": self.secureWrite(call, result: settle)
+        default: self.secureDelete(call, result: settle)
+        }
+      }
     default: result(FlutterMethodNotImplemented)
+    }
+  }
+
+  /// Wraps a FlutterResult so it always settles on the main thread: the
+  /// Keychain calls run on `keychainQueue`, but the channel reply must not.
+  private func settleOnMain(_ result: @escaping FlutterResult) -> FlutterResult {
+    return { value in
+      DispatchQueue.main.async { result(value) }
     }
   }
 
@@ -44,7 +67,7 @@ public class ZuraffaAgentPlugin: NSObject, FlutterPlugin {
       result(FlutterError(code: "badArgs", message: "missing key or value", details: nil))
       return
     }
-    let data = value.data(using: .utf8)!
+    let data = Data(value.utf8)
     let query = baseQuery(key: key)
     // Atomic overwrite: update in place, and only add when the item is
     // absent. Delete-then-add destroys the stored secret when the add fails.

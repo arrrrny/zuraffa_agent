@@ -45,7 +45,8 @@ void main() {
   });
 
   test('does crypto and disk I/O off the main thread, durably', () {
-    expect(source, contains('ioExecutor.execute'));
+    expect(source, contains('val executor = ioExecutor'));
+    expect(source, contains('executor.execute'));
     expect(source, contains('.commit()'));
     expect(source, isNot(contains('.apply()')));
   });
@@ -59,6 +60,51 @@ void main() {
     expect(source, contains('catch (e: AEADBadTagException)'));
     expect(source, contains('decrypt(iv, ciphertext, null)'));
     expect(source, contains('writeSecret(context, key, legacy)'));
+  });
+
+  test('recreates the I/O executor on re-attach and clears it on detach', () {
+    expect(source, contains('private var ioExecutor: ExecutorService? = null'));
+    final attach = source.indexOf('override fun onAttachedToEngine');
+    final detach = source.indexOf('override fun onDetachedFromEngine');
+    final create = source.indexOf(
+      'ioExecutor = Executors.newSingleThreadExecutor()',
+    );
+    final shutdown = source.indexOf('ioExecutor?.shutdown()');
+    final clear = source.indexOf('ioExecutor = null');
+    expect(attach, greaterThanOrEqualTo(0));
+    expect(detach, greaterThan(attach));
+    expect(create, greaterThan(attach), reason: 'recreated on attach');
+    expect(create, lessThan(detach), reason: 'created inside attach');
+    expect(shutdown, greaterThan(detach), reason: 'shut down on detach');
+    expect(clear, greaterThan(shutdown), reason: 'cleared after shutdown');
+  });
+
+  test('settles unavailable when a call races executor shutdown', () {
+    expect(
+      source,
+      contains('import java.util.concurrent.RejectedExecutionException'),
+    );
+    expect(
+      RegExp(
+        r'catch \(e: RejectedExecutionException\)[\s\S]*?'
+        r'result\.error\(\s*"unavailable"',
+      ).hasMatch(code),
+      isTrue,
+    );
+  });
+
+  test('versions AAD-bound entries and fails closed on a v2 tamper', () {
+    expect(source, contains('private const val V2_PREFIX = "v2:"'));
+    expect(
+      source,
+      contains('V2_PREFIX + encodeBase64(iv) + ":" + encodeBase64(ciphertext)'),
+    );
+    expect(source, contains('packed.startsWith(V2_PREFIX)'));
+    // A v2 entry decrypts with AAD only: no AAD-less retry can follow.
+    expect(
+      source,
+      contains('if (versioned) return decrypt(iv, ciphertext, aad)'),
+    );
   });
 
   test('settles the result even when an Error escapes the I/O thread', () {

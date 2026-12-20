@@ -14,6 +14,7 @@ import io.flutter.plugin.common.MethodChannel.Result
 import java.security.KeyStore
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -31,7 +32,7 @@ import javax.crypto.spec.GCMParameterSpec
 class ZuraffaAgentAndroidPlugin : FlutterPlugin, MethodCallHandler {
     private var channel: MethodChannel? = null
     private var applicationContext: Context? = null
-    private val ioExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    private var ioExecutor: ExecutorService? = null
     private val mainHandler: Handler = Handler(Looper.getMainLooper())
 
     companion object {
@@ -39,6 +40,7 @@ class ZuraffaAgentAndroidPlugin : FlutterPlugin, MethodCallHandler {
         private const val KEYSTORE = "AndroidKeyStore"
         private const val MASTER_ALIAS = "zuraffa_agent_master"
         private const val PREFS = "zuraffa_agent_secure"
+        private const val V2_PREFIX = "v2:"
         private const val GCM_TAG_BITS = 128
         private val MASTER_KEY_LOCK = Any()
     }
@@ -47,13 +49,17 @@ class ZuraffaAgentAndroidPlugin : FlutterPlugin, MethodCallHandler {
         applicationContext = binding.applicationContext
         channel = MethodChannel(binding.binaryMessenger, CHANNEL)
         channel?.setMethodCallHandler(this)
+        // A plugin instance can be re-attached to a new engine after being
+        // detached: recreate the executor onAttachedToEngine shut down.
+        ioExecutor = Executors.newSingleThreadExecutor()
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         channel?.setMethodCallHandler(null)
         channel = null
         applicationContext = null
-        ioExecutor.shutdown()
+        ioExecutor?.shutdown()
+        ioExecutor = null
     }
 
     override fun onMethodCall(call: MethodCall, result: Result) {
@@ -116,13 +122,24 @@ class ZuraffaAgentAndroidPlugin : FlutterPlugin, MethodCallHandler {
         errorCode: String = "secureStoreFailure",
         block: () -> Any?
     ) {
-        ioExecutor.execute {
-            try {
-                val value = block()
-                mainHandler.post { result.success(value) }
-            } catch (e: Throwable) {
-                mainHandler.post { result.error(errorCode, e.message, null) }
+        val executor = ioExecutor
+        if (executor == null) {
+            result.error("unavailable", "engine not attached", null)
+            return
+        }
+        try {
+            executor.execute {
+                try {
+                    val value = block()
+                    mainHandler.post { result.success(value) }
+                } catch (e: Throwable) {
+                    mainHandler.post { result.error(errorCode, e.message, null) }
+                }
             }
+        } catch (e: RejectedExecutionException) {
+            // A call can race detach: the executor is shut down between the
+            // read above and execute(). Settle instead of crashing the app.
+            result.error("unavailable", "engine detached", null)
         }
     }
 
@@ -167,7 +184,7 @@ class ZuraffaAgentAndroidPlugin : FlutterPlugin, MethodCallHandler {
         cipher.updateAAD(key.toByteArray(Charsets.UTF_8))
         val iv = cipher.iv
         val ciphertext = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
-        val packed = encodeBase64(iv) + ":" + encodeBase64(ciphertext)
+        val packed = V2_PREFIX + encodeBase64(iv) + ":" + encodeBase64(ciphertext)
         // commit(), not apply(): report success only once the write is durable.
         if (!prefs(context).edit().putString(key, packed).commit()) {
             throw IllegalStateException("could not persist secret")
@@ -176,13 +193,21 @@ class ZuraffaAgentAndroidPlugin : FlutterPlugin, MethodCallHandler {
 
     private fun readSecret(context: Context, key: String): String? {
         val packed = prefs(context).getString(key, null) ?: return null
-        val parts = packed.split(":")
+        // v2 entries carry the version prefix; anything else was written
+        // before the AAD binding existed.
+        val versioned = packed.startsWith(V2_PREFIX)
+        val body = if (versioned) packed.substring(V2_PREFIX.length) else packed
+        val parts = body.split(":")
         // Fail closed: a malformed entry is corruption, not an absent key.
         if (parts.size != 2) throw IllegalStateException("corrupted secure store entry")
         val iv = decodeBase64(parts[0])
         val ciphertext = decodeBase64(parts[1])
+        val aad = key.toByteArray(Charsets.UTF_8)
+        // A v2 blob is AAD-bound: a bad tag is tamper or corruption, so it
+        // fails closed instead of being retried as a legacy AAD-less entry.
+        if (versioned) return decrypt(iv, ciphertext, aad)
         return try {
-            decrypt(iv, ciphertext, key.toByteArray(Charsets.UTF_8))
+            decrypt(iv, ciphertext, aad)
         } catch (e: AEADBadTagException) {
             // Entries written before the AAD binding decrypt only without it.
             // Rewrite them with AAD before returning, so the unprotected blob
