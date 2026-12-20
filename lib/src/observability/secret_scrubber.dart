@@ -125,16 +125,6 @@ class SecretScrubber {
         pattern: r'(?i)\b(session(?:_?id)?|jsessionid|phpsessid|connect\.sid|sid|auth(?:_token)?|csrf(?:_token)?)\s*=\s*[^;\s,]{8,}',
         replacement: r'$1=[REDACTED:session-cookie]',
       ),
-      RedactionRule.fromTrusted(
-        name: 'authorization-header',
-        pattern: r'(?i)\b(authorization|proxy-authorization)\s*[:=]\s*(?:bearer|basic|token|digest)?\s*[A-Za-z0-9._~+/=-]{8,}',
-        replacement: r'$1: [REDACTED:authorization]',
-      ),
-      RedactionRule.fromTrusted(
-        name: 'bearer-token',
-        pattern: r'(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{8,}',
-        replacement: '[REDACTED:authorization]',
-      ),
     ],
     validators: <String, _SecretMatchValidator>{
       'phone': _plausiblePhone,
@@ -161,6 +151,36 @@ class SecretScrubber {
   /// considered, and [_plausiblePhone] then rejects the ones whose surrounding
   /// label says they are an identifier.
   static List<RedactionRule> _baseRules() => [
+    // Headers first: a credential inside `Authorization: Bearer …` is
+    // redacted as one header instead of being half-matched by a key rule.
+    RedactionRule.fromTrusted(
+      name: 'authorization-header',
+      pattern: r'(?i)\b(authorization|proxy-authorization)\s*[:=]\s*(?:bearer|basic|token|digest)?\s*[A-Za-z0-9._~+/=-]{8,}',
+      replacement: r'$1: [REDACTED:authorization]',
+    ),
+    RedactionRule.fromTrusted(
+      name: 'bearer-token',
+      pattern: r'(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{8,}',
+      replacement: '[REDACTED:authorization]',
+    ),
+    // Provider API keys. The specific prefixes run before the generic
+    // OpenAI shape so `sk-ant-…` is never labelled as an OpenAI key; the
+    // leading boundary keeps a hyphenated word (`disk-usage-…`) intact.
+    RedactionRule.fromTrusted(
+      name: 'anthropic-api-key',
+      pattern: r'\bsk-ant-[A-Za-z0-9_-]{16,}',
+      replacement: '[REDACTED:anthropic-api-key]',
+    ),
+    RedactionRule.fromTrusted(
+      name: 'openai-api-key',
+      pattern: r'\bsk-(?!ant-)[A-Za-z0-9_-]{20,}',
+      replacement: '[REDACTED:openai-api-key]',
+    ),
+    RedactionRule.fromTrusted(
+      name: 'google-api-key',
+      pattern: r'\bAIza[0-9A-Za-z_-]{35}',
+      replacement: '[REDACTED:google-api-key]',
+    ),
     RedactionRule.fromTrusted(
       name: 'aws-access-key-id',
       pattern: r'AKIA[0-9A-Z]{16}',
@@ -176,9 +196,17 @@ class SecretScrubber {
       pattern: r'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+',
       replacement: '[REDACTED:jwt]',
     ),
+    // The whole armor first: header, base64 body and footer. The fallback
+    // below then covers a key truncated without its footer, where every
+    // trailing line is still key material (fail closed).
+    RedactionRule.fromTrusted(
+      name: 'private-key',
+      pattern: r'-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----',
+      replacement: '[REDACTED:private-key]',
+    ),
     RedactionRule.fromTrusted(
       name: 'private-key-header',
-      pattern: r'-----BEGIN [A-Z ]*PRIVATE KEY-----',
+      pattern: r'-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*',
       replacement: '[REDACTED:private-key-header]',
     ),
     RedactionRule.fromTrusted(
@@ -275,7 +303,7 @@ class SecretScrubber {
   /// unchanged.
   static String _expand(String template, Match match) {
     if (!template.contains(r'$')) return template;
-    return template.replaceAllMapped(RegExp(r'\$(\d+)'), (reference) {
+    return template.replaceAllMapped(_groupReference, (reference) {
       final index = int.parse(reference.group(1)!);
       if (index > match.groupCount) return reference.group(0)!;
       return match.group(index) ?? '';
@@ -299,6 +327,9 @@ class SecretScrubber {
     final before = _precedingWord(input, match.start);
     return !_identifierLabel.hasMatch(before);
   }
+
+  /// A `$1`-style group reference in a replacement template.
+  static final RegExp _groupReference = RegExp(r'\$(\d+)');
 
   /// A calendar-shaped run (`2024-06-01`, `01/06/2024`).
   static final RegExp _dateLike = RegExp(
@@ -331,34 +362,39 @@ class SecretScrubber {
     if (digits.length < 13 || digits.length > 19) return false;
     final structured = raw.contains(' ') || raw.contains('-');
     final context = _precedingWord(input, match.start);
-    final cardContext = RegExp(
-      r'(card|pan|cc|visa|mastercard|amex|discover|jcb|unionpay|credit)',
-      caseSensitive: false,
-    ).hasMatch(context);
+    final cardContext = _cardContext.hasMatch(context);
     if (!structured && !cardContext && digits.length < 15) return false;
     return _luhn(digits);
   }
+
+  /// The labels that give a bare digit run card context.
+  static final RegExp _cardContext = RegExp(
+    r'(card|pan|cc|visa|mastercard|amex|discover|jcb|unionpay|credit)',
+    caseSensitive: false,
+  );
 
   /// Accepts an IBAN: 15–34 chars whose mod-97 remainder is 1.
   static bool _validIban(String input, Match match) {
     final iban = match.group(0)!.replaceAll(' ', '');
     if (iban.length < 15 || iban.length > 34) return false;
-    // Move the first four chars to the end, map letters to 10..35, mod 97.
+    // Move the first four chars to the end, then fold each code unit into
+    // the mod-97 remainder directly: a digit contributes one decimal digit,
+    // a letter its 10..35 value contributes two.
     final rearranged = iban.substring(4) + iban.substring(0, 4);
-    final buffer = StringBuffer();
-    for (final unit in rearranged.codeUnits) {
-      final char = String.fromCharCode(unit);
-      final value = int.tryParse(char);
-      buffer.write(value ?? (unit - 55));
-    }
     var remainder = 0;
-    for (final digit in buffer.toString().split('')) {
-      remainder = (remainder * 10 + int.parse(digit)) % 97;
+    for (final unit in rearranged.codeUnits) {
+      final value = unit >= 0x30 && unit <= 0x39 ? unit - 0x30 : unit - 55;
+      remainder = value >= 10
+          ? (remainder * 100 + value) % 97
+          : (remainder * 10 + value) % 97;
     }
     return remainder == 1;
   }
 
-  static String _digitsOf(String value) => value.replaceAll(RegExp(r'\D'), '');
+  /// Everything that is not a decimal digit.
+  static final RegExp _nonDigit = RegExp(r'\D');
+
+  static String _digitsOf(String value) => value.replaceAll(_nonDigit, '');
 
   /// The word (and separator) immediately before [offset], lower-cased.
   static String _precedingWord(String input, int offset) {
