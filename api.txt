@@ -1503,6 +1503,8 @@ package:zuraffa_agent/zuraffa_agent.dart:
     openStream (method: Map<String, Object?> Function())
     pollStream (method: Map<String, Object?> Function(String))
     query (method: Map<String, Object?> Function(String, {int? limit}))
+  ApprovalAborted (class extends ApprovalOutcome):
+    new (const constructor: ApprovalAborted Function())
   ApprovalDecision (enum):
     approved (enum constant: ApprovalDecision)
     denied (enum constant: ApprovalDecision)
@@ -1514,10 +1516,10 @@ package:zuraffa_agent/zuraffa_agent.dart:
   ApprovalGate (class extends Object):
     new (constructor: ApprovalGate Function({bool durable = false, required AgentApprovalPort? port}))
     durable (getter: bool)
-    request (method: Future<ApprovalOutcome> Function(ApprovalRequest))
+    request (method: Future<ApprovalOutcome> Function(ApprovalRequest, {bool Function()? isAborted}))
   ApprovalGranted (class extends ApprovalOutcome):
     new (const constructor: ApprovalGranted Function())
-  ApprovalOutcome (class extends Object, sealed (immediate subtypes: ApprovalDenied, ApprovalExpired, ApprovalGranted, DurableUnavailable, MissingApprovalPort))
+  ApprovalOutcome (class extends Object, sealed (immediate subtypes: ApprovalAborted, ApprovalDenied, ApprovalExpired, ApprovalGranted, DurableUnavailable, MissingApprovalPort))
   ApprovalRequest (class extends Object):
     new (const constructor: ApprovalRequest Function({Map<String, Object?> args = {}, required Duration deadline, required RiskTier tier, required String toolName}))
     args (getter: Map<String, Object?>)

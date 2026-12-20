@@ -551,6 +551,83 @@ void main() {
       expect((custom.data['flags'] as List)[0], true);
       expect((custom.data['flags'] as List)[1], isNot(contains(awsKey)));
     });
+
+    test('untouched payloads keep their instances and runtime types', () async {
+      final ext = GovernanceExtension.create(_policy(allow: ['t']));
+      final typedMap = <String, int>{'n': 1};
+      final typedList = <String>['a', 'b'];
+      final data = <String, dynamic>{
+        'typedMap': typedMap,
+        'typedList': typedList,
+        'nested': <String, dynamic>{
+          'inner': <int>[1, 2],
+        },
+      };
+      final options = <String, num>{'x': 1};
+      final paths = <String>['p'];
+      final arguments = <String, dynamic>{'options': options, 'paths': paths};
+      final out = await ext.transformContext!([
+        CustomMessage(type: 'note', display: 'plain', data: data),
+        AssistantMessage(
+          content: [ToolCallBlock(id: 'c', name: 't', arguments: arguments)],
+        ),
+      ]);
+
+      final custom = out[0] as CustomMessage;
+      expect(identical(custom.data, data), isTrue);
+      expect(identical(custom.data['typedMap'], typedMap), isTrue);
+      expect(identical(custom.data['typedList'], typedList), isTrue);
+      expect(custom.data['typedMap'], isA<Map<String, int>>());
+      expect(custom.data['typedList'], isA<List<String>>());
+      expect((custom.data['nested'] as Map)['inner'], isA<List<int>>());
+
+      final call = (out[1] as AssistantMessage).content.single as ToolCallBlock;
+      expect(identical(call.arguments, arguments), isTrue);
+      expect(identical(call.arguments['options'], options), isTrue);
+      expect(identical(call.arguments['paths'], paths), isTrue);
+      expect(
+        () => call.arguments['options'] as Map<String, num>,
+        returnsNormally,
+      );
+      expect(() => call.arguments['paths'] as List<String>, returnsNormally);
+    });
+
+    test(
+      'CustomMessage data keys are redacted; tool argument keys are not',
+      () async {
+        final ext = GovernanceExtension.create(_policy(allow: ['t']));
+        final out = await ext.transformContext!([
+          CustomMessage(
+            type: 'note',
+            display: 'plain',
+            data: {
+              'key $awsKey': 'v',
+              'nested': {'inner $awsKey': 'w'},
+            },
+          ),
+          AssistantMessage(
+            content: [
+              ToolCallBlock(
+                id: 'c',
+                name: 't',
+                arguments: {'param $awsKey': 'v'},
+              ),
+            ],
+          ),
+        ]);
+
+        final custom = out[0] as CustomMessage;
+        expect(custom.data.keys.join(), isNot(contains(awsKey)));
+        expect(
+          (custom.data['nested'] as Map).keys.join(),
+          isNot(contains(awsKey)),
+        );
+
+        final call =
+            (out[1] as AssistantMessage).content.single as ToolCallBlock;
+        expect(call.arguments.keys.single, 'param $awsKey');
+      },
+    );
   });
 }
 

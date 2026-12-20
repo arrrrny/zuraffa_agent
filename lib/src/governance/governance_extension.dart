@@ -321,7 +321,14 @@ class GovernanceExtension {
         );
         return CustomMessage(
           type: type,
-          data: _scrubMap(scrubber, data, onChanged: onChanged),
+          // `data` keys are application-defined, so they are scrubbed too;
+          // tool-argument keys are parameter names and stay untouched.
+          data: _scrubMap(
+            scrubber,
+            data,
+            onChanged: onChanged,
+            scrubKeys: true,
+          ),
           display: scrubbedDisplay,
         );
     }
@@ -361,39 +368,86 @@ class GovernanceExtension {
     return scrubbed;
   }
 
+  /// Scrubs a map's string leaves (and its keys when [scrubKeys] is set,
+  /// #337): the application-defined keys of `CustomMessage.data` are scrubbed,
+  /// while `ToolCallBlock.arguments` keys are tool parameter names and pass
+  /// through. Returns [map] itself when nothing changed, so a caller keeps its
+  /// original runtime types.
   static Map<String, dynamic> _scrubMap(
     SecretScrubber scrubber,
     Map<String, dynamic> map, {
     void Function()? onChanged,
-  }) => {
-    for (final entry in map.entries)
-      entry.key: _scrubValue(scrubber, entry.value, onChanged: onChanged),
-  };
+    bool scrubKeys = false,
+  }) {
+    var changed = false;
+    void markChanged() {
+      changed = true;
+      onChanged?.call();
+    }
+
+    final scrubbed = <String, dynamic>{};
+    for (final entry in map.entries) {
+      final key = scrubKeys
+          ? _scrubText(scrubber, entry.key, onChanged: markChanged)
+          : entry.key;
+      scrubbed[key] = _scrubValue(
+        scrubber,
+        entry.value,
+        onChanged: markChanged,
+        scrubKeys: scrubKeys,
+      );
+    }
+    return changed ? scrubbed : map;
+  }
 
   /// Recursively scrubs the string leaves of [value] (maps and lists
   /// included); non-string scalars pass through untouched (#337).
+  ///
+  /// A map or list is rebuilt only when one of its leaves actually changed:
+  /// returning the original instance otherwise keeps the caller's runtime
+  /// types (`Map<String, int>`, `List<String>`, …) intact, so a downstream
+  /// cast never throws `_TypeError` on an untouched payload.
   static Object? _scrubValue(
     SecretScrubber scrubber,
     Object? value, {
     void Function()? onChanged,
+    bool scrubKeys = false,
   }) {
+    var changed = false;
+    void markChanged() {
+      changed = true;
+      onChanged?.call();
+    }
+
     switch (value) {
       case String text:
         return _scrubText(scrubber, text, onChanged: onChanged);
       case Map<Object?, Object?> map:
-        return <String, dynamic>{
-          for (final entry in map.entries)
-            '${entry.key}': _scrubValue(
-              scrubber,
-              entry.value,
-              onChanged: onChanged,
-            ),
-        };
+        final scrubbed = <String, dynamic>{};
+        for (final entry in map.entries) {
+          final rawKey = '${entry.key}';
+          final key = scrubKeys
+              ? _scrubText(scrubber, rawKey, onChanged: markChanged)
+              : rawKey;
+          scrubbed[key] = _scrubValue(
+            scrubber,
+            entry.value,
+            onChanged: markChanged,
+            scrubKeys: scrubKeys,
+          );
+        }
+        return changed ? scrubbed : value;
       case List<Object?> list:
-        return <Object?>[
+        final scrubbed = <Object?>[
           for (final item in list)
-            _scrubValue(scrubber, item, onChanged: onChanged),
+            _scrubValue(
+              scrubber,
+              item,
+              onChanged: markChanged,
+              scrubKeys: scrubKeys,
+            ),
         ];
+        return changed ? scrubbed : value;
       default:
         return value;
     }
