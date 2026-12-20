@@ -6,7 +6,9 @@
 
 8.0.0-dev.46: carry the closed-upstream fix #2156 so locked consumers can proceed
 
-## Unreleased
+## 8.0.0-dev.51 - 2026-12-20
+
+8.0.0-dev.51: tool-name registry wiring, CLI version read from pubspec, and the pi-wrapper architecture guide
 
 - **`AgentRuntimeConfig.toolNames` now reaches pi's tool registry** (issue
   #312): `PiToolRegistry` is the host-contributed catalog those names resolve

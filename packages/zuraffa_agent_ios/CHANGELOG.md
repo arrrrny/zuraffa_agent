@@ -1,3 +1,7 @@
+## 8.0.0-dev.51 - 2026-12-20
+
+8.0.0-dev.51: mono-version alignment with the family.
+
 ## 8.0.0-dev.49 - 2026-12-18
 
 8.0.0-dev.49: mono-version alignment with the family; `zuraffa_agent_platform_interface: ^8.0.0-dev.49`; `dependency_overrides` moved to the workspace root.
