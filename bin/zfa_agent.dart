@@ -31,14 +31,14 @@ Future<String> resolveZfaAgentVersion() async {
       Uri.parse('package:zuraffa_agent/zuraffa_agent.dart'),
     );
     if (entrypoint != null) {
-      final version = versionFromPubspec(
+      final version = await versionFromPubspec(
         File.fromUri(entrypoint.resolve('../pubspec.yaml')),
       );
       if (version != null) return version;
     }
     // `dart test` may run the CLI under a synthetic script path: the checkout
     // root is the working directory, and its pubspec is the same source.
-    return versionFromPubspec(File('pubspec.yaml')) ?? 'unknown';
+    return await versionFromPubspec(File('pubspec.yaml')) ?? 'unknown';
   } on Object {
     // A version lookup must never take the CLI down: an unreadable pubspec
     // degrades to 'unknown' instead of an uncaught FileSystemException.
@@ -46,21 +46,25 @@ Future<String> resolveZfaAgentVersion() async {
   }
 }
 
+/// Matches a pubspec that belongs to this package.
+final RegExp _pubspecNamePattern = RegExp(
+  r'^name:\s*zuraffa_agent\s*$',
+  multiLine: true,
+);
+
+/// Matches the `version:` line of a pubspec.
+final RegExp _pubspecVersionPattern = RegExp(
+  r'^version:\s*(\S+)\s*$',
+  multiLine: true,
+);
+
 /// The `version:` [pubspec] declares, or null when it is missing or belongs
 /// to another package (a stray pubspec in the working directory).
-String? versionFromPubspec(File pubspec) {
-  if (!pubspec.existsSync()) return null;
-  final contents = pubspec.readAsStringSync();
-  if (!RegExp(
-    r'^name:\s*zuraffa_agent\s*$',
-    multiLine: true,
-  ).hasMatch(contents)) {
-    return null;
-  }
-  return RegExp(
-    r'^version:\s*(\S+)\s*$',
-    multiLine: true,
-  ).firstMatch(contents)?.group(1);
+Future<String?> versionFromPubspec(File pubspec) async {
+  if (!await pubspec.exists()) return null;
+  final contents = await pubspec.readAsString();
+  if (!_pubspecNamePattern.hasMatch(contents)) return null;
+  return _pubspecVersionPattern.firstMatch(contents)?.group(1);
 }
 
 /// A usage error: the command could not run as invoked (exit code 2).
@@ -135,6 +139,7 @@ Future<int> runZfaAgentCli(
   final usage = _usage(version);
   try {
     final parsed = _ParsedArgs.parse(args);
+    parsed.validate();
     if (parsed.help) {
       out(usage);
       return ZfaAgentExitCodes.success;
@@ -143,7 +148,7 @@ Future<int> runZfaAgentCli(
       out('zrf $version\n');
       return ZfaAgentExitCodes.success;
     }
-    final command = parsed.positional.isEmpty ? null : parsed.positional.first;
+    final command = parsed.command;
     switch (command) {
       case null:
         out(usage);
@@ -197,6 +202,11 @@ Future<int> _runCommand(
   );
   try {
     final agent = _buildAgent(host, sessionId);
+    // A shutdown request aborts the turn cooperatively: pi stops the run at
+    // its next event boundary, prompt() returns, and the lock below is
+    // released in order instead of by an abrupt process kill.
+    final shutdown = (host.shutdownSignal ?? _defaultShutdownSignal)();
+    unawaited(shutdown.then((_) => agent.abort()));
     var lastText = '';
     final unsubscribe = agent.subscribe((event) {
       if (event is MessageUpdate) {
@@ -238,7 +248,8 @@ Future<int> _serveCommand(
 ) async {
   final token = _token(parsed);
   final sessionId = parsed.flags['session'] ?? 'default';
-  final port = _intFlag(parsed, 'port') ?? 0;
+  final port = _intFlag(parsed, 'port', min: 0, max: 65535) ?? 0;
+  final maxClients = _intFlag(parsed, 'max-clients', min: 1) ?? 16;
   final address = _addressFlag(parsed);
   if (!address.isLoopback && parsed.flags['allow-remote'] != 'true') {
     throw ZfaAgentUsageException(
@@ -261,8 +272,8 @@ Future<int> _serveCommand(
     address: address,
     port: port,
     modelId: Platform.environment['ZFA_AGENT_MODEL_ID'] ?? 'unknown',
-    providerId: Platform.environment['ZFA_AGENT_MODEL_PROVIDER'] ?? 'unknown',
-    maxClients: _intFlag(parsed, 'max-clients') ?? 16,
+    providerId: Platform.environment['ZFA_AGENT_MODEL_PROVIDER'] ?? 'openai',
+    maxClients: maxClients,
     lockDirectory: host.lockDirectory,
     log: host.log,
   );
@@ -286,7 +297,7 @@ Future<int> _attachCommand(
   void Function(String) err,
 ) async {
   final token = _token(parsed);
-  final port = _intFlag(parsed, 'port');
+  final port = _intFlag(parsed, 'port', min: 0, max: 65535);
   if (port == null) {
     throw const ZfaAgentUsageException('attach requires --port <n>');
   }
@@ -294,7 +305,7 @@ Future<int> _attachCommand(
   final entity = parsed.flags['entity'] ?? 'session';
   final protocol = _intFlag(parsed, 'protocol') ?? agentDaemonProtocolVersion;
   final clientId = parsed.flags['client-id'];
-  final stopAfter = _intFlag(parsed, 'count');
+  final stopAfter = _intFlag(parsed, 'count', min: 1);
 
   try {
     if (entity == 'tool') {
@@ -479,12 +490,18 @@ String _token(_ParsedArgs parsed) {
   return token;
 }
 
-int? _intFlag(_ParsedArgs parsed, String name) {
+int? _intFlag(_ParsedArgs parsed, String name, {int? min, int? max}) {
   final raw = parsed.flags[name];
   if (raw == null) return null;
   final value = int.tryParse(raw);
   if (value == null) {
     throw ZfaAgentUsageException('--$name expects an integer, got "$raw"');
+  }
+  if (min != null && value < min) {
+    throw ZfaAgentUsageException('--$name must be at least $min, got $value');
+  }
+  if (max != null && value > max) {
+    throw ZfaAgentUsageException('--$name must be at most $max, got $value');
   }
   return value;
 }
@@ -498,13 +515,19 @@ InternetAddress _addressFlag(_ParsedArgs parsed) {
   return address;
 }
 
+/// The signals a shutdown request can arrive on.
+///
+/// Windows delivers no `SIGTERM` — watching it throws a [SignalException] —
+/// so the terminator is registered only where the platform carries it.
+List<ProcessSignal> shutdownSignals({bool? isWindows}) => <ProcessSignal>[
+  ProcessSignal.sigint,
+  if (!(isWindows ?? Platform.isWindows)) ProcessSignal.sigterm,
+];
+
 Future<void> _defaultShutdownSignal() {
   final completer = Completer<void>();
   final subscriptions = <StreamSubscription<ProcessSignal>>[];
-  for (final signal in <ProcessSignal>[
-    ProcessSignal.sigint,
-    ProcessSignal.sigterm,
-  ]) {
+  for (final signal in shutdownSignals()) {
     subscriptions.add(
       signal.watch().listen((_) {
         if (!completer.isCompleted) completer.complete();
@@ -521,12 +544,73 @@ Future<void> _defaultShutdownSignal() {
 final class _ParsedArgs {
   _ParsedArgs(this.positional, this.flags);
 
+  /// Flags every command accepts.
+  static const Set<String> _globalFlags = <String>{'help', 'h', 'version'};
+
+  /// Flags that carry no value: bare means true, `=true|false` is explicit.
+  static const Set<String> _booleanFlags = <String>{
+    'help',
+    'h',
+    'version',
+    'allow-remote',
+  };
+
+  /// The flags each command understands (plus [_globalFlags]).
+  static const Map<String, Set<String>> _commandFlags = <String, Set<String>>{
+    'run': <String>{'prompt', 'session'},
+    'serve': <String>{
+      'session',
+      'host',
+      'allow-remote',
+      'port',
+      'token',
+      'max-clients',
+    },
+    'attach': <String>{
+      'port',
+      'host',
+      'token',
+      'entity',
+      'client-id',
+      'protocol',
+      'count',
+    },
+    'version': <String>{},
+    'help': <String>{},
+  };
+
   final List<String> positional;
   final Map<String, String> flags;
 
-  bool get help => flags.containsKey('help') || flags.containsKey('h');
+  /// The command this invocation names, or null when it names none.
+  String? get command => positional.isEmpty ? null : positional.first;
 
-  bool get version => flags.containsKey('version');
+  bool get help => flags['help'] == 'true' || flags['h'] == 'true';
+
+  bool get version => flags['version'] == 'true';
+
+  /// Rejects flags the command does not understand and malformed booleans.
+  void validate() {
+    final command = this.command;
+    final allowed = <String>{..._globalFlags, ...?_commandFlags[command]};
+    for (final name in flags.keys) {
+      if (!allowed.contains(name)) {
+        throw ZfaAgentUsageException(
+          command == null
+              ? 'unknown flag "--$name"'
+              : 'unknown flag "--$name" for command "$command"',
+        );
+      }
+      if (_booleanFlags.contains(name)) {
+        final value = flags[name]!;
+        if (value != 'true' && value != 'false') {
+          throw ZfaAgentUsageException(
+            '--$name expects true or false, got "$value"',
+          );
+        }
+      }
+    }
+  }
 
   static _ParsedArgs parse(List<String> args) {
     final positional = <String>[];
@@ -578,20 +662,21 @@ Commands:
   serve   Background daemon exposing the live session.
           --session <id>    Session identity (default: default).
           --host <ip>       Bind address (default: 127.0.0.1).
-          --allow-remote    Permit a non-loopback --host (the token is
+          --allow-remote[=true|false]
+                            Permit a non-loopback --host (the token is
                             sent in cleartext without TLS).
-          --port <n>        Bind port (default: 0, ephemeral).
+          --port <n>        Bind port 0..65535 (default: 0, ephemeral).
           --token <t>       Daemon token (or ZFA_AGENT_DAEMON_TOKEN).
-          --max-clients <n> Concurrent attach cap (default: 16).
+          --max-clients <n> Concurrent attach cap, at least 1 (default: 16).
 
   attach  Attach to a running daemon over SocketZfaLink.
-          --port <n>        Daemon port (required).
+          --port <n>        Daemon port 0..65535 (required).
           --host <ip>       Daemon address (default: 127.0.0.1).
           --token <t>       Daemon token (or ZFA_AGENT_DAEMON_TOKEN).
           --entity <e>      session | tool (default: session).
           --client-id <id>  Reconnect as an existing client.
           --protocol <n>    Override the protocol version (drift check).
-          --count <n>       Detach after n patches.
+          --count <n>       Detach after n patches, at least 1.
 
   version Print the CLI version.
   --version

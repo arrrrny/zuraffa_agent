@@ -121,6 +121,29 @@ final class _ThrowingAgent extends Agent {
   }
 }
 
+/// An agent whose turn ends only when the CLI aborts it, recording the abort.
+final class _CancellableAgent extends Agent {
+  _CancellableAgent()
+    : super(streamFn: (context, config) => const Stream<AgentEvent>.empty());
+
+  final Completer<void> prompted = Completer<void>();
+  final Completer<void> stopped = Completer<void>();
+  int aborts = 0;
+
+  @override
+  void abort() {
+    aborts++;
+    if (!stopped.isCompleted) stopped.complete();
+    super.abort();
+  }
+
+  @override
+  Future<void> prompt(dynamic input) {
+    if (!prompted.isCompleted) prompted.complete();
+    return stopped.future;
+  }
+}
+
 /// Applies a client's patch stream to a replica store.
 final class _Replica {
   _Replica(this.store);
@@ -271,6 +294,123 @@ void main() {
         ], host: host),
         ZfaAgentExitCodes.sessionLock,
       );
+    });
+  });
+
+  group('CLI flag validation', () {
+    Future<List<Object>> invoke(List<String> args) async {
+      final out = StringBuffer();
+      final err = StringBuffer();
+      final code = await cli.runZfaAgentCli(
+        args,
+        host: cli.ZfaAgentCliHost(
+          agentFactory: (_) => throw StateError('must not build an agent'),
+          out: out.write,
+          err: err.write,
+          lockDirectory: tempDir.path,
+        ),
+      );
+      return <Object>[code, out.toString(), err.toString()];
+    }
+
+    test('an unknown flag is a usage error, per subcommand', () async {
+      for (final args in <List<String>>[
+        <String>['run', '--prompt', 'hello', '--propmt', 'typo'],
+        <String>['serve', '--token', 't', '--count', '1'],
+        <String>['attach', '--port', '1', '--prompt', 'hello'],
+        <String>['--bogus=x'],
+      ]) {
+        final result = await invoke(args);
+        expect(result[0], ZfaAgentExitCodes.usage, reason: '$args');
+        expect(result[2], contains('unknown flag'), reason: '$args');
+      }
+    });
+
+    test('--allow-remote=false keeps the remote bind refused', () async {
+      final result = await invoke(<String>[
+        'serve',
+        '--token',
+        't',
+        '--host',
+        '0.0.0.0',
+        '--allow-remote=false',
+      ]);
+      expect(result[0], ZfaAgentExitCodes.usage);
+      expect(result[2], contains('cleartext'));
+    });
+
+    test('a non-boolean --allow-remote value is a usage error', () async {
+      final result = await invoke(<String>[
+        'serve',
+        '--token',
+        't',
+        '--allow-remote=maybe',
+      ]);
+      expect(result[0], ZfaAgentExitCodes.usage);
+      expect(result[2], contains('expects true or false'));
+    });
+
+    test('integer flags validate their range', () async {
+      for (final (args, message) in <(List<String>, String)>[
+        (<String>['serve', '--token', 't', '--port', '65536'], '--port'),
+        (<String>['serve', '--token', 't', '--port', '-1'], '--port'),
+        (
+          <String>['serve', '--token', 't', '--max-clients', '0'],
+          '--max-clients',
+        ),
+        (<String>['attach', '--port', '1', '--count', '0'], '--count'),
+        (<String>['attach', '--port', '65536'], '--port'),
+      ]) {
+        final result = await invoke(args);
+        expect(result[0], ZfaAgentExitCodes.usage, reason: '$args');
+        expect(result[2], contains(message), reason: '$args');
+      }
+    });
+
+    test('a shutdown request aborts the run and releases the lock', () async {
+      final shutdown = Completer<void>();
+      final agent = _CancellableAgent();
+      final host = cli.ZfaAgentCliHost(
+        agentFactory: (_) => agent,
+        shutdownSignal: () => shutdown.future,
+        lockDirectory: tempDir.path,
+      );
+      final run = cli.runZfaAgentCli(<String>[
+        'run',
+        '--prompt',
+        'long',
+        '--session',
+        'cancel-me',
+      ], host: host);
+      await agent.prompted.future;
+
+      // The session lock is held while the run is in flight.
+      await expectLater(
+        AgentSessionLock.acquire('cancel-me', directory: tempDir.path),
+        throwsA(isA<AgentSessionLockException>()),
+      );
+
+      shutdown.complete();
+      expect(await run, ZfaAgentExitCodes.success);
+      expect(agent.aborts, 1);
+
+      final released = await AgentSessionLock.acquire(
+        'cancel-me',
+        directory: tempDir.path,
+      );
+      await released.release();
+    });
+  });
+
+  group('shutdown signals', () {
+    test('SIGTERM is watched only where the platform delivers it', () {
+      expect(cli.shutdownSignals(isWindows: true), <ProcessSignal>[
+        ProcessSignal.sigint,
+      ]);
+      expect(cli.shutdownSignals(isWindows: false), <ProcessSignal>[
+        ProcessSignal.sigint,
+        ProcessSignal.sigterm,
+      ]);
     });
   });
 
