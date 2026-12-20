@@ -7,6 +7,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:test/test.dart';
@@ -118,6 +119,29 @@ final class _ThrowingAgent extends Agent {
   @override
   Future<void> prompt(dynamic input) async {
     throw StateError('provider exploded');
+  }
+}
+
+/// An agent whose turn ends only when the CLI aborts it, recording the abort.
+final class _CancellableAgent extends Agent {
+  _CancellableAgent()
+    : super(streamFn: (context, config) => const Stream<AgentEvent>.empty());
+
+  final Completer<void> prompted = Completer<void>();
+  final Completer<void> stopped = Completer<void>();
+  int aborts = 0;
+
+  @override
+  void abort() {
+    aborts++;
+    if (!stopped.isCompleted) stopped.complete();
+    super.abort();
+  }
+
+  @override
+  Future<void> prompt(dynamic input) {
+    if (!prompted.isCompleted) prompted.complete();
+    return stopped.future;
   }
 }
 
@@ -272,6 +296,177 @@ void main() {
         ZfaAgentExitCodes.sessionLock,
       );
     });
+  });
+
+  group('CLI flag validation', () {
+    Future<List<Object>> invoke(List<String> args) async {
+      final out = StringBuffer();
+      final err = StringBuffer();
+      final code = await cli.runZfaAgentCli(
+        args,
+        host: cli.ZfaAgentCliHost(
+          agentFactory: (_) => throw StateError('must not build an agent'),
+          out: out.write,
+          err: err.write,
+          lockDirectory: tempDir.path,
+        ),
+      );
+      return <Object>[code, out.toString(), err.toString()];
+    }
+
+    test('an unknown flag is a usage error, per subcommand', () async {
+      for (final args in <List<String>>[
+        <String>['run', '--prompt', 'hello', '--propmt', 'typo'],
+        <String>['serve', '--token', 't', '--count', '1'],
+        <String>['attach', '--port', '1', '--prompt', 'hello'],
+        <String>['--bogus=x'],
+      ]) {
+        final result = await invoke(args);
+        expect(result[0], ZfaAgentExitCodes.usage, reason: '$args');
+        expect(result[2], contains('unknown flag'), reason: '$args');
+      }
+    });
+
+    test('--allow-remote=false keeps the remote bind refused', () async {
+      final result = await invoke(<String>[
+        'serve',
+        '--token',
+        't',
+        '--host',
+        '0.0.0.0',
+        '--allow-remote=false',
+      ]);
+      expect(result[0], ZfaAgentExitCodes.usage);
+      expect(result[2], contains('cleartext'));
+    });
+
+    test('--allow-remote false (space form) is not read as true', () async {
+      final result = await invoke(<String>[
+        'serve',
+        '--token',
+        't',
+        '--host',
+        '0.0.0.0',
+        '--allow-remote',
+        'false',
+      ]);
+      expect(result[0], ZfaAgentExitCodes.usage);
+      expect(result[2], contains('cleartext'));
+    });
+
+    test('--h is the boolean short form of --help', () async {
+      final result = await invoke(<String>['--h']);
+      expect(result[0], ZfaAgentExitCodes.success);
+      expect(result[1], contains('Usage: zrf'));
+    });
+
+    test('a non-boolean --allow-remote value is a usage error', () async {
+      final result = await invoke(<String>[
+        'serve',
+        '--token',
+        't',
+        '--allow-remote=maybe',
+      ]);
+      expect(result[0], ZfaAgentExitCodes.usage);
+      expect(result[2], contains('expects true or false'));
+    });
+
+    test('integer flags validate their range', () async {
+      for (final (args, message) in <(List<String>, String)>[
+        (<String>['serve', '--token', 't', '--port', '65536'], '--port'),
+        (<String>['serve', '--token', 't', '--port', '-1'], '--port'),
+        (
+          <String>['serve', '--token', 't', '--max-clients', '0'],
+          '--max-clients',
+        ),
+        (<String>['attach', '--port', '1', '--count', '0'], '--count'),
+        (<String>['attach', '--port', '65536'], '--port'),
+        // Port 0 is bind-only: an attach client cannot target it.
+        (
+          <String>['attach', '--port', '0', '--token', 't'],
+          '--port must be at least 1',
+        ),
+      ]) {
+        final result = await invoke(args);
+        expect(result[0], ZfaAgentExitCodes.usage, reason: '$args');
+        expect(result[2], contains(message), reason: '$args');
+      }
+    });
+
+    test('a shutdown request aborts the run and releases the lock', () async {
+      final shutdown = Completer<void>();
+      final agent = _CancellableAgent();
+      final host = cli.ZfaAgentCliHost(
+        agentFactory: (_) => agent,
+        shutdownSignal: () => shutdown.future,
+        lockDirectory: tempDir.path,
+      );
+      final run = cli.runZfaAgentCli(<String>[
+        'run',
+        '--prompt',
+        'long',
+        '--session',
+        'cancel-me',
+      ], host: host);
+      await agent.prompted.future;
+
+      // The session lock is held while the run is in flight.
+      await expectLater(
+        AgentSessionLock.acquire('cancel-me', directory: tempDir.path),
+        throwsA(isA<AgentSessionLockException>()),
+      );
+
+      shutdown.complete();
+      // An interrupted run did not complete: it reports the cancelled status.
+      expect(await run, ZfaAgentExitCodes.cancelled);
+      expect(agent.aborts, 1);
+
+      final released = await AgentSessionLock.acquire(
+        'cancel-me',
+        directory: tempDir.path,
+      );
+      await released.release();
+    });
+  });
+
+  group('shutdown signals', () {
+    test('SIGTERM is watched only where the platform delivers it', () {
+      expect(cli.shutdownSignals(isWindows: true), <ProcessSignal>[
+        ProcessSignal.sigint,
+      ]);
+      expect(cli.shutdownSignals(isWindows: false), <ProcessSignal>[
+        ProcessSignal.sigint,
+        ProcessSignal.sigterm,
+      ]);
+    });
+
+    test('a completed run lets the process exit', () async {
+      // The default watcher opens signal subscriptions; main returning with
+      // them still live keeps the isolate alive. The fixture runs a turn
+      // that completes at once and returns from main, so only the process
+      // exit tells the watcher was cancelled.
+      final process = await Process.start(Platform.resolvedExecutable, <String>[
+        'run',
+        'test/cli/run_exit_fixture.dart',
+      ]);
+      final stdoutText = process.stdout.transform(utf8.decoder).join();
+      final stderrText = process.stderr.transform(utf8.decoder).join();
+      final code = await process.exitCode.timeout(
+        const Duration(minutes: 2),
+        onTimeout: () {
+          process.kill(ProcessSignal.sigkill);
+          return -1;
+        },
+      );
+      expect(
+        code,
+        0,
+        reason:
+            'a completed run must let the process exit\n'
+            'stdout: ${await stdoutText}\n'
+            'stderr: ${await stderrText}',
+      );
+    }, timeout: const Timeout(Duration(minutes: 3)));
   });
 
   group('modelFromEnvironment', () {

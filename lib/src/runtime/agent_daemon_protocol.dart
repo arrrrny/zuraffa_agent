@@ -29,6 +29,12 @@ abstract final class ZfaAgentExitCodes {
 
   /// The session is already owned by another process (or daemon).
   static const int sessionLock = 4;
+
+  /// The command was interrupted by a shutdown request before it completed.
+  ///
+  /// The conventional interrupted status (128 + SIGINT), so automation can
+  /// tell an aborted run from a completed one.
+  static const int cancelled = 130;
 }
 
 /// A daemon-level protocol or lifecycle failure.

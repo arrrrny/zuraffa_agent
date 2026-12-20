@@ -102,28 +102,36 @@ void main() {
     File pubspec(String contents) =>
         File('${dir.path}/pubspec.yaml')..writeAsStringSync(contents);
 
-    test('reads this package version', () {
+    test('reads this package version', () async {
       expect(
-        cli.versionFromPubspec(
+        await cli.versionFromPubspec(
           pubspec('name: zuraffa_agent\nversion: 1.2.3\n'),
         ),
         '1.2.3',
       );
     });
 
-    test('ignores a stray pubspec of another package', () {
+    test('ignores a stray pubspec of another package', () async {
       expect(
-        cli.versionFromPubspec(pubspec('name: someone_else\nversion: 9.9.9\n')),
+        await cli.versionFromPubspec(
+          pubspec('name: someone_else\nversion: 9.9.9\n'),
+        ),
         isNull,
       );
     });
 
-    test('answers null when the version line is missing', () {
-      expect(cli.versionFromPubspec(pubspec('name: zuraffa_agent\n')), isNull);
+    test('answers null when the version line is missing', () async {
+      expect(
+        await cli.versionFromPubspec(pubspec('name: zuraffa_agent\n')),
+        isNull,
+      );
     });
 
-    test('answers null when the pubspec does not exist', () {
-      expect(cli.versionFromPubspec(File('${dir.path}/absent.yaml')), isNull);
+    test('answers null when the pubspec does not exist', () async {
+      expect(
+        await cli.versionFromPubspec(File('${dir.path}/absent.yaml')),
+        isNull,
+      );
     });
   });
 }

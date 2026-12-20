@@ -3080,6 +3080,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
     text (constructor: UserMessage Function(String))
     content (getter: List<ContentBlock>)
   ZfaAgentExitCodes (class extends Object, abstract, final):
+    cancelled (static const getter: int = 130)
     drift (static const getter: int = 3)
     failure (static const getter: int = 1)
     sessionLock (static const getter: int = 4)
