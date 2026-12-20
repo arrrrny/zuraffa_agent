@@ -8,11 +8,14 @@ final class AgentSessionDocument
   const AgentSessionDocument.fromTrusted({
     required this.id,
     required this.totalCostUsd,
+    required this.runPhase,
   });
 
   final String id;
 
   final double totalCostUsd;
+
+  final AgentRunPhase runPhase;
 
   static const AgentSessionDocumentLenses lenses = AgentSessionDocumentLenses();
 
@@ -23,6 +26,8 @@ final class AgentSessionDocument
 
   static const String totalCostUsdPointer = '/totalCostUsd';
 
+  static const String runPhasePointer = '/runPhase';
+
   AgentSessionDocumentCopyWith get copyWith =>
       _AgentSessionDocumentCopyWith(this);
 
@@ -31,15 +36,16 @@ final class AgentSessionDocument
     if (identical(this, other)) return true;
     return other is AgentSessionDocument &&
         this.id == other.id &&
-        this.totalCostUsd == other.totalCostUsd;
+        this.totalCostUsd == other.totalCostUsd &&
+        this.runPhase == other.runPhase;
   }
 
   @override
-  int get hashCode => Object.hashAll([id, totalCostUsd]);
+  int get hashCode => Object.hashAll([id, totalCostUsd, runPhase]);
 
   @override
   String toString() =>
-      'AgentSessionDocument(id: ${id}, totalCostUsd: ${totalCostUsd})';
+      'AgentSessionDocument(id: ${id}, totalCostUsd: ${totalCostUsd}, runPhase: ${runPhase})';
 
   String get principalKey => id;
 
@@ -89,7 +95,7 @@ final class AgentSessionDocument
     }
     if (mode == ZorphyWireMode.strict) {
       for (final key in rawMap.keys) {
-        if (!<String>{'id', 'totalCostUsd'}.contains(key)) {
+        if (!<String>{'id', 'totalCostUsd', 'runPhase'}.contains(key)) {
           violations.add(
             FieldViolation(
               path: '/${ZorphyPatchWire.pointerToken(key)}',
@@ -109,6 +115,28 @@ final class AgentSessionDocument
       totalCostUsdPointer,
       violations,
     );
+    final Object? raw_runPhase = rawMap['runPhase'];
+    AgentRunPhase? _runPhase;
+    final map_runPhase = _boundaryObject(
+      raw_runPhase,
+      runPhasePointer,
+      violations,
+    );
+    if (map_runPhase != null) {
+      AgentRunPhase.fromWire(
+        map_runPhase,
+        mode: mode,
+        depth: depth + 1,
+        maxDepth: maxDepth,
+      ).fold(
+        (value) {
+          _runPhase = value;
+        },
+        (error) => violations.addAll(
+          _boundaryPrefix(error.violations, runPhasePointer),
+        ),
+      );
+    }
     if (violations.isNotEmpty) {
       return BoundaryErr<AgentSessionDocument>(
         targetType: 'AgentSessionDocument',
@@ -116,7 +144,11 @@ final class AgentSessionDocument
       );
     }
     return BoundaryOk<AgentSessionDocument>(
-      AgentSessionDocument.fromTrusted(id: _id!, totalCostUsd: _totalCostUsd!),
+      AgentSessionDocument.fromTrusted(
+        id: _id!,
+        totalCostUsd: _totalCostUsd!,
+        runPhase: _runPhase!,
+      ),
     );
   }
 
@@ -129,6 +161,10 @@ final class AgentSessionDocument
     final map = <String, Object?>{};
     map['id'] = this.id;
     map['totalCostUsd'] = this.totalCostUsd;
+    map['runPhase'] = this.runPhase.toWire(
+      depth: depth + 1,
+      maxDepth: maxDepth,
+    );
     return map;
   }
 
@@ -151,6 +187,19 @@ final class AgentSessionDocument
   static ZorphyLens<AgentSessionDocument, Object?>? resolvePath(
     String pointer,
   ) {
+    final separator = pointer.indexOf('/', 1);
+    if (separator > 0) {
+      final remainder = pointer.substring(separator);
+      if (pointer.startsWith('/runPhase/')) {
+        final nested = AgentRunPhase.resolvePath(remainder);
+        if (nested == null) return null;
+        return ZorphyLens<AgentSessionDocument, AgentRunPhase>(
+          path: runPhasePointer,
+          get: (root) => root.runPhase,
+          set: (root, value) => root.copyWith(runPhase: value as AgentRunPhase),
+        ).then(nested);
+      }
+    }
     return switch (pointer) {
       idPointer => ZorphyLens<AgentSessionDocument, Object?>(
         path: idPointer,
@@ -162,13 +211,22 @@ final class AgentSessionDocument
         get: (root) => root.totalCostUsd,
         set: (root, value) => root.copyWith(totalCostUsd: value as double),
       ),
+      runPhasePointer => ZorphyLens<AgentSessionDocument, Object?>(
+        path: runPhasePointer,
+        get: (root) => root.runPhase,
+        set: (root, value) => root.copyWith(runPhase: value as AgentRunPhase),
+      ),
       _ => null,
     };
   }
 }
 
 abstract interface class AgentSessionDocumentCopyWith {
-  AgentSessionDocument call({String? id, double? totalCostUsd});
+  AgentSessionDocument call({
+    String? id,
+    double? totalCostUsd,
+    AgentRunPhase? runPhase,
+  });
 }
 
 final class _AgentSessionDocumentCopyWith
@@ -178,13 +236,18 @@ final class _AgentSessionDocumentCopyWith
   final AgentSessionDocument _value;
 
   @override
-  AgentSessionDocument call({Object? id, Object? totalCostUsd}) {
+  AgentSessionDocument call({
+    Object? id,
+    Object? totalCostUsd,
+    Object? runPhase,
+  }) {
     _value;
     return AgentSessionDocument.fromTrusted(
       id: id == null ? _value.id : id as String,
       totalCostUsd: totalCostUsd == null
           ? _value.totalCostUsd
           : totalCostUsd as double,
+      runPhase: runPhase == null ? _value.runPhase : runPhase as AgentRunPhase,
     );
   }
 }
@@ -194,17 +257,22 @@ final class AgentSessionDocumentPatch
   AgentSessionDocumentPatch({
     PatchValue<String> id = const PatchValue.unchanged(),
     PatchValue<double> totalCostUsd = const PatchValue.unchanged(),
+    PatchValue<AgentRunPhase> runPhase = const PatchValue.unchanged(),
   }) : id = id,
-       totalCostUsd = totalCostUsd;
+       totalCostUsd = totalCostUsd,
+       runPhase = runPhase;
 
   final PatchValue<String> id;
 
   final PatchValue<double> totalCostUsd;
 
+  final PatchValue<AgentRunPhase> runPhase;
+
   AgentSessionDocumentPatch withId(String value) {
     return AgentSessionDocumentPatch(
       id: PatchValue.set(value),
       totalCostUsd: this.totalCostUsd,
+      runPhase: this.runPhase,
     );
   }
 
@@ -212,12 +280,21 @@ final class AgentSessionDocumentPatch
     return AgentSessionDocumentPatch(
       id: this.id,
       totalCostUsd: PatchValue.set(value),
+      runPhase: this.runPhase,
+    );
+  }
+
+  AgentSessionDocumentPatch withRunPhase(AgentRunPhase value) {
+    return AgentSessionDocumentPatch(
+      id: this.id,
+      totalCostUsd: this.totalCostUsd,
+      runPhase: PatchValue.set(value),
     );
   }
 
   @override
   bool get isEmpty {
-    return id.isUnchanged && totalCostUsd.isUnchanged;
+    return id.isUnchanged && totalCostUsd.isUnchanged && runPhase.isUnchanged;
   }
 
   @override
@@ -242,6 +319,13 @@ final class AgentSessionDocumentPatch
             : '${AgentSessionDocument.totalCostUsdPointer}$pointer',
       );
     }
+    for (final pointer in this.runPhase.changedPaths) {
+      paths.add(
+        pointer.isEmpty
+            ? AgentSessionDocument.runPhasePointer
+            : '${AgentSessionDocument.runPhasePointer}$pointer',
+      );
+    }
     return paths;
   }
 
@@ -253,6 +337,9 @@ final class AgentSessionDocumentPatch
       totalCostUsd: this.totalCostUsd.isUnchanged
           ? target.totalCostUsd
           : this.totalCostUsd.valueOrNull,
+      runPhase: this.runPhase.isUnchanged
+          ? target.runPhase
+          : this.runPhase.valueOrNull,
     );
   }
 
@@ -272,6 +359,7 @@ final class AgentSessionDocumentPatch
       totalCostUsd: next.totalCostUsd.isUnchanged
           ? this.totalCostUsd
           : next.totalCostUsd,
+      runPhase: next.runPhase.isUnchanged ? this.runPhase : next.runPhase,
     );
   }
 
@@ -284,6 +372,9 @@ final class AgentSessionDocumentPatch
       totalCostUsd: this.totalCostUsd.isUnchanged
           ? const PatchValue.unchanged()
           : PatchValue.set(before.totalCostUsd),
+      runPhase: this.runPhase.isUnchanged
+          ? const PatchValue.unchanged()
+          : PatchValue.set(before.runPhase),
     );
   }
 
@@ -293,6 +384,8 @@ final class AgentSessionDocumentPatch
     if (this.id.isSet) wire['id'] = this.id.valueOrNull;
     if (this.totalCostUsd.isSet)
       wire['totalCostUsd'] = this.totalCostUsd.valueOrNull;
+    if (this.runPhase.isSet)
+      wire['runPhase'] = this.runPhase.valueOrNull?.toWire();
     return wire;
   }
 
@@ -316,9 +409,13 @@ final class AgentSessionDocumentPatch
     final patch_totalCostUsd = previous.totalCostUsd != next.totalCostUsd
         ? PatchValue<double>.set(next.totalCostUsd)
         : const PatchValue<double>.unchanged();
+    final patch_runPhase = previous.runPhase != next.runPhase
+        ? PatchValue<AgentRunPhase>.set(next.runPhase)
+        : const PatchValue<AgentRunPhase>.unchanged();
     return AgentSessionDocumentPatch(
       id: patch_id,
       totalCostUsd: patch_totalCostUsd,
+      runPhase: patch_runPhase,
     );
   }
 
@@ -362,6 +459,38 @@ final class AgentSessionDocumentPatch
             : PatchValue<double>.set(totalCostUsdDecoded);
       })();
     }
+    PatchValue<AgentRunPhase>? runPhaseValue;
+    if (ops != null && ops.containsKey('runPhase')) {
+      final Object? rawValue = ZorphyPatchWire.fieldValue(
+        ops['runPhase'],
+        '$prefix/runPhase',
+        violations,
+      );
+      runPhaseValue = (() {
+        final runPhaseDecoded = (() {
+          final map = ZorphyPatchWire.asObject(
+            rawValue,
+            '$prefix/runPhase',
+            violations,
+          );
+          return map == null
+              ? null
+              : AgentRunPhase.fromWire(map)
+                    .fold<AgentRunPhase?>((decoded) => decoded, (error) {
+                      violations.addAll(
+                        ZorphyPatchWire.prefix(
+                          error.violations,
+                          '$prefix/runPhase',
+                        ),
+                      );
+                      return null;
+                    });
+        })();
+        return runPhaseDecoded == null
+            ? null
+            : PatchValue<AgentRunPhase>.set(runPhaseDecoded);
+      })();
+    }
     if (violations.isNotEmpty) {
       return BoundaryErr<AgentSessionDocumentPatch>(
         targetType: 'AgentSessionDocumentPatch',
@@ -372,6 +501,7 @@ final class AgentSessionDocumentPatch
       AgentSessionDocumentPatch(
         id: idValue ?? const PatchValue<String>.unchanged(),
         totalCostUsd: totalCostUsdValue ?? const PatchValue<double>.unchanged(),
+        runPhase: runPhaseValue ?? const PatchValue<AgentRunPhase>.unchanged(),
       ),
     );
   }
@@ -381,9 +511,15 @@ class AgentSessionDocumentMockData {
   AgentSessionDocumentMockData._();
 
   static AgentSessionDocument single({int seed = 0, int depth = 0}) {
+    if (depth > 8) {
+      throw UnsupportedError(
+        'AgentSessionDocumentMockData cannot seed a cyclic contract graph: the nested chain is deeper than 8 levels',
+      );
+    }
     return AgentSessionDocument.fromTrusted(
       id: 'id-${seed}',
       totalCostUsd: (seed % 97 + 317).toDouble() + 0.5,
+      runPhase: AgentRunPhaseMockData.single(seed: seed, depth: depth + 1),
     );
   }
 
@@ -406,6 +542,7 @@ class AgentSessionDocumentMockData {
     var patch = AgentSessionDocumentPatch();
     patch = patch.withId('id-${0}');
     patch = patch.withTotalCostUsd((0 % 97 + 317).toDouble() + 0.5);
+    patch = patch.withRunPhase(AgentRunPhaseMockData.single(seed: 0, depth: 1));
     return patch;
   }
 }
@@ -424,6 +561,7 @@ class AgentSessionDocumentWireFixtures {
     maps.add(Map<String, Object?>.of(base)..['id'] = 12345);
     maps.add(Map<String, Object?>.of(base)..remove('totalCostUsd'));
     maps.add(Map<String, Object?>.of(base)..['totalCostUsd'] = 'not-a-number');
+    maps.add(Map<String, Object?>.of(base)..remove('runPhase'));
     return maps;
   }
 }
@@ -435,12 +573,44 @@ String _boundaryDescribe(Object? value) {
   return '${value.runtimeType} ("$clipped")';
 }
 
+List<FieldViolation> _boundaryPrefix(
+  List<FieldViolation> violations,
+  String path,
+) {
+  return violations
+      .map(
+        (violation) => FieldViolation(
+          path: path + violation.path,
+          expected: violation.expected,
+          actual: violation.actual,
+          code: violation.code,
+        ),
+      )
+      .toList();
+}
+
 T? _boundaryAs<T>(Object? value, String path, List<FieldViolation> violations) {
   if (value is T) return value;
   violations.add(
     FieldViolation(
       path: path,
       expected: '$T',
+      actual: _boundaryDescribe(value),
+    ),
+  );
+  return null;
+}
+
+Map<String, Object?>? _boundaryObject(
+  Object? value,
+  String path,
+  List<FieldViolation> violations,
+) {
+  if (value is Map<String, Object?>) return value;
+  violations.add(
+    FieldViolation(
+      path: path,
+      expected: 'Map<String, Object?>',
       actual: _boundaryDescribe(value),
     ),
   );
@@ -497,6 +667,20 @@ final class AgentSessionDocumentLenses {
     AgentSessionDocument root,
     double value,
   ) => root.copyWith(totalCostUsd: value);
+
+  ZorphyLens<AgentSessionDocument, AgentRunPhase> get runPhase =>
+      const ZorphyLens<AgentSessionDocument, AgentRunPhase>(
+        path: AgentSessionDocument.runPhasePointer,
+        get: _getRunPhase,
+        set: _setRunPhase,
+      );
+
+  static AgentRunPhase _getRunPhase(AgentSessionDocument root) => root.runPhase;
+
+  static AgentSessionDocument _setRunPhase(
+    AgentSessionDocument root,
+    AgentRunPhase value,
+  ) => root.copyWith(runPhase: value);
 }
 
 /// Typed field descriptors over [AgentSessionDocument] — one
@@ -525,8 +709,21 @@ abstract final class AgentSessionDocumentFields {
         set: _setTotalCostUsd,
       );
 
+  static const ZorphyField<AgentSessionDocument, AgentRunPhase> runPhase =
+      ZorphyField<AgentSessionDocument, AgentRunPhase>(
+        name: 'runPhase',
+        jsonKey: 'runPhase',
+        pointer: AgentSessionDocument.runPhasePointer,
+        get: _getRunPhase,
+        set: _setRunPhase,
+      );
+
   static final List<ZorphyField<AgentSessionDocument, Object?>> all =
-      List.unmodifiable([id.asObject, totalCostUsd.asObject]);
+      List.unmodifiable([
+        id.asObject,
+        totalCostUsd.asObject,
+        runPhase.asObject,
+      ]);
 
   static String _getId(AgentSessionDocument root) => root.id;
 
@@ -540,6 +737,13 @@ abstract final class AgentSessionDocumentFields {
     AgentSessionDocument root,
     double value,
   ) => root.copyWith(totalCostUsd: value);
+
+  static AgentRunPhase _getRunPhase(AgentSessionDocument root) => root.runPhase;
+
+  static AgentSessionDocument _setRunPhase(
+    AgentSessionDocument root,
+    AgentRunPhase value,
+  ) => root.copyWith(runPhase: value);
 }
 
 /// The reflection-free descriptor for [AgentSessionDocument] (issue #251).
@@ -638,6 +842,11 @@ final class _AgentSessionDocumentDescriptor
         'totalCostUsd',
         (entity) => entity.totalCostUsd,
         (entity, value) => entity.copyWith(totalCostUsd: value as double),
+      ),
+      Field<AgentSessionDocument, Object?>(
+        'runPhase',
+        (entity) => entity.runPhase,
+        (entity, value) => entity.copyWith(runPhase: value as AgentRunPhase),
       ),
     ];
   }

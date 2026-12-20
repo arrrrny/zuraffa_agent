@@ -271,6 +271,7 @@ void main() {
       workspace.document = AgentSessionDocument.fromTrusted(
         id: '{id}',
         totalCostUsd: 2.5,
+        runPhase: AgentRunPhase.fromTrusted(id: 'run', streamingText: ''),
       );
       workspace.store.upsert(
         AgentSessionDocument.descriptor,
