@@ -148,6 +148,19 @@ final class AgentRunAborted extends AgentIsolateEvent {
   final Object? reason;
 }
 
+/// A worker command (steer / follow-up / abort) threw synchronously.
+///
+/// This is a command-level report, not a run outcome: the pi run keeps
+/// executing and settles through its own terminal event ([AgentRunCompleted],
+/// [AgentRunAborted] or [AgentRunFailed]).
+final class AgentCommandFailed extends AgentIsolateEvent {
+  /// Creates a command-failed report.
+  const AgentCommandFailed(this.message);
+
+  /// The error text the command threw.
+  final String message;
+}
+
 /// The worker stopped and released its resources.
 final class AgentWorkerStopped extends AgentIsolateEvent {
   /// Creates a worker-stopped event.
@@ -309,6 +322,12 @@ final class AgentIsolateWorker {
     // patch relative to what the host replica actually holds. Diffing from a
     // zeroed seed instead never clears fields the resumed row carries but the
     // fresh document leaves unset, so the two replicas diverge.
+    //
+    // This baseline is only as good as the store it reads: the daemon builds
+    // its worker store fresh in AgentDaemonServer.start(), so a resumed row
+    // that lives only on the client replica is not seen there and the first
+    // patch still diffs from the seed. Hydrating the worker store is what
+    // extends this fix to the daemon path.
     _lastSession =
         _store.read(AgentSessionDocument.descriptor, sessionId) ??
         _seedDocument();
@@ -337,6 +356,11 @@ final class AgentIsolateWorker {
   Future<void> prompt(Object input) {
     _abortRequested = false;
     _abortReason = null;
+    // A tail failure recorded between runs (a coalesced frame broadcast after
+    // the previous run's terminal event) belongs to that run, not this one:
+    // clearing it here keeps the next terminal event from blaming a healthy
+    // run for an earlier send failure.
+    _tailFailure = null;
     final run = _run = _prompt(input);
     return run.whenComplete(() {
       if (identical(_run, run)) _run = null;
@@ -452,11 +476,17 @@ final class AgentIsolateWorker {
   /// Runs [action], reporting a synchronous throw to the host instead of
   /// letting it escape the command listener and become an uncaught error in
   /// the worker isolate.
+  ///
+  /// The report is [AgentCommandFailed], never [AgentRunFailed]: both the host
+  /// and the daemon treat the latter as terminal for the active run, so a
+  /// steer/follow-up/abort throw would complete the caller's prompt with a
+  /// failure while pi keeps executing (and reject the next prompt with "a pi
+  /// run is already active"). A command error is not a run outcome.
   void _guard(void Function() action) {
     try {
       action();
     } on Object catch (error) {
-      _control?.send(AgentRunFailed(error.toString()));
+      _control?.send(AgentCommandFailed(error.toString()));
     }
   }
 

@@ -490,6 +490,10 @@ final class AgentIsolateHost {
         _failRun(AppFailure.unexpected(message: message));
       case AgentRunAborted():
         _settleRun();
+      case AgentCommandFailed():
+        // A command-level error (steer/follow-up/abort) is not a run outcome:
+        // the run keeps executing and settles through its own terminal event.
+        break;
       case AgentWorkerStopped():
         if (!_stopped.isCompleted) _stopped.complete();
     }

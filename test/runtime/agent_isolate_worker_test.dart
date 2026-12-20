@@ -702,13 +702,17 @@ void main() {
       await pumpEventQueue();
 
       final messages = events
-          .whereType<AgentRunFailed>()
+          .whereType<AgentCommandFailed>()
           .map((event) => event.message)
           .toList();
       expect(messages, hasLength(3));
       expect(messages[0], contains('steer failed'));
       expect(messages[1], contains('follow-up failed'));
       expect(messages[2], contains('abort failed'));
+      // A command error is not a run outcome: the host and the daemon treat
+      // AgentRunFailed as terminal for the active run, so it must never be
+      // sent for a steer/follow-up/abort throw while pi keeps executing.
+      expect(events.whereType<AgentRunFailed>(), isEmpty);
 
       // The listener survived every throw: a later command still works.
       commands!.send(const AgentPatchAck());
@@ -719,6 +723,72 @@ void main() {
       toolIn.close();
     },
   );
+
+  test('a tail failure recorded between runs is not blamed on the next run', () async {
+    final controller = StreamController<AgentEvent>.broadcast();
+    final agent = Agent(streamFn: (context, config) => controller.stream);
+    final control = ReceivePort();
+    final events = <AgentIsolateEvent>[];
+    control.listen((event) {
+      if (event is AgentIsolateEvent) events.add(event);
+    });
+    final sessionIn = ReceivePort();
+    final toolIn = ReceivePort();
+    final frames = <void Function()>[];
+    final worker = AgentIsolateWorker(
+      agent: agent,
+      store: _store(),
+      sessionId: _sessionId,
+      workingDirectory: '/work',
+      modelId: 'test-model',
+      providerId: 'test-provider',
+      scheduler: (delay, onFrame) {
+        frames.add(onFrame);
+        return () => frames.remove(onFrame);
+      },
+    );
+    worker.start(
+      AgentIsolateBootstrap(
+        control: control.sendPort,
+        // Every session frame fails at the transport.
+        sessionPatches: _ThrowingSendPort(),
+        toolPatches: toolIn.sendPort,
+      ),
+    );
+    await pumpEventQueue();
+
+    // Run 1 projects one session change into a coalesced frame, held back by
+    // the scheduler; its AgentEnd broadcast sees the unchanged store, so the
+    // run settles cleanly.
+    final run1 = worker.prompt('one');
+    await pumpEventQueue();
+    controller.add(MessageUpdate(message: _assistant([TextBlock('x')])));
+    await pumpEventQueue();
+    await controller.close();
+    await run1;
+    await pumpEventQueue();
+    expect(events.whereType<AgentRunCompleted>(), hasLength(1));
+
+    // The held frame broadcasts after run 1 settled: its send failure is
+    // recorded between runs.
+    final pending = List<void Function()>.of(frames);
+    frames.clear();
+    for (final frame in pending) {
+      frame();
+    }
+    await pumpEventQueue();
+
+    // Run 2 must settle normally, not inherit run 1's late send failure.
+    await worker.prompt('two');
+    await pumpEventQueue();
+    expect(events.whereType<AgentRunCompleted>(), hasLength(2));
+    expect(events.whereType<AgentRunFailed>(), isEmpty);
+
+    await worker.stop();
+    control.close();
+    sessionIn.close();
+    toolIn.close();
+  });
 
   test(
     'prompt() rejects an already-cancelled context without dispatching',

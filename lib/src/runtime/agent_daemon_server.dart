@@ -369,6 +369,9 @@ final class AgentDaemonServer {
         _failRun(
           AppFailure.cancelled(message: reason?.toString() ?? 'run aborted'),
         );
+      case AgentCommandFailed(:final message):
+        // Command-level only: the run keeps executing and settles itself.
+        _log('command failed: $message');
       case AgentWorkerStopped():
         break;
     }
