@@ -88,14 +88,20 @@ abstract final class BuiltinPiUseCaseTools {
         description: 'Read a file from the workspace.',
         required: const ['path'],
         fields: {
-          'path': _FieldCheck(_stringSchema('The file path.')),
+          'path': _FieldCheck(
+            _stringSchema('The file path.'),
+            nonEmpty: true,
+            rejectNul: true,
+          ),
           'offset': _FieldCheck(
             _integerSchema('The 1-based line to start at.'),
             optional: true,
+            min: 1,
           ),
           'limit': _FieldCheck(
             _integerSchema('The maximum number of lines to read.'),
             optional: true,
+            min: 1,
           ),
         },
       ),
@@ -105,7 +111,11 @@ abstract final class BuiltinPiUseCaseTools {
         required: const ['path', 'content'],
         riskTier: RiskTier.high,
         fields: {
-          'path': _FieldCheck(_stringSchema('The file path.')),
+          'path': _FieldCheck(
+            _stringSchema('The file path.'),
+            nonEmpty: true,
+            rejectNul: true,
+          ),
           'content': _FieldCheck(_stringSchema('The full file content.')),
         },
       ),
@@ -115,7 +125,11 @@ abstract final class BuiltinPiUseCaseTools {
         required: const ['path', 'oldString', 'newString'],
         riskTier: RiskTier.high,
         fields: {
-          'path': _FieldCheck(_stringSchema('The file path.')),
+          'path': _FieldCheck(
+            _stringSchema('The file path.'),
+            nonEmpty: true,
+            rejectNul: true,
+          ),
           'oldString': _FieldCheck(_stringSchema('The text to replace.')),
           'newString': _FieldCheck(_stringSchema('The replacement.')),
         },
@@ -126,10 +140,15 @@ abstract final class BuiltinPiUseCaseTools {
         required: const ['command'],
         riskTier: RiskTier.critical,
         fields: {
-          'command': _FieldCheck(_stringSchema('The command to run.')),
+          'command': _FieldCheck(
+            _stringSchema('The command to run.'),
+            nonEmpty: true,
+            rejectNul: true,
+          ),
           'timeout': _FieldCheck(
             _integerSchema('The timeout in seconds.'),
             optional: true,
+            min: 1,
           ),
         },
       ),
@@ -207,20 +226,46 @@ Map<String, Object?> _integerSchema(String description) => {
 };
 
 final class _FieldCheck {
-  _FieldCheck(this.schema, {this.optional = false});
+  _FieldCheck(
+    this.schema, {
+    this.optional = false,
+    this.min,
+    this.nonEmpty = false,
+    this.rejectNul = false,
+  });
 
   final Map<String, Object?> schema;
   final bool optional;
 
-  String get expected => switch (schema['type']) {
-    'string' => 'String',
-    'integer' => 'int',
-    final type => '$type',
-  };
+  /// The inclusive lower bound of an integer field, or `null` for no bound.
+  final int? min;
+
+  /// Whether a string field must carry at least one character.
+  final bool nonEmpty;
+
+  /// Whether a string field must not contain a NUL byte.
+  final bool rejectNul;
+
+  String get expected {
+    final type = switch (schema['type']) {
+      'string' => 'String',
+      'integer' => 'int',
+      final other => '$other',
+    };
+    final constraints = [
+      if (min != null) '>= $min',
+      if (nonEmpty) 'non-empty',
+      if (rejectNul) 'without NUL',
+    ];
+    return constraints.isEmpty ? type : '$type (${constraints.join(', ')})';
+  }
 
   bool matches(Object value) => switch (schema['type']) {
-    'string' => value is String,
-    'integer' => value is int,
+    'string' =>
+      value is String &&
+          (!nonEmpty || value.isNotEmpty) &&
+          (!rejectNul || !value.contains('\u0000')),
+    'integer' => value is int && (min == null || value >= min!),
     _ => false,
   };
 }

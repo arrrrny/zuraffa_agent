@@ -23,8 +23,9 @@ import '../intents/agent_turn_intent.dart';
 ///
 /// The kernel [ZfaStreamUseCase] re-checks the context before every emission
 /// and on cancellation, so a cancelled turn ends with a typed error instead of
-/// emitting more. Cancelling the subscription aborts pi, so the turn does not
-/// keep running behind a closed stream.
+/// emitting more. A cancelled context also aborts pi directly, so a stalled
+/// stream that emits nothing is interrupted too; cancelling the subscription
+/// aborts pi as well. Events arriving after the stream closed are dropped.
 final class StreamAgentEventsUseCase
     extends ZfaStreamUseCase<PromptAgentIntent, AgentEvent> {
   /// Creates the use case over [agent].
@@ -47,9 +48,28 @@ final class StreamAgentEventsUseCase
       await controller.close();
     }
 
+    // The listener pi holds. Once this stream is closed (or the controller is),
+    // a late event is dropped instead of throwing into pi's emit loop.
+    void addEvent(AgentEvent event) {
+      if (closed || controller.isClosed) return;
+      controller.add(event);
+    }
+
+    // A cancelled context must reach pi even while its stream is silent: the
+    // kernel only checks cancellation between emissions, and a stalled
+    // provider stream emits nothing to check against. The callback holds the
+    // agent weakly and checks `closed`, so a long-lived token never retains a
+    // finished run.
+    final weakAgent = WeakReference<Agent>(agent);
+    void onContextCancelled() {
+      if (closed) return;
+      weakAgent.target?.abort();
+    }
+
     controller = StreamController<AgentEvent>(
       onListen: () {
-        unsubscribe = agent.subscribe(controller.add);
+        unawaited(ctx.cancellation.onCancel.then((_) => onContextCancelled()));
+        unsubscribe = agent.subscribe(addEvent);
         agent
             .prompt(intent.prompt)
             .then(
