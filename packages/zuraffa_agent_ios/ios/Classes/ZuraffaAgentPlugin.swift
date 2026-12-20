@@ -39,17 +39,29 @@ public class ZuraffaAgentPlugin: NSObject, FlutterPlugin {
   }
 
   private func secureWrite(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
-    guard let key = key(of: call), let value = call.arguments?["value"] as? String else {
+    guard let key = key(of: call),
+          let value = (call.arguments as? [String: Any])?["value"] as? String else {
       result(FlutterError(code: "badArgs", message: "missing key or value", details: nil))
       return
     }
     let data = value.data(using: .utf8)!
-    let query: [String: Any] = baseQuery(key: key)
-    SecItemDelete(query as CFDictionary)
-    var attributes = query
-    attributes[kSecValueData as String] = data
-    attributes[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-    let status = SecItemAdd(attributes as CFDictionary, nil)
+    let query = baseQuery(key: key)
+    // Atomic overwrite: update in place, and only add when the item is
+    // absent. Delete-then-add destroys the stored secret when the add fails.
+    // Accessibility rides the update too, so an item created by an older
+    // release is tightened to ThisDeviceOnly instead of staying migratable.
+    let attributesToUpdate: [String: Any] = [
+      kSecValueData as String: data,
+      kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+    ]
+    var status = SecItemUpdate(query as CFDictionary, attributesToUpdate as CFDictionary)
+    if status == errSecItemNotFound {
+      var attributes = query
+      attributes[kSecValueData as String] = data
+      // ThisDeviceOnly: the secret never rides a backup to another device.
+      attributes[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+      status = SecItemAdd(attributes as CFDictionary, nil)
+    }
     if status == errSecSuccess { result(nil) } else { result(flutterError(status)) }
   }
 
@@ -63,14 +75,21 @@ public class ZuraffaAgentPlugin: NSObject, FlutterPlugin {
     query[kSecMatchLimit as String] = kSecMatchLimitOne
     var item: CFTypeRef?
     let status = SecItemCopyMatching(query as CFDictionary, &item)
-    if status == errSecSuccess, let data = item as? Data,
-       let value = String(data: data, encoding: .utf8) {
-      result(value)
-    } else if status == errSecItemNotFound {
+    if status == errSecItemNotFound {
       result(nil)
-    } else {
-      result(flutterError(status))
+      return
     }
+    guard status == errSecSuccess, let data = item as? Data else {
+      result(flutterError(status))
+      return
+    }
+    guard let value = String(data: data, encoding: .utf8) else {
+      // Never report errSecSuccess (0) for undecodable bytes: it reads as a
+      // keychain failure without a cause. Corrupt data is its own error.
+      result(FlutterError(code: "secureStoreCorrupt", message: "stored value is not valid UTF-8", details: nil))
+      return
+    }
+    result(value)
   }
 
   private func secureDelete(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
@@ -82,10 +101,12 @@ public class ZuraffaAgentPlugin: NSObject, FlutterPlugin {
     if status == errSecSuccess || status == errSecItemNotFound { result(nil) } else { result(flutterError(status)) }
   }
 
+  /// Mirrors the platform interface's validateSecureStoreKey: non-empty,
+  /// trimmed (no leading/trailing whitespace, newlines included) and NUL-free.
   private func key(of call: FlutterMethodCall) -> String? {
-    let args = call.arguments as? [String: Any]
-    let key = args?["key"] as? String
-    guard let key, !key.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+    guard let args = call.arguments as? [String: Any], let key = args["key"] as? String else { return nil }
+    let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty, key == trimmed, !key.contains("\u{0000}") else { return nil }
     return key
   }
 
