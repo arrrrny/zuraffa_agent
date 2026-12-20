@@ -22,6 +22,22 @@ import 'package:zuraffa_core/zuraffa_core.dart';
 import '../../bin/zfa_agent.dart' as cli;
 import 'support/subq_e2e.dart';
 
+/// Attaches a control-role client: the only role allowed to send mutating
+/// command frames. A control client receives no patch stream, so the session
+/// decoder is a harmless placeholder.
+Future<AgentDaemonClient<AgentSessionDocument>> _attachControl({
+  required String host,
+  required int port,
+  required String token,
+}) => AgentDaemonClient.connect<AgentSessionDocument>(
+  host: host,
+  port: port,
+  token: token,
+  entity: AgentDaemonEntity.control,
+  decoder: decodeAgentSessionPatch,
+  emptyPatch: AgentSessionDocumentPatch.new,
+);
+
 void main() {
   final subq = resolveSubqE2eConfig();
   final skip = subq == null
@@ -168,12 +184,21 @@ void main() {
       );
       await client.ready;
       expect(client.protocol, agentDaemonProtocolVersion);
+      // Starting a turn mutates the agent: control-role work, while the
+      // session client above observes the projected patches.
+      final control = await _attachControl(
+        host: '127.0.0.1',
+        port: server.boundPort,
+        token: 'e2e-token',
+      );
+      await control.ready;
+      addTearDown(control.close);
 
       final changedPaths = <String>{};
       final subscription = client.patches.listen(
         (patch) => changedPaths.addAll(patch.changedPaths),
       );
-      client.prompt('Reply with exactly: DAEMON');
+      control.prompt('Reply with exactly: DAEMON');
       await waitUntil(
         () => changedPaths.contains('/turnCount'),
         timeout: const Duration(seconds: 90),

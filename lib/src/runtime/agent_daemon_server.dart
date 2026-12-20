@@ -149,6 +149,7 @@ final class AgentDaemonServer {
   final String _serverId = _randomId();
   final List<_DaemonClient> _clients = <_DaemonClient>[];
   Completer<void> _ready = Completer<void>();
+  int _startAttempt = 0;
   final Completer<void> _done = Completer<void>();
 
   ServerSocket? _server;
@@ -199,7 +200,13 @@ final class AgentDaemonServer {
       _control = control;
       _sessionIn = sessionIn;
       _toolIn = toolIn;
-      control.cast<AgentIsolateEvent>().listen(_onControl);
+      // Pin this attempt's identity and readiness gate: a late event from an
+      // abandoned attempt's worker must never complete the retry's gate.
+      final attempt = ++_startAttempt;
+      final ready = _ready;
+      control.cast<AgentIsolateEvent>().listen(
+        (event) => _onControl(event, attempt: attempt, ready: ready),
+      );
       sessionIn.listen(_onSessionFrame);
       toolIn.listen(_onToolFrame);
 
@@ -224,7 +231,7 @@ final class AgentDaemonServer {
       // Accept only once the store, the ports and the worker's command port
       // exist: a client that connects earlier would miss its snapshot or hit
       // a not-ready command path.
-      await _ready.future;
+      await ready.future;
       _server!.listen(
         _onAccept,
         onError: (Object error) => _log('accept error: $error'),
@@ -247,6 +254,9 @@ final class AgentDaemonServer {
   /// abandoned worker must not satisfy the next [start].
   Future<void> _abandonStart() async {
     _started = false;
+    // Invalidate the abandoned attempt before the first await: its worker may
+    // still deliver a late ready event while the rest of this method runs.
+    _startAttempt++;
     _ready = Completer<void>();
     _commands = null;
     for (final client in List<_DaemonClient>.of(_clients)) {
@@ -336,11 +346,19 @@ final class AgentDaemonServer {
     await _done.future;
   }
 
-  void _onControl(AgentIsolateEvent event) {
+  void _onControl(
+    AgentIsolateEvent event, {
+    required int attempt,
+    required Completer<void> ready,
+  }) {
+    // A late event from an abandoned attempt's worker is dropped: its command
+    // port is dead, and completing this attempt's gate with it would hand the
+    // retry a worker that no longer exists.
+    if (attempt != _startAttempt) return;
     switch (event) {
-      case final AgentIsolateReady ready:
-        _commands = ready.commands;
-        if (!_ready.isCompleted) _ready.complete();
+      case final AgentIsolateReady readyEvent:
+        _commands = readyEvent.commands;
+        if (!ready.isCompleted) ready.complete();
       case AgentRunStarted():
         break;
       case AgentRunCompleted():
