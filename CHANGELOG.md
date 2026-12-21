@@ -1,3 +1,12 @@
+## 8.0.0-dev.52 - 2026-12-21
+
+8.0.0-dev.52: last bare catch typed and the federated fleet raised to the 8.0.0-dev.52 line
+
+- **Typed catch in the supervisor runner** (issue #369): the turn-floor
+  hydration read now uses `on Object catch (_)`, so `lib/` carries zero
+  bare catches. The behavior is unchanged: a failed WAL read still clears the
+  memoized future and rethrows.
+
 ## 8.0.0-dev.47 - 2026-12-17
 
 8.0.0-dev.47: zorphy 3.9.6 line alignment
