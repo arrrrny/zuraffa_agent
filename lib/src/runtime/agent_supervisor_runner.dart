@@ -238,7 +238,7 @@ final class AgentSupervisorRunner {
   Future<void> _hydrateTurnFloor() async {
     try {
       await (_turnFloorHydration ??= _readTurnFloor());
-    } catch (_) {
+    } on Object catch (_) {
       // A transient WAL read failure (or a torn segment) must not poison
       // every later turn: the memo holds the failed future forever, so it is
       // cleared here and the next run() retries the read.
