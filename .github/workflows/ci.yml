@@ -19,17 +19,41 @@ permissions:
 
 jobs:
   dart:
-    uses: arrrrny/zuraffa_ci/.github/workflows/reusable-dart.yml@653458f21623ecd0094ec8b79be2f4713bc8b0ab
-    with:
-      manifest-profile: ecosystem-dart
-      test-concurrency: 2
+    # The shared reusable-dart gate sets up only the Dart SDK, but this root
+    # declares environment.flutter: pub publish rejects the endorsed
+    # flutter.plugin.platforms key without it, so `dart pub get` fails version
+    # solving on a Dart-only runner. Mirror that workflow's steps on the same
+    # pinned Flutter toolchain the pipeline uses. reusable-flutter is not an
+    # equivalent substitute: `flutter test` ignores dart_test.yaml's tag lanes.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
+      - name: Pub get
+        run: dart pub get --enforce-lockfile
+      - name: Analyze
+        run: dart analyze --fatal-infos
+      - name: Format
+        run: dart format --set-exit-if-changed .
+      - name: Manifest check
+        run: dart run zuraffa_ci:zci manifest-check --profile ecosystem-dart
+      - name: Test
+        run: dart test -j 2
 
   federated:
     # The federated-plugin profile (zuraffa_ci 1.1.0): the whole tree from the
     # repository root, so the app-facing package and the packages/ family are
     # in scope together. Its workspace job covers the root package only - the
     # packages/ workspace keeps its own pipeline job (pipeline.yml `federated`).
-    uses: arrrrny/zuraffa_ci/.github/workflows/reusable-federated-plugin.yml@96aefcbb40c859aafb86a997a6a018be511b0067
+    # Pinned at the Flutter-aware gate (zuraffa_ci#147): both jobs install the
+    # Flutter SDK before `dart pub get`, which the root's environment.flutter
+    # requires.
+    uses: arrrrny/zuraffa_ci/.github/workflows/reusable-federated-plugin.yml@38a59cf360fe0707c11de4d428e3c3a7c0cc2168
     with:
       test-concurrency: 2
 
