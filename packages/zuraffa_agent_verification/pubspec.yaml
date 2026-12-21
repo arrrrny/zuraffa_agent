@@ -4,7 +4,7 @@ description: >-
   integration tests (issue #278): the root package stays pure Dart, and the
   tests that need zuraffa_ui run here.
 publish_to: none
-version: 8.0.0-dev.52
+version: 8.0.0-dev.58
 
 environment:
   sdk: ^3.14.0
@@ -22,6 +22,6 @@ dev_dependencies:
   lints: ^6.1.0
   test: ^1.25.0
   zorphy_annotation: ^3.8.3
-  zuraffa: ^8.0.0-dev.51
+  zuraffa: ^8.0.0-dev.58
   zuraffa_ui: ^8.0.0-dev.51
 

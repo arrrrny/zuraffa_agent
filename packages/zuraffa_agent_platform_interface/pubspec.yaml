@@ -2,20 +2,21 @@ name: zuraffa_agent_platform_interface
 description: >-
   The platform contract of the zuraffa_agent federated plugin: a typed
   ZfaPlatformPort registry (zuraffa_core) every OS implementation binds into.
-version: 8.0.0-dev.52
+version: 8.0.0-dev.58
 homepage: https://zuraffa.com
 repository: https://github.com/arrrrny/zuraffa_agent
 resolution: workspace
 
 environment:
   sdk: ^3.14.0
+  flutter: ">=3.41.0"
 
 dependencies:
   # The Layer-1/2 kernel owns the platform-port contract this package
   # extends: ZfaPlatformPort, ZfaPlatformPortRegistry and the call guard
   # (arrrrny/zuraffa_core#362). This package is deliberately Flutter-free:
   # the MethodChannel transport lives in the OS implementation packages.
-  zuraffa_core: ^8.0.0-dev.51
+  zuraffa_core: ^8.0.0-dev.58
 
 dev_dependencies:
   lints: ^6.1.0

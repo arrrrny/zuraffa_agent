@@ -1,7 +1,3 @@
-## 8.0.0-dev.52 - 2026-12-21
-
-8.0.0-dev.52: mono-version alignment with the family.
-
 ## 8.0.0-dev.51 - 2026-12-20
 
 8.0.0-dev.51: mono-version alignment with the family.
