@@ -11,8 +11,11 @@ import '../runtime/agent_reactions.dart';
 /// participate in the durable substrate lifecycle:
 /// registerDescriptors -> configure -> start -> stop.
 class ZuraffaAgentPackageModule extends ZfaModule {
-  /// Creates the package module.
-  const ZuraffaAgentPackageModule();
+  /// Creates the package module, taking ownership of [platform] when given.
+  const ZuraffaAgentPackageModule({this.platform});
+
+  /// The platform contract this module owns and releases in [stop].
+  final ZfaPlatformPort? platform;
 
   @override
   String get id => 'zuraffa_agent';
@@ -27,5 +30,18 @@ class ZuraffaAgentPackageModule extends ZfaModule {
   @override
   void configure(ZfaBootstrapBuilder builder) {
     builder.registerReaction(registerDefaultAgentReactions);
+  }
+
+  /// Releases the platform contract this module owns.
+  ///
+  /// The federated registry itself lives in
+  /// `zuraffa_agent_platform_interface`, a `packages/` workspace member this
+  /// app-facing package cannot depend on while it is unpublished at v8, so a
+  /// host that wires the OS implementation hands its port to the module and
+  /// the module owns its teardown. [ZfaPlatformPort.dispose] is idempotent by
+  /// contract, so a repeated [stop] is safe.
+  @override
+  Future<void> stop() async {
+    await platform?.dispose();
   }
 }

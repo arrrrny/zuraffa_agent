@@ -2225,7 +2225,8 @@ package:zuraffa_agent/zuraffa_agent.dart:
     tearLineNumber (getter: int?)
     tearReason (getter: String?)
   LegacySessionMigrator (class extends Object):
-    new (const constructor: LegacySessionMigrator Function({required String sourcePath, required String targetPath}))
+    new (const constructor: LegacySessionMigrator Function({Future<File> Function(File, String) fileRename, required String sourcePath, required String targetPath}))
+    fileRename (getter: Future<File> Function(File, String))
     sourcePath (getter: String)
     targetPath (getter: String)
     run (method: Future<LegacySessionMigrationReport> Function({bool force = false}))
@@ -3189,10 +3190,12 @@ package:zuraffa_agent/zuraffa_agent.dart:
     new (constructor: ZuraffaAgent Function({PiRuntimeAdapter? adapter, required AgentRuntimeConfig config, required AgentPortRegistry ports}))
     open (method: Future<Conversation> Function({List<ZuraffaExtension> extensions = []}))
   ZuraffaAgentPackageModule (class extends ZfaModule):
-    new (const constructor: ZuraffaAgentPackageModule Function())
+    new (const constructor: ZuraffaAgentPackageModule Function({ZfaPlatformPort? platform}))
     id (getter: String)
+    platform (getter: ZfaPlatformPort?)
     configure (method: void Function(ZfaBootstrapBuilder))
     registerDescriptors (method: void Function(ZfaTypeRegistry))
+    stop (method: Future<void> Function())
   ZuraffaExtension (class extends Object):
     new (const constructor: ZuraffaExtension Function({Future<AfterToolCallResult?> Function(AfterToolCallContext, {bool Function()? isAborted})? afterToolCall, Future<BeforeToolCallResult?> Function(BeforeToolCallContext, {bool Function()? isAborted})? beforeToolCall, Future<List<Map<String, Object?>>> Function(List<AgentMessage>)? convertToLlm, required String id, Future<List<AgentMessage>> Function(List<AgentMessage>, {bool Function()? isAborted})? transformContext}))
     afterToolCall (getter: Future<AfterToolCallResult?> Function(AfterToolCallContext, {bool Function()? isAborted})?)
@@ -3292,6 +3295,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
   PiCostEstimator (type alias for double Function(Usage))
   PiProjectorCancel (type alias for void Function())
   PiProjectorScheduler (type alias for void Function() Function(Duration, void Function()))
+  SessionFileRename (type alias for Future<File> Function(File, String))
   SubagentAnswer (type alias for String Function(List<AgentMessage>))
   SubagentFactory (type alias for Agent Function())
   ToolExecutionRecordKey (type alias for ({String sessionId, String toolCallId}))
@@ -3533,6 +3537,7 @@ dart:core:
   int (referenced)
   num (referenced)
 dart:io:
+  File (referenced)
   InternetAddress (referenced)
 dart:isolate:
   Isolate (referenced)
@@ -3750,6 +3755,8 @@ package:zuraffa_core/src/runtime/pipeline/zfa_reaction_bus.dart (^8.0.0-dev.52):
 package:zuraffa_core/src/runtime/pipeline/zfa_resilience_middlewares.dart (^8.0.0-dev.52):
   BulkheadMiddleware (referenced)
   CircuitBreakerMiddleware (referenced)
+package:zuraffa_core/src/runtime/platform/zfa_platform_port.dart (^8.0.0-dev.52):
+  ZfaPlatformPort (referenced)
 package:zuraffa_core/src/runtime/signals/zfa_signals.dart (^8.0.0-dev.52):
   ZfaSignal (referenced)
 package:zuraffa_core/src/runtime/usecase/zfa_usecase.dart (^8.0.0-dev.52):
