@@ -9,7 +9,7 @@ resolution: workspace
 
 environment:
   sdk: ^3.14.0
-  flutter: \">=3.41.0\"
+  flutter: ">=3.41.0"
 
 dependencies:
   # The Layer-1/2 kernel owns the platform-port contract this package
