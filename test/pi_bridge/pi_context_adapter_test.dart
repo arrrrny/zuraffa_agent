@@ -98,7 +98,7 @@ void main() {
     });
 
     test('an elapsed deadline reads as aborted even before the timer runs', () {
-      final clock = _PinnedClock(DateTime.utc(2026, 12, 13, 12));
+      final clock = ZfaVirtualClock.atEpoch(DateTime.utc(2026, 12, 13, 12));
       final scheduler = _FakeDeadlineScheduler();
       final context = ZfaContext.root(
         deadline: clock.now.add(const Duration(seconds: 5)),
@@ -527,23 +527,6 @@ PiContextAdapter _adapter({required ZfaCostLedger ledger}) =>
     PiContextAdapter(context: ZfaContext.root(costLedger: ledger));
 
 Future<void> _drainMicrotasks() => Future<void>.delayed(Duration.zero);
-
-class _PinnedClock implements ZfaClock {
-  _PinnedClock(this._now);
-
-  DateTime _now;
-
-  @override
-  DateTime get now => _now;
-
-  @override
-  int get nowMillis => _now.millisecondsSinceEpoch;
-
-  @override
-  Future<void> sleep(Duration by) async => advance(by);
-
-  DateTime advance(Duration by) => _now = _now.add(by);
-}
 
 class _FakeDeadlineScheduler implements PiDeadlineScheduler {
   Duration? delay;
