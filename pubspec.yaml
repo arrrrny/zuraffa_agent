@@ -12,7 +12,7 @@ description: >-
   one seam, and returns pi's own conversations, submissions, watches, tasks,
   and outcomes. pi owns every agent loop, provider call, transcript, and
   durable scheduler; this package carries none of them.
-version: 8.0.0-dev.51
+version: 8.0.0-dev.58
 homepage: https://zuraffa.com
 documentation: https://github.com/arrrrny/zuraffa_agent#readme
 repository: https://github.com/arrrrny/zuraffa_agent
@@ -50,7 +50,7 @@ dependencies:
   # `ZfaSignal.dispose()` (issue #298: the re-emitted controller disposes its
   # state signal) and `ZfaBackgroundRunOutcome` (issue #332: the background
   # run seam projects a turn's ending onto the OS outcome vocabulary).
-  zuraffa_core: ^8.0.0-dev.52
+  zuraffa_core: ^8.0.0-dev.58
   zorphy_annotation: ^3.9.6
 
 dev_dependencies:
@@ -59,9 +59,9 @@ dev_dependencies:
   # Dev-only: the module test boots the issue-#331 acceptance path through
   # `ZuraffaBootstrap` (Layer 3). The package's own runtime stays core-only
   # (issue #278); consumers never see this dependency.
-  zuraffa: ^8.0.0-dev.51
-  zuraffa_ci: ^1.4.0
-  zuraffa_mutation_gate: ^0.12.2
+  zuraffa: ^8.0.0-dev.58
+  zuraffa_ci: ^1.5.2
+  zuraffa_mutation_gate: ^0.18.2
   mutation_test: ^1.8.1
   build_runner: ^2.16.0
   # Build-time only: the .zorphy.dart emitters need zorphy, the runtime does
