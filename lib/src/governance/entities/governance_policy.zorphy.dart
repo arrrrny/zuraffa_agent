@@ -1,7 +1,6 @@
 // dart format width=80
 part of 'governance_policy.dart';
 
-// ignore_for_file: UNNECESSARY_CAST
 // ignore_for_file: type=lint
 final class _ZorphyCopyWithSentinel {
   const _ZorphyCopyWithSentinel();
@@ -22,11 +21,13 @@ final class GovernancePolicy
     required List<RedactionRule> redactionRules,
     required List<RiskTier> requireApprovalForTiers,
     this.oversizedResultThreshold,
-  }) : toolAllowList = List<String>.of(toolAllowList),
-       toolDenyList = List<String>.of(toolDenyList),
-       riskTiers = Map<String, RiskTier>.of(riskTiers),
-       redactionRules = List<RedactionRule>.of(redactionRules),
-       requireApprovalForTiers = List<RiskTier>.of(requireApprovalForTiers);
+  }) : toolAllowList = List<String>.unmodifiable(toolAllowList),
+       toolDenyList = List<String>.unmodifiable(toolDenyList),
+       riskTiers = Map<String, RiskTier>.unmodifiable(riskTiers),
+       redactionRules = List<RedactionRule>.unmodifiable(redactionRules),
+       requireApprovalForTiers = List<RiskTier>.unmodifiable(
+         requireApprovalForTiers,
+       );
 
   final String id;
 
@@ -1165,7 +1166,9 @@ class GovernancePolicyWireFixtures {
 }
 
 String _boundaryDescribe(Object? value) {
-  if (value == null) return 'null';
+  if (value == null) {
+    return 'null';
+  }
   final text = value.toString();
   final clipped = text.length > 60 ? '${text.substring(0, 60)}…' : text;
   return '${value.runtimeType} ("$clipped")';
@@ -1188,7 +1191,9 @@ List<FieldViolation> _boundaryPrefix(
 }
 
 T? _boundaryAs<T>(Object? value, String path, List<FieldViolation> violations) {
-  if (value is T) return value;
+  if (value is T) {
+    return value;
+  }
   violations.add(
     FieldViolation(
       path: path,
@@ -1204,7 +1209,9 @@ Map<String, Object?>? _boundaryObject(
   String path,
   List<FieldViolation> violations,
 ) {
-  if (value is Map<String, Object?>) return value;
+  if (value is Map<String, Object?>) {
+    return value;
+  }
   violations.add(
     FieldViolation(
       path: path,
@@ -1220,8 +1227,12 @@ List<Object?>? _boundaryList(
   String path,
   List<FieldViolation> violations,
 ) {
-  if (value is List<Object?>) return value;
-  if (value is List) return List<Object?>.of(value);
+  if (value is List<Object?>) {
+    return value;
+  }
+  if (value is List) {
+    return List<Object?>.of(value);
+  }
   violations.add(
     FieldViolation(
       path: path,

@@ -1066,3 +1066,27 @@ class LoadAgentSkillsIntentWireFixtures {
     return maps;
   }
 }
+
+final class ContextMaintenanceIntentWireCodecs {
+  ContextMaintenanceIntentWireCodecs._();
+
+  static final ZorphyWireCodecTable<ContextMaintenanceIntent> table =
+      ZorphyWireCodecTable<ContextMaintenanceIntent>(
+        <ZorphyWireCodecEntry<ContextMaintenanceIntent>>[
+          ZorphyWireCodecEntry<ContextMaintenanceIntent>(
+            typeName: 'compact_session_intent',
+            matches: (Object? value) => value is CompactSessionIntent,
+            encode: (ContextMaintenanceIntent value) => value.toWire(),
+            decode: (Map<String, Object?> wire) =>
+                CompactSessionIntent.fromWire(wire).valueOrNull,
+          ),
+          ZorphyWireCodecEntry<ContextMaintenanceIntent>(
+            typeName: 'load_agent_skills_intent',
+            matches: (Object? value) => value is LoadAgentSkillsIntent,
+            encode: (ContextMaintenanceIntent value) => value.toWire(),
+            decode: (Map<String, Object?> wire) =>
+                LoadAgentSkillsIntent.fromWire(wire).valueOrNull,
+          ),
+        ],
+      );
+}

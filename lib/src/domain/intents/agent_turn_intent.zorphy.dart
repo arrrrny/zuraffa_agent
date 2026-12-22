@@ -1625,3 +1625,41 @@ class AbortTurnIntentWireFixtures {
     return maps;
   }
 }
+
+final class AgentTurnIntentWireCodecs {
+  AgentTurnIntentWireCodecs._();
+
+  static final ZorphyWireCodecTable<AgentTurnIntent> table =
+      ZorphyWireCodecTable<AgentTurnIntent>(
+        <ZorphyWireCodecEntry<AgentTurnIntent>>[
+          ZorphyWireCodecEntry<AgentTurnIntent>(
+            typeName: 'prompt_agent_intent',
+            matches: (Object? value) => value is PromptAgentIntent,
+            encode: (AgentTurnIntent value) => value.toWire(),
+            decode: (Map<String, Object?> wire) =>
+                PromptAgentIntent.fromWire(wire).valueOrNull,
+          ),
+          ZorphyWireCodecEntry<AgentTurnIntent>(
+            typeName: 'steer_agent_intent',
+            matches: (Object? value) => value is SteerAgentIntent,
+            encode: (AgentTurnIntent value) => value.toWire(),
+            decode: (Map<String, Object?> wire) =>
+                SteerAgentIntent.fromWire(wire).valueOrNull,
+          ),
+          ZorphyWireCodecEntry<AgentTurnIntent>(
+            typeName: 'follow_up_agent_intent',
+            matches: (Object? value) => value is FollowUpAgentIntent,
+            encode: (AgentTurnIntent value) => value.toWire(),
+            decode: (Map<String, Object?> wire) =>
+                FollowUpAgentIntent.fromWire(wire).valueOrNull,
+          ),
+          ZorphyWireCodecEntry<AgentTurnIntent>(
+            typeName: 'abort_turn_intent',
+            matches: (Object? value) => value is AbortTurnIntent,
+            encode: (AgentTurnIntent value) => value.toWire(),
+            decode: (Map<String, Object?> wire) =>
+                AbortTurnIntent.fromWire(wire).valueOrNull,
+          ),
+        ],
+      );
+}
