@@ -27,9 +27,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Pinned to the SDK the tree is formatted/analyzed with (matches the
-  # format gate in pipeline.yml).
-  DART_SDK: '3.13.7'
+  # The Flutter toolchain pin (matches .github/workflows/ci.yml), shared by
+  # the setup steps and the pub cache keys below.
+  FLUTTER_VERSION: '3.50.1'
 
 jobs:
   mutation:
@@ -42,15 +42,17 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
-          sdk: ${{ env.DART_SDK }}
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
       - name: Pub get
         run: dart pub get --enforce-lockfile
       - name: dmuti mutation run (>= 80% kill-rate gate)
         continue-on-error: true
         run: |
-          dart run mutation_test --rules mutation/dmuti_rules.xml \
+          dart run zuraffa_mutation_test --rules mutation/dmuti_rules.xml \
             mutation/dmuti_targets.xml -o mutation-test-report
       - name: Formalized manual mutant rubric (>= 80% kill-rate gate)
         continue-on-error: true
@@ -73,16 +75,18 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
-          sdk: ${{ env.DART_SDK }}
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
       - name: Cache pub packages
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.pub-cache
-          key: pub-${{ runner.os }}-${{ env.DART_SDK }}-${{ hashFiles('**/pubspec.lock') }}
+          key: pub-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-${{ hashFiles('**/pubspec.lock') }}
           restore-keys: |
-            pub-${{ runner.os }}-${{ env.DART_SDK }}-
+            pub-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-
       - name: Pub get
         run: dart pub get --enforce-lockfile
       - name: Run load benchmarks
@@ -104,9 +108,11 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
-          sdk: ${{ env.DART_SDK }}
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
       - name: Pub get
         run: dart pub get --enforce-lockfile
       - name: Check LLM fixture drift against provider docs
@@ -133,16 +139,18 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
-          sdk: ${{ env.DART_SDK }}
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
       - name: Cache pub packages
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.pub-cache
-          key: pub-${{ runner.os }}-${{ env.DART_SDK }}-${{ hashFiles('**/pubspec.lock') }}
+          key: pub-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-${{ hashFiles('**/pubspec.lock') }}
           restore-keys: |
-            pub-${{ runner.os }}-${{ env.DART_SDK }}-
+            pub-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-
       - name: Pub get
         run: dart pub get --enforce-lockfile
       - name: Integration tests (-P integration, live LLM lane)
@@ -211,16 +219,18 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
-          sdk: ${{ env.DART_SDK }}
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
       - name: Cache pub packages
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.pub-cache
-          key: pub-${{ runner.os }}-${{ env.DART_SDK }}-${{ hashFiles('**/pubspec.lock') }}
+          key: pub-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-${{ hashFiles('**/pubspec.lock') }}
           restore-keys: |
-            pub-${{ runner.os }}-${{ env.DART_SDK }}-
+            pub-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-
       - name: Pub get
         run: dart pub get --enforce-lockfile
       - name: Run eval suites (gated on LLM_API_KEY)
