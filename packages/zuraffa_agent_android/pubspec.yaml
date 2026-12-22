@@ -40,4 +40,3 @@ dev_dependencies:
 # checkouts resolve not-yet-published constraints locally.
 # dependency_overrides are stripped on publish.
 dependency_overrides:
-  xml: 7.2.0
