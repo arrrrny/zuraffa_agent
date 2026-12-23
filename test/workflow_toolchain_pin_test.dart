@@ -139,6 +139,14 @@ void main() {
           'expectation together (the old pin predated Flutter '
           'auto-detection and the zuraffa_mutation_test engine).',
     );
+    expect(
+      source,
+      contains('statuses: write'),
+      reason:
+          'The pinned gate requests `statuses: write` for its aggregate '
+          'certification job; a caller that does not grant it fails at '
+          'startup with no jobs at all (the run is a startup_failure).',
+    );
   });
 
   test('the mutation engine is a declared dev dependency', () {

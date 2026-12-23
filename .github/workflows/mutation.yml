@@ -30,6 +30,15 @@ permissions:
 
 jobs:
   mutation:
+    # The pinned gate's aggregate job requests `statuses: write` for its
+    # optional certification record (certify: true, mode: sharded). A called
+    # workflow can never widen what its caller granted, and a request above
+    # the grant fails the run at startup with no jobs at all. This caller is
+    # mode: diff, so the aggregate job never runs and nothing writes here;
+    # the static grant must still cover the request for the workflow to start.
+    permissions:
+      contents: read
+      statuses: write
     uses: arrrrny/zuraffa_mutation_gate/.github/workflows/reusable-mutation.yml@ad8fa32b62b0e70fb5cd151e8b79a754a959111c
     with:
       mode: diff
