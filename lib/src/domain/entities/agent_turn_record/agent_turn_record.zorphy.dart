@@ -1070,7 +1070,10 @@ final class AgentTurnRecordKeyField {
 /// The reflection-free descriptor for [AgentTurnRecord] (issue #251).
 final class _AgentTurnRecordDescriptor
     implements
-        ZorphyCompositeKeyDescriptor<AgentTurnRecord, AgentTurnRecordKey> {
+        ZorphyCompositeKeyDescriptor<AgentTurnRecord, AgentTurnRecordKey>,
+        ZorphyPatchWireDecodable<AgentTurnRecord>,
+        ZorphyKeyMapDigestible<AgentTurnRecord>,
+        ZorphyCompositeKeyDigestible<AgentTurnRecord, AgentTurnRecordKey> {
   const _AgentTurnRecordDescriptor._();
 
   String get typeName {
@@ -1126,6 +1129,11 @@ final class _AgentTurnRecordDescriptor
     final text = value == null ? '' : value.toString();
     final tag = value == null ? '~' : '=';
     return '${field.length}:$field^@$tag${text.length}:$text|';
+  }
+
+  String keyDigestOf(AgentTurnRecordKey key) {
+    return _keySegment('sessionId', key.sessionId) +
+        _keySegment('turnIndex', key.turnIndex);
   }
 
   Object? keyComponent(AgentTurnRecord entity, String field) {
@@ -1233,6 +1241,33 @@ final class _AgentTurnRecordDescriptor
     ZorphyWireMode mode = ZorphyWireMode.tolerant,
   }) {
     return AgentTurnRecord.fromWire(raw, mode: mode);
+  }
+
+  ZorphyBoundaryResult<ZorphyPatch<AgentTurnRecord>> patchFromWire(
+    Map<String, Object?> raw,
+  ) {
+    return AgentTurnRecordPatch.fromWire(raw)
+        .fold<ZorphyBoundaryResult<ZorphyPatch<AgentTurnRecord>>>(
+          (value) => BoundaryOk<ZorphyPatch<AgentTurnRecord>>(value),
+          (error) => BoundaryErr<ZorphyPatch<AgentTurnRecord>>(
+            targetType: error.targetType,
+            violations: error.violations,
+          ),
+        );
+  }
+
+  ZorphyBoundaryResult<String> keyDigestFromMap(Map<String, Object?> key) {
+    final decoded = decodeKey(key);
+    return decoded.fold<ZorphyBoundaryResult<String>>(
+      (value) => BoundaryOk<String>(
+        _keySegment('sessionId', value.sessionId) +
+            _keySegment('turnIndex', value.turnIndex),
+      ),
+      (error) => BoundaryErr<String>(
+        targetType: error.targetType,
+        violations: error.violations,
+      ),
+    );
   }
 
   Field<AgentTurnRecord, Object?>? fieldByPath(String jsonPointer) {

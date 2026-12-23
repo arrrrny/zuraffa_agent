@@ -1314,6 +1314,12 @@ final class _ToolExecutionRecordDescriptor
         ZorphyCompositeKeyDescriptor<
           ToolExecutionRecord,
           ToolExecutionRecordKey
+        >,
+        ZorphyPatchWireDecodable<ToolExecutionRecord>,
+        ZorphyKeyMapDigestible<ToolExecutionRecord>,
+        ZorphyCompositeKeyDigestible<
+          ToolExecutionRecord,
+          ToolExecutionRecordKey
         > {
   const _ToolExecutionRecordDescriptor._();
 
@@ -1370,6 +1376,11 @@ final class _ToolExecutionRecordDescriptor
     final text = value == null ? '' : value.toString();
     final tag = value == null ? '~' : '=';
     return '${field.length}:$field^@$tag${text.length}:$text|';
+  }
+
+  String keyDigestOf(ToolExecutionRecordKey key) {
+    return _keySegment('sessionId', key.sessionId) +
+        _keySegment('toolCallId', key.toolCallId);
   }
 
   Object? keyComponent(ToolExecutionRecord entity, String field) {
@@ -1485,6 +1496,33 @@ final class _ToolExecutionRecordDescriptor
     ZorphyWireMode mode = ZorphyWireMode.tolerant,
   }) {
     return ToolExecutionRecord.fromWire(raw, mode: mode);
+  }
+
+  ZorphyBoundaryResult<ZorphyPatch<ToolExecutionRecord>> patchFromWire(
+    Map<String, Object?> raw,
+  ) {
+    return ToolExecutionRecordPatch.fromWire(raw)
+        .fold<ZorphyBoundaryResult<ZorphyPatch<ToolExecutionRecord>>>(
+          (value) => BoundaryOk<ZorphyPatch<ToolExecutionRecord>>(value),
+          (error) => BoundaryErr<ZorphyPatch<ToolExecutionRecord>>(
+            targetType: error.targetType,
+            violations: error.violations,
+          ),
+        );
+  }
+
+  ZorphyBoundaryResult<String> keyDigestFromMap(Map<String, Object?> key) {
+    final decoded = decodeKey(key);
+    return decoded.fold<ZorphyBoundaryResult<String>>(
+      (value) => BoundaryOk<String>(
+        _keySegment('sessionId', value.sessionId) +
+            _keySegment('toolCallId', value.toolCallId),
+      ),
+      (error) => BoundaryErr<String>(
+        targetType: error.targetType,
+        violations: error.violations,
+      ),
+    );
   }
 
   Field<ToolExecutionRecord, Object?>? fieldByPath(String jsonPointer) {

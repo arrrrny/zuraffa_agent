@@ -1133,7 +1133,11 @@ abstract final class AgentAuditRecordFields {
 
 /// The reflection-free descriptor for [AgentAuditRecord] (issue #251).
 final class _AgentAuditRecordDescriptor
-    implements ZorphySingleKeyDescriptor<AgentAuditRecord> {
+    implements
+        ZorphySingleKeyDescriptor<AgentAuditRecord>,
+        ZorphyPatchWireDecodable<AgentAuditRecord>,
+        ZorphyKeyMapDigestible<AgentAuditRecord>,
+        ZorphySingleKeyDigestible<AgentAuditRecord> {
   const _AgentAuditRecordDescriptor._();
 
   String get typeName {
@@ -1184,6 +1188,13 @@ final class _AgentAuditRecordDescriptor
     final text = value == null ? '' : value.toString();
     final tag = value == null ? '~' : '=';
     return '${field.length}:$field^@$tag${text.length}:$text|';
+  }
+
+  String keyDigestOf(Object key) {
+    if (key is! String) {
+      throw ArgumentError.value(key, 'id', 'expected String');
+    }
+    return _keySegment('id', key);
   }
 
   Object? keyComponent(AgentAuditRecord entity, String field) {
@@ -1283,6 +1294,30 @@ final class _AgentAuditRecordDescriptor
     ZorphyWireMode mode = ZorphyWireMode.tolerant,
   }) {
     return AgentAuditRecord.fromWire(raw, mode: mode);
+  }
+
+  ZorphyBoundaryResult<ZorphyPatch<AgentAuditRecord>> patchFromWire(
+    Map<String, Object?> raw,
+  ) {
+    return AgentAuditRecordPatch.fromWire(raw)
+        .fold<ZorphyBoundaryResult<ZorphyPatch<AgentAuditRecord>>>(
+          (value) => BoundaryOk<ZorphyPatch<AgentAuditRecord>>(value),
+          (error) => BoundaryErr<ZorphyPatch<AgentAuditRecord>>(
+            targetType: error.targetType,
+            violations: error.violations,
+          ),
+        );
+  }
+
+  ZorphyBoundaryResult<String> keyDigestFromMap(Map<String, Object?> key) {
+    final decoded = decodeKey(key);
+    return decoded.fold<ZorphyBoundaryResult<String>>(
+      (value) => BoundaryOk<String>(_keySegment('id', value)),
+      (error) => BoundaryErr<String>(
+        targetType: error.targetType,
+        violations: error.violations,
+      ),
+    );
   }
 
   Object principalKeyOf(AgentAuditRecord entity) {

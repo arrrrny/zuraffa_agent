@@ -1491,7 +1491,11 @@ abstract final class GovernancePolicyFields {
 
 /// The reflection-free descriptor for [GovernancePolicy] (issue #251).
 final class _GovernancePolicyDescriptor
-    implements ZorphySingleKeyDescriptor<GovernancePolicy> {
+    implements
+        ZorphySingleKeyDescriptor<GovernancePolicy>,
+        ZorphyPatchWireDecodable<GovernancePolicy>,
+        ZorphyKeyMapDigestible<GovernancePolicy>,
+        ZorphySingleKeyDigestible<GovernancePolicy> {
   const _GovernancePolicyDescriptor._();
 
   String get typeName {
@@ -1542,6 +1546,13 @@ final class _GovernancePolicyDescriptor
     final text = value == null ? '' : value.toString();
     final tag = value == null ? '~' : '=';
     return '${field.length}:$field^@$tag${text.length}:$text|';
+  }
+
+  String keyDigestOf(Object key) {
+    if (key is! String) {
+      throw ArgumentError.value(key, 'id', 'expected String');
+    }
+    return _keySegment('id', key);
   }
 
   Object? keyComponent(GovernancePolicy entity, String field) {
@@ -1646,6 +1657,30 @@ final class _GovernancePolicyDescriptor
     ZorphyWireMode mode = ZorphyWireMode.tolerant,
   }) {
     return GovernancePolicy.fromWire(raw, mode: mode);
+  }
+
+  ZorphyBoundaryResult<ZorphyPatch<GovernancePolicy>> patchFromWire(
+    Map<String, Object?> raw,
+  ) {
+    return GovernancePolicyPatch.fromWire(raw)
+        .fold<ZorphyBoundaryResult<ZorphyPatch<GovernancePolicy>>>(
+          (value) => BoundaryOk<ZorphyPatch<GovernancePolicy>>(value),
+          (error) => BoundaryErr<ZorphyPatch<GovernancePolicy>>(
+            targetType: error.targetType,
+            violations: error.violations,
+          ),
+        );
+  }
+
+  ZorphyBoundaryResult<String> keyDigestFromMap(Map<String, Object?> key) {
+    final decoded = decodeKey(key);
+    return decoded.fold<ZorphyBoundaryResult<String>>(
+      (value) => BoundaryOk<String>(_keySegment('id', value)),
+      (error) => BoundaryErr<String>(
+        targetType: error.targetType,
+        violations: error.violations,
+      ),
+    );
   }
 
   Object principalKeyOf(GovernancePolicy entity) {

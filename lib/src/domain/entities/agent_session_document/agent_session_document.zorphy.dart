@@ -4969,7 +4969,11 @@ final class _AgentRunFailureDescriptor
 
 /// The reflection-free descriptor for [AgentSessionDocument] (issue #251).
 final class _AgentSessionDocumentDescriptor
-    implements ZorphySingleKeyDescriptor<AgentSessionDocument> {
+    implements
+        ZorphySingleKeyDescriptor<AgentSessionDocument>,
+        ZorphyPatchWireDecodable<AgentSessionDocument>,
+        ZorphyKeyMapDigestible<AgentSessionDocument>,
+        ZorphySingleKeyDigestible<AgentSessionDocument> {
   const _AgentSessionDocumentDescriptor._();
 
   String get typeName {
@@ -5020,6 +5024,13 @@ final class _AgentSessionDocumentDescriptor
     final text = value == null ? '' : value.toString();
     final tag = value == null ? '~' : '=';
     return '${field.length}:$field^@$tag${text.length}:$text|';
+  }
+
+  String keyDigestOf(Object key) {
+    if (key is! String) {
+      throw ArgumentError.value(key, 'sessionId', 'expected String');
+    }
+    return _keySegment('sessionId', key);
   }
 
   Object? keyComponent(AgentSessionDocument entity, String field) {
@@ -5149,6 +5160,30 @@ final class _AgentSessionDocumentDescriptor
     ZorphyWireMode mode = ZorphyWireMode.tolerant,
   }) {
     return AgentSessionDocument.fromWire(raw, mode: mode);
+  }
+
+  ZorphyBoundaryResult<ZorphyPatch<AgentSessionDocument>> patchFromWire(
+    Map<String, Object?> raw,
+  ) {
+    return AgentSessionDocumentPatch.fromWire(raw)
+        .fold<ZorphyBoundaryResult<ZorphyPatch<AgentSessionDocument>>>(
+          (value) => BoundaryOk<ZorphyPatch<AgentSessionDocument>>(value),
+          (error) => BoundaryErr<ZorphyPatch<AgentSessionDocument>>(
+            targetType: error.targetType,
+            violations: error.violations,
+          ),
+        );
+  }
+
+  ZorphyBoundaryResult<String> keyDigestFromMap(Map<String, Object?> key) {
+    final decoded = decodeKey(key);
+    return decoded.fold<ZorphyBoundaryResult<String>>(
+      (value) => BoundaryOk<String>(_keySegment('sessionId', value)),
+      (error) => BoundaryErr<String>(
+        targetType: error.targetType,
+        violations: error.violations,
+      ),
+    );
   }
 
   Object principalKeyOf(AgentSessionDocument entity) {

@@ -635,7 +635,11 @@ abstract final class AgentArtifactDescriptorFields {
 
 /// The reflection-free descriptor for [AgentArtifactDescriptor] (issue #251).
 final class _AgentArtifactDescriptorDescriptor
-    implements ZorphySingleKeyDescriptor<AgentArtifactDescriptor> {
+    implements
+        ZorphySingleKeyDescriptor<AgentArtifactDescriptor>,
+        ZorphyPatchWireDecodable<AgentArtifactDescriptor>,
+        ZorphyKeyMapDigestible<AgentArtifactDescriptor>,
+        ZorphySingleKeyDigestible<AgentArtifactDescriptor> {
   const _AgentArtifactDescriptorDescriptor._();
 
   String get typeName {
@@ -686,6 +690,13 @@ final class _AgentArtifactDescriptorDescriptor
     final text = value == null ? '' : value.toString();
     final tag = value == null ? '~' : '=';
     return '${field.length}:$field^@$tag${text.length}:$text|';
+  }
+
+  String keyDigestOf(Object key) {
+    if (key is! String) {
+      throw ArgumentError.value(key, 'id', 'expected String');
+    }
+    return _keySegment('id', key);
   }
 
   Object? keyComponent(AgentArtifactDescriptor entity, String field) {
@@ -765,6 +776,30 @@ final class _AgentArtifactDescriptorDescriptor
     ZorphyWireMode mode = ZorphyWireMode.tolerant,
   }) {
     return AgentArtifactDescriptor.fromWire(raw, mode: mode);
+  }
+
+  ZorphyBoundaryResult<ZorphyPatch<AgentArtifactDescriptor>> patchFromWire(
+    Map<String, Object?> raw,
+  ) {
+    return AgentArtifactDescriptorPatch.fromWire(raw)
+        .fold<ZorphyBoundaryResult<ZorphyPatch<AgentArtifactDescriptor>>>(
+          (value) => BoundaryOk<ZorphyPatch<AgentArtifactDescriptor>>(value),
+          (error) => BoundaryErr<ZorphyPatch<AgentArtifactDescriptor>>(
+            targetType: error.targetType,
+            violations: error.violations,
+          ),
+        );
+  }
+
+  ZorphyBoundaryResult<String> keyDigestFromMap(Map<String, Object?> key) {
+    final decoded = decodeKey(key);
+    return decoded.fold<ZorphyBoundaryResult<String>>(
+      (value) => BoundaryOk<String>(_keySegment('id', value)),
+      (error) => BoundaryErr<String>(
+        targetType: error.targetType,
+        violations: error.violations,
+      ),
+    );
   }
 
   Object principalKeyOf(AgentArtifactDescriptor entity) {
