@@ -1242,3 +1242,34 @@ class BranchSessionIntentWireFixtures {
     return maps;
   }
 }
+
+final class AgentSessionIntentWireCodecs {
+  AgentSessionIntentWireCodecs._();
+
+  static final ZorphyWireCodecTable<AgentSessionIntent> table =
+      ZorphyWireCodecTable<AgentSessionIntent>(
+        <ZorphyWireCodecEntry<AgentSessionIntent>>[
+          ZorphyWireCodecEntry<AgentSessionIntent>(
+            typeName: 'start_session_intent',
+            matches: (Object? value) => value is StartSessionIntent,
+            encode: (AgentSessionIntent value) => value.toWire(),
+            decode: (Map<String, Object?> wire) =>
+                StartSessionIntent.fromWire(wire).valueOrNull,
+          ),
+          ZorphyWireCodecEntry<AgentSessionIntent>(
+            typeName: 'resume_session_intent',
+            matches: (Object? value) => value is ResumeSessionIntent,
+            encode: (AgentSessionIntent value) => value.toWire(),
+            decode: (Map<String, Object?> wire) =>
+                ResumeSessionIntent.fromWire(wire).valueOrNull,
+          ),
+          ZorphyWireCodecEntry<AgentSessionIntent>(
+            typeName: 'branch_session_intent',
+            matches: (Object? value) => value is BranchSessionIntent,
+            encode: (AgentSessionIntent value) => value.toWire(),
+            decode: (Map<String, Object?> wire) =>
+                BranchSessionIntent.fromWire(wire).valueOrNull,
+          ),
+        ],
+      );
+}

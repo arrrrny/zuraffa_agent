@@ -1153,3 +1153,52 @@ class CaptureDomSnapshotIntentWireFixtures {
     return maps;
   }
 }
+
+final class AgentContextThresholdWireCodecs {
+  AgentContextThresholdWireCodecs._();
+
+  static final ZorphyWireCodecTable<AgentContextThreshold> table =
+      ZorphyWireCodecTable<AgentContextThreshold>(
+        <ZorphyWireCodecEntry<AgentContextThreshold>>[
+          ZorphyWireCodecEntry<AgentContextThreshold>(
+            typeName: 'agent_context_threshold',
+            matches: (Object? value) => value is AgentContextThreshold,
+            encode: (AgentContextThreshold value) => value.toWire(),
+            decode: (Map<String, Object?> wire) =>
+                AgentContextThreshold.fromWire(wire).valueOrNull,
+          ),
+        ],
+      );
+}
+
+final class AgentUiPatchWireCodecs {
+  AgentUiPatchWireCodecs._();
+
+  static final ZorphyWireCodecTable<AgentUiPatch> table =
+      ZorphyWireCodecTable<AgentUiPatch>(<ZorphyWireCodecEntry<AgentUiPatch>>[
+        ZorphyWireCodecEntry<AgentUiPatch>(
+          typeName: 'agent_ui_patch',
+          matches: (Object? value) => value is AgentUiPatch,
+          encode: (AgentUiPatch value) => value.toWire(),
+          decode: (Map<String, Object?> wire) =>
+              AgentUiPatch.fromWire(wire).valueOrNull,
+        ),
+      ]);
+}
+
+final class CaptureDomSnapshotIntentWireCodecs {
+  CaptureDomSnapshotIntentWireCodecs._();
+
+  static final ZorphyWireCodecTable<CaptureDomSnapshotIntent> table =
+      ZorphyWireCodecTable<CaptureDomSnapshotIntent>(
+        <ZorphyWireCodecEntry<CaptureDomSnapshotIntent>>[
+          ZorphyWireCodecEntry<CaptureDomSnapshotIntent>(
+            typeName: 'capture_dom_snapshot_intent',
+            matches: (Object? value) => value is CaptureDomSnapshotIntent,
+            encode: (CaptureDomSnapshotIntent value) => value.toWire(),
+            decode: (Map<String, Object?> wire) =>
+                CaptureDomSnapshotIntent.fromWire(wire).valueOrNull,
+          ),
+        ],
+      );
+}

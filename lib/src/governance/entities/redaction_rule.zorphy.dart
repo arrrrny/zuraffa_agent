@@ -1,7 +1,6 @@
 // dart format width=80
 part of 'redaction_rule.dart';
 
-// ignore_for_file: UNNECESSARY_CAST
 // ignore_for_file: type=lint
 final class RedactionRule
     implements ZorphyValueBase, ZorphyBoundedWireEncodable {
@@ -18,6 +17,9 @@ final class RedactionRule
   final String replacement;
 
   static const RedactionRuleLenses lenses = RedactionRuleLenses();
+
+  static const ZorphyValueDescriptor<RedactionRule> descriptor =
+      _RedactionRuleDescriptor._();
 
   static const String namePointer = '/name';
 
@@ -232,14 +234,18 @@ class RedactionRuleMockData {
 }
 
 String _boundaryDescribe(Object? value) {
-  if (value == null) return 'null';
+  if (value == null) {
+    return 'null';
+  }
   final text = value.toString();
   final clipped = text.length > 60 ? '${text.substring(0, 60)}…' : text;
   return '${value.runtimeType} ("$clipped")';
 }
 
 T? _boundaryAs<T>(Object? value, String path, List<FieldViolation> violations) {
-  if (value is T) return value;
+  if (value is T) {
+    return value;
+  }
   violations.add(
     FieldViolation(
       path: path,
@@ -350,4 +356,55 @@ abstract final class RedactionRuleFields {
 
   static RedactionRule _setReplacement(RedactionRule root, String value) =>
       root.copyWith(replacement: value);
+}
+
+/// The reflection-free value descriptor for [RedactionRule] (arrrrny/zorphy#1167).
+final class _RedactionRuleDescriptor
+    implements ZorphyValueDescriptor<RedactionRule> {
+  const _RedactionRuleDescriptor._();
+
+  String get typeName {
+    return 'RedactionRule';
+  }
+
+  List<Field<RedactionRule, Object?>> get fields {
+    return [
+      Field<RedactionRule, Object?>(
+        'name',
+        (entity) => entity.name,
+        (entity, value) => entity.copyWith(name: value as String),
+      ),
+      Field<RedactionRule, Object?>(
+        'pattern',
+        (entity) => entity.pattern,
+        (entity, value) => entity.copyWith(pattern: value as String),
+      ),
+      Field<RedactionRule, Object?>(
+        'replacement',
+        (entity) => entity.replacement,
+        (entity, value) => entity.copyWith(replacement: value as String),
+      ),
+    ];
+  }
+
+  Map<String, Object?> toWire(RedactionRule entity) {
+    return entity.toWire();
+  }
+
+  ZorphyBoundaryResult<RedactionRule> fromWire(
+    Map<String, Object?> raw, {
+    ZorphyWireMode mode = ZorphyWireMode.tolerant,
+  }) {
+    return RedactionRule.fromWire(raw, mode: mode);
+  }
+
+  Field<RedactionRule, Object?>? fieldByPath(String jsonPointer) {
+    final name = jsonPointer.startsWith('/')
+        ? jsonPointer.substring(1)
+        : jsonPointer;
+    for (final field in fields) {
+      if (field.name == name) return field;
+    }
+    return null;
+  }
 }

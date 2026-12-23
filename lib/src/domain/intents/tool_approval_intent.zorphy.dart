@@ -761,3 +761,27 @@ class RejectToolIntentWireFixtures {
     return maps;
   }
 }
+
+final class ToolApprovalIntentWireCodecs {
+  ToolApprovalIntentWireCodecs._();
+
+  static final ZorphyWireCodecTable<ToolApprovalIntent> table =
+      ZorphyWireCodecTable<ToolApprovalIntent>(
+        <ZorphyWireCodecEntry<ToolApprovalIntent>>[
+          ZorphyWireCodecEntry<ToolApprovalIntent>(
+            typeName: 'approve_tool_intent',
+            matches: (Object? value) => value is ApproveToolIntent,
+            encode: (ToolApprovalIntent value) => value.toWire(),
+            decode: (Map<String, Object?> wire) =>
+                ApproveToolIntent.fromWire(wire).valueOrNull,
+          ),
+          ZorphyWireCodecEntry<ToolApprovalIntent>(
+            typeName: 'reject_tool_intent',
+            matches: (Object? value) => value is RejectToolIntent,
+            encode: (ToolApprovalIntent value) => value.toWire(),
+            decode: (Map<String, Object?> wire) =>
+                RejectToolIntent.fromWire(wire).valueOrNull,
+          ),
+        ],
+      );
+}

@@ -28,7 +28,11 @@ concurrency:
 
 env:
   # The Flutter toolchain pin (matches .github/workflows/ci.yml), shared by
-  # the setup steps and the pub cache keys below.
+  # the setup steps and the pub cache keys below. Flutter 3.50.1 = Dart
+  # 3.14.0, which is the SDK the tree is formatted/analyzed with (matches
+  # the format gate in pipeline.yml) and the floor pubspec.yaml declares
+  # (`sdk: ^3.14.0`): a lower pin makes every job's
+  # `dart pub get --enforce-lockfile` fail version solving (#383).
   FLUTTER_VERSION: '3.50.1'
 
 jobs:

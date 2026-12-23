@@ -1,7 +1,6 @@
 // dart format width=80
 part of 'agent_domain_state.zfa.dart';
 
-// ignore_for_file: UNNECESSARY_CAST
 // ignore_for_file: type=lint
 final class AgentSessionDocumentDomainState
     implements ZorphyStateBase, ZorphyBoundedWireEncodable {
@@ -339,6 +338,11 @@ class AgentSessionDocumentDomainStateMockData {
   AgentSessionDocumentDomainStateMockData._();
 
   static AgentSessionDocumentDomainState single({int seed = 0, int depth = 0}) {
+    if (depth > 8) {
+      throw UnsupportedError(
+        'AgentSessionDocumentDomainStateMockData cannot seed a cyclic contract graph: the nested chain is deeper than 8 levels',
+      );
+    }
     throw UnsupportedError(
       'AgentSessionDocumentDomainStateMockData has no seedable value: featureState is ZfaFeatureState<AgentSessionDocument>, which this emitter cannot seed',
     );
@@ -364,14 +368,18 @@ class AgentSessionDocumentDomainStateMockData {
 }
 
 String _boundaryDescribe(Object? value) {
-  if (value == null) return 'null';
+  if (value == null) {
+    return 'null';
+  }
   final text = value.toString();
   final clipped = text.length > 60 ? '${text.substring(0, 60)}…' : text;
   return '${value.runtimeType} ("$clipped")';
 }
 
 T? _boundaryAs<T>(Object? value, String path, List<FieldViolation> violations) {
-  if (value is T) return value;
+  if (value is T) {
+    return value;
+  }
   violations.add(
     FieldViolation(
       path: path,

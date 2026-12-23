@@ -1,7 +1,6 @@
 // dart format width=80
 part of 'compaction_policy.dart';
 
-// ignore_for_file: UNNECESSARY_CAST
 // ignore_for_file: type=lint
 sealed class CompactionPolicy
     implements ZorphyUnionBase, ZorphyBoundedWireEncodable {
@@ -143,6 +142,9 @@ final class CompactionDisabled extends CompactionPolicy
   const CompactionDisabled.fromTrusted();
 
   const CompactionDisabled();
+
+  static const ZorphyValueDescriptor<CompactionDisabled> descriptor =
+      _CompactionDisabledDescriptor._();
 
   CompactionDisabledCopyWith get copyWith => _CompactionDisabledCopyWith(this);
 
@@ -286,6 +288,9 @@ final class CompactionThreshold extends CompactionPolicy
   final int keepRecentTurns;
 
   static const CompactionThresholdLenses lenses = CompactionThresholdLenses();
+
+  static const ZorphyValueDescriptor<CompactionThreshold> descriptor =
+      _CompactionThresholdDescriptor._();
 
   static const String maxInputTokensPointer = '/maxInputTokens';
 
@@ -473,6 +478,9 @@ final class CompactionSummarize extends CompactionPolicy
   final int targetTokens;
 
   static const CompactionSummarizeLenses lenses = CompactionSummarizeLenses();
+
+  static const ZorphyValueDescriptor<CompactionSummarize> descriptor =
+      _CompactionSummarizeDescriptor._();
 
   static const String targetTokensPointer = '/targetTokens';
 
@@ -728,14 +736,18 @@ class CompactionSummarizeMockData {
 }
 
 String _boundaryDescribe(Object? value) {
-  if (value == null) return 'null';
+  if (value == null) {
+    return 'null';
+  }
   final text = value.toString();
   final clipped = text.length > 60 ? '${text.substring(0, 60)}…' : text;
   return '${value.runtimeType} ("$clipped")';
 }
 
 T? _boundaryAs<T>(Object? value, String path, List<FieldViolation> violations) {
-  if (value is T) return value;
+  if (value is T) {
+    return value;
+  }
   violations.add(
     FieldViolation(
       path: path,
@@ -880,6 +892,128 @@ abstract final class CompactionSummarizeFields {
   ) => root.copyWith(targetTokens: value);
 }
 
+/// The reflection-free value descriptor for [CompactionDisabled] (arrrrny/zorphy#1167).
+final class _CompactionDisabledDescriptor
+    implements ZorphyValueDescriptor<CompactionDisabled> {
+  const _CompactionDisabledDescriptor._();
+
+  String get typeName {
+    return 'CompactionDisabled';
+  }
+
+  List<Field<CompactionDisabled, Object?>> get fields {
+    return [];
+  }
+
+  Map<String, Object?> toWire(CompactionDisabled entity) {
+    return entity.toWire();
+  }
+
+  ZorphyBoundaryResult<CompactionDisabled> fromWire(
+    Map<String, Object?> raw, {
+    ZorphyWireMode mode = ZorphyWireMode.tolerant,
+  }) {
+    return CompactionDisabled.fromWire(raw, mode: mode);
+  }
+
+  Field<CompactionDisabled, Object?>? fieldByPath(String jsonPointer) {
+    final name = jsonPointer.startsWith('/')
+        ? jsonPointer.substring(1)
+        : jsonPointer;
+    for (final field in fields) {
+      if (field.name == name) return field;
+    }
+    return null;
+  }
+}
+
+/// The reflection-free value descriptor for [CompactionThreshold] (arrrrny/zorphy#1167).
+final class _CompactionThresholdDescriptor
+    implements ZorphyValueDescriptor<CompactionThreshold> {
+  const _CompactionThresholdDescriptor._();
+
+  String get typeName {
+    return 'CompactionThreshold';
+  }
+
+  List<Field<CompactionThreshold, Object?>> get fields {
+    return [
+      Field<CompactionThreshold, Object?>(
+        'maxInputTokens',
+        (entity) => entity.maxInputTokens,
+        (entity, value) => entity.copyWith(maxInputTokens: value as int),
+      ),
+      Field<CompactionThreshold, Object?>(
+        'keepRecentTurns',
+        (entity) => entity.keepRecentTurns,
+        (entity, value) => entity.copyWith(keepRecentTurns: value as int),
+      ),
+    ];
+  }
+
+  Map<String, Object?> toWire(CompactionThreshold entity) {
+    return entity.toWire();
+  }
+
+  ZorphyBoundaryResult<CompactionThreshold> fromWire(
+    Map<String, Object?> raw, {
+    ZorphyWireMode mode = ZorphyWireMode.tolerant,
+  }) {
+    return CompactionThreshold.fromWire(raw, mode: mode);
+  }
+
+  Field<CompactionThreshold, Object?>? fieldByPath(String jsonPointer) {
+    final name = jsonPointer.startsWith('/')
+        ? jsonPointer.substring(1)
+        : jsonPointer;
+    for (final field in fields) {
+      if (field.name == name) return field;
+    }
+    return null;
+  }
+}
+
+/// The reflection-free value descriptor for [CompactionSummarize] (arrrrny/zorphy#1167).
+final class _CompactionSummarizeDescriptor
+    implements ZorphyValueDescriptor<CompactionSummarize> {
+  const _CompactionSummarizeDescriptor._();
+
+  String get typeName {
+    return 'CompactionSummarize';
+  }
+
+  List<Field<CompactionSummarize, Object?>> get fields {
+    return [
+      Field<CompactionSummarize, Object?>(
+        'targetTokens',
+        (entity) => entity.targetTokens,
+        (entity, value) => entity.copyWith(targetTokens: value as int),
+      ),
+    ];
+  }
+
+  Map<String, Object?> toWire(CompactionSummarize entity) {
+    return entity.toWire();
+  }
+
+  ZorphyBoundaryResult<CompactionSummarize> fromWire(
+    Map<String, Object?> raw, {
+    ZorphyWireMode mode = ZorphyWireMode.tolerant,
+  }) {
+    return CompactionSummarize.fromWire(raw, mode: mode);
+  }
+
+  Field<CompactionSummarize, Object?>? fieldByPath(String jsonPointer) {
+    final name = jsonPointer.startsWith('/')
+        ? jsonPointer.substring(1)
+        : jsonPointer;
+    for (final field in fields) {
+      if (field.name == name) return field;
+    }
+    return null;
+  }
+}
+
 extension CompactionPolicyWhenE on CompactionPolicy {
   T when<T>({
     required T Function(CompactionDisabled) compactionDisabled,
@@ -956,4 +1090,35 @@ extension CompactionSummarizeMorphing on CompactionSummarize {
       keepRecentTurns: keepRecentTurns,
     );
   }
+}
+
+final class CompactionPolicyWireCodecs {
+  CompactionPolicyWireCodecs._();
+
+  static final ZorphyWireCodecTable<CompactionPolicy> table =
+      ZorphyWireCodecTable<CompactionPolicy>(
+        <ZorphyWireCodecEntry<CompactionPolicy>>[
+          ZorphyWireCodecEntry<CompactionPolicy>(
+            typeName: 'compaction_disabled',
+            matches: (Object? value) => value is CompactionDisabled,
+            encode: (CompactionPolicy value) => value.toWire(),
+            decode: (Map<String, Object?> wire) =>
+                CompactionDisabled.fromWire(wire).valueOrNull,
+          ),
+          ZorphyWireCodecEntry<CompactionPolicy>(
+            typeName: 'compaction_threshold',
+            matches: (Object? value) => value is CompactionThreshold,
+            encode: (CompactionPolicy value) => value.toWire(),
+            decode: (Map<String, Object?> wire) =>
+                CompactionThreshold.fromWire(wire).valueOrNull,
+          ),
+          ZorphyWireCodecEntry<CompactionPolicy>(
+            typeName: 'compaction_summarize',
+            matches: (Object? value) => value is CompactionSummarize,
+            encode: (CompactionPolicy value) => value.toWire(),
+            decode: (Map<String, Object?> wire) =>
+                CompactionSummarize.fromWire(wire).valueOrNull,
+          ),
+        ],
+      );
 }
