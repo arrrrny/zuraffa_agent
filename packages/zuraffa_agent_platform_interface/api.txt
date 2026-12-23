@@ -1,3 +1,76 @@
 environment:
   flutter: >=3.41.0
   sdk: ^3.14.0
+package:zuraffa_agent_platform_interface/zuraffa_agent_platform_interface.dart:
+  zuraffaAgentPlatform (static getter: ZuraffaAgentPlatformPort)
+  zuraffaAgentPlatformRegistry (static getter: ZfaPlatformPortRegistry<ZuraffaAgentPlatformPort>)
+  validateSecureStoreKey (function: void Function(String))
+  AgentPlatformFake (class extends Object implements ZuraffaAgentPlatformPort, final):
+    new (constructor: AgentPlatformFake Function({String? home = '/support'}))
+    calls (getter: List<String>)
+    disposed (getter: bool)
+    disposed= (setter: bool)
+    home (getter: String?)
+    store (getter: Map<String, String>)
+    dispose (method: Future<void> Function())
+    getAgentHome (method: Future<Result<String?, AppFailure>> Function(ZfaContext))
+    secureDelete (method: Future<Result<void, AppFailure>> Function(String, ZfaContext))
+    secureRead (method: Future<Result<String?, AppFailure>> Function(String, ZfaContext))
+    secureWrite (method: Future<Result<void, AppFailure>> Function(String, String, ZfaContext))
+  UnimplementedZuraffaAgentPlatform (class extends Object implements ZuraffaAgentPlatformPort, final):
+    new (const constructor: UnimplementedZuraffaAgentPlatform Function())
+    dispose (method: Future<void> Function())
+    getAgentHome (method: Future<Result<String?, AppFailure>> Function(ZfaContext))
+    secureDelete (method: Future<Result<void, AppFailure>> Function(String, ZfaContext))
+    secureRead (method: Future<Result<String?, AppFailure>> Function(String, ZfaContext))
+    secureWrite (method: Future<Result<void, AppFailure>> Function(String, String, ZfaContext))
+  ZuraffaAgentMethodChannelPlatform (class extends Object implements ZuraffaAgentPlatformPort, base):
+    channelName (static const getter: String = 'dev.zuraffa/agent_platform')
+    new (const constructor: ZuraffaAgentMethodChannelPlatform Function(Future<T?> Function<T>(String, [Object?])))
+    invokeMethod (getter: Future<T?> Function<T>(String, [Object?]))
+    dispose (method: Future<void> Function())
+    getAgentHome (method: Future<Result<String?, AppFailure>> Function(ZfaContext))
+    secureDelete (method: Future<Result<void, AppFailure>> Function(String, ZfaContext))
+    secureRead (method: Future<Result<String?, AppFailure>> Function(String, ZfaContext))
+    secureWrite (method: Future<Result<void, AppFailure>> Function(String, String, ZfaContext))
+  ZuraffaAgentPlatformConformanceSubject (class extends Object implements ZfaPlatformConformanceSubject, final):
+    new (constructor: ZuraffaAgentPlatformConformanceSubject Function({ZuraffaAgentPlatformPort? platform}))
+    liveResourceCount (getter: int)
+    module (getter: ZfaModule)
+    name (getter: String)
+    platformErrors (getter: Map<Object, String>)
+    cancelledContext (method: ZfaContext Function())
+    invoke (method: Future<Result<Object?, AppFailure>> Function(ZfaContext))
+    liveContext (method: ZfaContext Function())
+    registerWith (method: ZfaPlatformPort? Function())
+  ZuraffaAgentPlatformPort (class extends Object implements ZfaPlatformPort, abstract, interface):
+    getAgentHome (method: Future<Result<String?, AppFailure>> Function(ZfaContext))
+    secureDelete (method: Future<Result<void, AppFailure>> Function(String, ZfaContext))
+    secureRead (method: Future<Result<String?, AppFailure>> Function(String, ZfaContext))
+    secureWrite (method: Future<Result<void, AppFailure>> Function(String, String, ZfaContext))
+  ZfaAgentChannelInvoke (type alias for Future<T?> Function<T>(String, [Object?]))
+package:zuraffa_agent_platform_interface/testing.dart:
+  AgentPlatformFake (see above)
+  ZuraffaAgentPlatformConformanceSubject (see above)
+dart:async:
+  Future (referenced)
+dart:core:
+  List (referenced)
+  Map (referenced)
+  Object (referenced)
+  String (referenced)
+  bool (referenced)
+  int (referenced)
+package:zuraffa_core/src/durable/module/zfa_module.dart (^8.0.0-dev.58):
+  ZfaModule (referenced)
+package:zuraffa_core/src/runtime/context/zfa_context.dart (^8.0.0-dev.58):
+  ZfaContext (referenced)
+package:zuraffa_core/src/runtime/failure/app_failure.dart (^8.0.0-dev.58):
+  AppFailure (referenced)
+package:zuraffa_core/src/runtime/failure/result.dart (^8.0.0-dev.58):
+  Result (referenced)
+package:zuraffa_core/src/runtime/platform/zfa_platform_port.dart (^8.0.0-dev.58):
+  ZfaPlatformPort (referenced)
+  ZfaPlatformPortRegistry (referenced)
+package:zuraffa_core/src/testing/platform_conformance_suite.dart (^8.0.0-dev.58):
+  ZfaPlatformConformanceSubject (referenced)
