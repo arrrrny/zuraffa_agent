@@ -483,7 +483,8 @@ final class AgentUiPatch
         ZorphyBoundedWireEncodable,
         ZorphyIntentDigestible,
         ZfaReplayDeclaringIntent {
-  AgentUiPatch({required this.sessionId, required this.contractIds});
+  AgentUiPatch({required this.sessionId, required List<String> contractIds})
+    : contractIds = List<String>.unmodifiable(contractIds);
 
   final String sessionId;
 
@@ -693,9 +694,9 @@ final class CaptureDomSnapshotIntent
         ZfaReplayDeclaringIntent {
   CaptureDomSnapshotIntent({
     required this.sessionId,
-    required this.contractIds,
+    required List<String> contractIds,
     this.reason,
-  });
+  }) : contractIds = List<String>.unmodifiable(contractIds);
 
   final String sessionId;
 

@@ -581,9 +581,9 @@ final class LoadAgentSkillsIntent
         ZfaReplayDeclaringIntent {
   LoadAgentSkillsIntent({
     required this.workingDirectory,
-    required this.skillDirectories,
+    required List<String> skillDirectories,
     required this.sessionId,
-  });
+  }) : skillDirectories = List<String>.unmodifiable(skillDirectories);
 
   final String workingDirectory;
 

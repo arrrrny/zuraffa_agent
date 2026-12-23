@@ -21,7 +21,7 @@ dev_dependencies:
     sdk: flutter
   lints: ^6.1.0
   test: ^1.25.0
-  zorphy_annotation: ^3.11.1
+  zorphy_annotation: ^3.11.2
   zuraffa: ^8.0.0-dev.61
   zuraffa_ui: ^8.0.0-dev.61
 

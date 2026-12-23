@@ -1,7 +1,6 @@
 // dart format width=80
 part of 'agent_run_phase.dart';
 
-// ignore_for_file: UNNECESSARY_CAST
 // ignore_for_file: type=lint
 final class AgentRunPhase
     implements ZorphyEntityBase<String>, ZorphyBoundedWireEncodable {
@@ -416,14 +415,18 @@ class AgentRunPhaseWireFixtures {
 }
 
 String _boundaryDescribe(Object? value) {
-  if (value == null) return 'null';
+  if (value == null) {
+    return 'null';
+  }
   final text = value.toString();
   final clipped = text.length > 60 ? '${text.substring(0, 60)}…' : text;
   return '${value.runtimeType} ("$clipped")';
 }
 
 T? _boundaryAs<T>(Object? value, String path, List<FieldViolation> violations) {
-  if (value is T) return value;
+  if (value is T) {
+    return value;
+  }
   violations.add(
     FieldViolation(
       path: path,
@@ -508,7 +511,11 @@ abstract final class AgentRunPhaseFields {
 
 /// The reflection-free descriptor for [AgentRunPhase] (issue #251).
 final class _AgentRunPhaseDescriptor
-    implements ZorphySingleKeyDescriptor<AgentRunPhase> {
+    implements
+        ZorphySingleKeyDescriptor<AgentRunPhase>,
+        ZorphyPatchWireDecodable<AgentRunPhase>,
+        ZorphyKeyMapDigestible<AgentRunPhase>,
+        ZorphySingleKeyDigestible<AgentRunPhase> {
   const _AgentRunPhaseDescriptor._();
 
   String get typeName {
@@ -559,6 +566,13 @@ final class _AgentRunPhaseDescriptor
     final text = value == null ? '' : value.toString();
     final tag = value == null ? '~' : '=';
     return '${field.length}:$field^@$tag${text.length}:$text|';
+  }
+
+  String keyDigestOf(Object key) {
+    if (key is! String) {
+      throw ArgumentError.value(key, 'id', 'expected String');
+    }
+    return _keySegment('id', key);
   }
 
   Object? keyComponent(AgentRunPhase entity, String field) {
@@ -630,6 +644,30 @@ final class _AgentRunPhaseDescriptor
     ZorphyWireMode mode = ZorphyWireMode.tolerant,
   }) {
     return AgentRunPhase.fromWire(raw, mode: mode);
+  }
+
+  ZorphyBoundaryResult<ZorphyPatch<AgentRunPhase>> patchFromWire(
+    Map<String, Object?> raw,
+  ) {
+    return AgentRunPhasePatch.fromWire(raw)
+        .fold<ZorphyBoundaryResult<ZorphyPatch<AgentRunPhase>>>(
+          (value) => BoundaryOk<ZorphyPatch<AgentRunPhase>>(value),
+          (error) => BoundaryErr<ZorphyPatch<AgentRunPhase>>(
+            targetType: error.targetType,
+            violations: error.violations,
+          ),
+        );
+  }
+
+  ZorphyBoundaryResult<String> keyDigestFromMap(Map<String, Object?> key) {
+    final decoded = decodeKey(key);
+    return decoded.fold<ZorphyBoundaryResult<String>>(
+      (value) => BoundaryOk<String>(_keySegment('id', value)),
+      (error) => BoundaryErr<String>(
+        targetType: error.targetType,
+        violations: error.violations,
+      ),
+    );
   }
 
   Object principalKeyOf(AgentRunPhase entity) {
