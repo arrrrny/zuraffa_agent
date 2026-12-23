@@ -536,6 +536,8 @@ package:zuraffa_agent/zuraffa_agent.dart:
     list (static method: List<AgentContextThreshold> Function({int count = 10}))
     maybeSingle (static method: AgentContextThreshold? Function({int depth = 0, int seed = 0}))
     single (static method: AgentContextThreshold Function({int depth = 0, int seed = 0}))
+  AgentContextThresholdWireCodecs (class extends Object, final):
+    table (static getter: ZorphyWireCodecTable<AgentContextThreshold>)
   AgentContextThresholdWireFixtures (class extends Object):
     corruptMaps (static method: List<Map<String, Object?>> Function())
     validMap (static method: Map<String, Object?> Function({int seed = 0}))
@@ -828,6 +830,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
     message (getter: String)
   AgentRunFailure (class extends Object implements ZorphyValueBase, ZorphyBoundedWireEncodable, final):
     codePointer (static const getter: String = '/code')
+    descriptor (static const getter: ZorphyValueDescriptor<AgentRunFailure>)
     isRetryablePointer (static const getter: String = '/isRetryable')
     lenses (static const getter: AgentRunFailureLenses = AgentRunFailureLenses())
     messagePointer (static const getter: String = '/message')
@@ -875,6 +878,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
     toWire (method: Map<String, Object?> Function({int depth = 0, int maxDepth = 64}))
   AgentRunPhaseAwaitingApproval (class extends AgentRunPhase implements ZorphyValueBase, ZorphyBoundedWireEncodable, final):
     argsPointer (static const getter: String = '/args')
+    descriptor (static const getter: ZorphyValueDescriptor<AgentRunPhaseAwaitingApproval>)
     lenses (static const getter: AgentRunPhaseAwaitingApprovalLenses = AgentRunPhaseAwaitingApprovalLenses())
     toolCallIdPointer (static const getter: String = '/toolCallId')
     toolNamePointer (static const getter: String = '/toolName')
@@ -908,6 +912,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
     maybeSingle (static method: AgentRunPhaseAwaitingApproval? Function({int depth = 0, int seed = 0}))
     single (static method: AgentRunPhaseAwaitingApproval Function({int depth = 0, int seed = 0}))
   AgentRunPhaseCompacting (class extends AgentRunPhase implements ZorphyValueBase, ZorphyBoundedWireEncodable, final):
+    descriptor (static const getter: ZorphyValueDescriptor<AgentRunPhaseCompacting>)
     fromJson (static method: ZorphyBoundaryResult<AgentRunPhaseCompacting> Function(Map<String, dynamic>))
     fromWire (static method: ZorphyBoundaryResult<AgentRunPhaseCompacting> Function(Map<String, Object?>, {int depth = 0, int maxDepth = 64, ZorphyWireMode mode = ZorphyWireMode.tolerant}))
     resolvePath (static method: ZorphyLens<AgentRunPhaseCompacting, Object?>? Function(String))
@@ -926,6 +931,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
     maybeSingle (static method: AgentRunPhaseCompacting? Function({int depth = 0, int seed = 0}))
     single (static method: AgentRunPhaseCompacting Function({int depth = 0, int seed = 0}))
   AgentRunPhaseExecutingTool (class extends AgentRunPhase implements ZorphyValueBase, ZorphyBoundedWireEncodable, final):
+    descriptor (static const getter: ZorphyValueDescriptor<AgentRunPhaseExecutingTool>)
     lenses (static const getter: AgentRunPhaseExecutingToolLenses = AgentRunPhaseExecutingToolLenses())
     toolCallIdPointer (static const getter: String = '/toolCallId')
     toolNamePointer (static const getter: String = '/toolName')
@@ -956,6 +962,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
     maybeSingle (static method: AgentRunPhaseExecutingTool? Function({int depth = 0, int seed = 0}))
     single (static method: AgentRunPhaseExecutingTool Function({int depth = 0, int seed = 0}))
   AgentRunPhaseFailed (class extends AgentRunPhase implements ZorphyValueBase, ZorphyBoundedWireEncodable, final):
+    descriptor (static const getter: ZorphyValueDescriptor<AgentRunPhaseFailed>)
     failurePointer (static const getter: String = '/failure')
     lenses (static const getter: AgentRunPhaseFailedLenses = AgentRunPhaseFailedLenses())
     fromJson (static method: ZorphyBoundaryResult<AgentRunPhaseFailed> Function(Map<String, dynamic>))
@@ -982,6 +989,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
     maybeSingle (static method: AgentRunPhaseFailed? Function({int depth = 0, int seed = 0}))
     single (static method: AgentRunPhaseFailed Function({int depth = 0, int seed = 0}))
   AgentRunPhaseIdle (class extends AgentRunPhase implements ZorphyValueBase, ZorphyBoundedWireEncodable, final):
+    descriptor (static const getter: ZorphyValueDescriptor<AgentRunPhaseIdle>)
     fromJson (static method: ZorphyBoundaryResult<AgentRunPhaseIdle> Function(Map<String, dynamic>))
     fromWire (static method: ZorphyBoundaryResult<AgentRunPhaseIdle> Function(Map<String, Object?>, {int depth = 0, int maxDepth = 64, ZorphyWireMode mode = ZorphyWireMode.tolerant}))
     resolvePath (static method: ZorphyLens<AgentRunPhaseIdle, Object?>? Function(String))
@@ -1004,6 +1012,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
     maybeSingle (static method: AgentRunPhase? Function({int depth = 0, int seed = 0}))
     single (static method: AgentRunPhase Function({int depth = 0, int seed = 0}))
   AgentRunPhaseStreaming (class extends AgentRunPhase implements ZorphyValueBase, ZorphyBoundedWireEncodable, final):
+    descriptor (static const getter: ZorphyValueDescriptor<AgentRunPhaseStreaming>)
     lenses (static const getter: AgentRunPhaseStreamingLenses = AgentRunPhaseStreamingLenses())
     streamingTextPointer (static const getter: String = '/streamingText')
     turnIndexPointer (static const getter: String = '/turnIndex')
@@ -1034,6 +1043,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
     maybeSingle (static method: AgentRunPhaseStreaming? Function({int depth = 0, int seed = 0}))
     single (static method: AgentRunPhaseStreaming Function({int depth = 0, int seed = 0}))
   AgentRunPhaseThinking (class extends AgentRunPhase implements ZorphyValueBase, ZorphyBoundedWireEncodable, final):
+    descriptor (static const getter: ZorphyValueDescriptor<AgentRunPhaseThinking>)
     lenses (static const getter: AgentRunPhaseThinkingLenses = AgentRunPhaseThinkingLenses())
     streamingThoughtPointer (static const getter: String = '/streamingThought')
     turnIndexPointer (static const getter: String = '/turnIndex')
@@ -1063,6 +1073,8 @@ package:zuraffa_agent/zuraffa_agent.dart:
     list (static method: List<AgentRunPhaseThinking> Function({int count = 10}))
     maybeSingle (static method: AgentRunPhaseThinking? Function({int depth = 0, int seed = 0}))
     single (static method: AgentRunPhaseThinking Function({int depth = 0, int seed = 0}))
+  AgentRunPhaseWireCodecs (class extends Object, final):
+    table (static getter: ZorphyWireCodecTable<AgentRunPhase>)
   AgentRunStarted (class extends AgentIsolateEvent, final):
     new (const constructor: AgentRunStarted Function())
   AgentRuntimeConfig (class extends Object implements ZorphyValueBase, ZorphyBoundedWireEncodable, final):
@@ -1275,6 +1287,8 @@ package:zuraffa_agent/zuraffa_agent.dart:
     list (static method: List<AgentSessionIntent> Function({int count = 10}))
     maybeSingle (static method: AgentSessionIntent? Function({int depth = 0, int seed = 0}))
     single (static method: AgentSessionIntent Function({int depth = 0, int seed = 0}))
+  AgentSessionIntentWireCodecs (class extends Object, final):
+    table (static getter: ZorphyWireCodecTable<AgentSessionIntent>)
   AgentSessionIntentWireFixtures (class extends Object):
     corruptMaps (static method: List<Map<String, Object?>> Function())
     validMap (static method: Map<String, Object?> Function({int seed = 0}))
@@ -1387,6 +1401,8 @@ package:zuraffa_agent/zuraffa_agent.dart:
     list (static method: List<AgentTurnIntent> Function({int count = 10}))
     maybeSingle (static method: AgentTurnIntent? Function({int depth = 0, int seed = 0}))
     single (static method: AgentTurnIntent Function({int depth = 0, int seed = 0}))
+  AgentTurnIntentWireCodecs (class extends Object, final):
+    table (static getter: ZorphyWireCodecTable<AgentTurnIntent>)
   AgentTurnIntentWireFixtures (class extends Object):
     corruptMaps (static method: List<Map<String, Object?>> Function())
     validMap (static method: Map<String, Object?> Function({int seed = 0}))
@@ -1500,6 +1516,8 @@ package:zuraffa_agent/zuraffa_agent.dart:
     list (static method: List<AgentUiPatch> Function({int count = 10}))
     maybeSingle (static method: AgentUiPatch? Function({int depth = 0, int seed = 0}))
     single (static method: AgentUiPatch Function({int depth = 0, int seed = 0}))
+  AgentUiPatchWireCodecs (class extends Object, final):
+    table (static getter: ZorphyWireCodecTable<AgentUiPatch>)
   AgentUiPatchWireFixtures (class extends Object):
     corruptMaps (static method: List<Map<String, Object?>> Function())
     validMap (static method: Map<String, Object?> Function({int seed = 0}))
@@ -1692,6 +1710,8 @@ package:zuraffa_agent/zuraffa_agent.dart:
     list (static method: List<CaptureDomSnapshotIntent> Function({int count = 10}))
     maybeSingle (static method: CaptureDomSnapshotIntent? Function({int depth = 0, int seed = 0}))
     single (static method: CaptureDomSnapshotIntent Function({int depth = 0, int seed = 0}))
+  CaptureDomSnapshotIntentWireCodecs (class extends Object, final):
+    table (static getter: ZorphyWireCodecTable<CaptureDomSnapshotIntent>)
   CaptureDomSnapshotIntentWireFixtures (class extends Object):
     corruptMaps (static method: List<Map<String, Object?>> Function())
     validMap (static method: Map<String, Object?> Function({int seed = 0}))
@@ -1743,6 +1763,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
     sync (getter: PiSessionSync)
     execute (method: Future<AgentSessionDocument> Function(CompactSessionIntent, ZfaContext))
   CompactionDisabled (class extends CompactionPolicy implements ZorphyValueBase, ZorphyBoundedWireEncodable, final):
+    descriptor (static const getter: ZorphyValueDescriptor<CompactionDisabled>)
     fromJson (static method: ZorphyBoundaryResult<CompactionDisabled> Function(Map<String, dynamic>))
     fromWire (static method: ZorphyBoundaryResult<CompactionDisabled> Function(Map<String, Object?>, {int depth = 0, int maxDepth = 64, ZorphyWireMode mode = ZorphyWireMode.tolerant}))
     resolvePath (static method: ZorphyLens<CompactionDisabled, Object?>? Function(String))
@@ -1778,6 +1799,8 @@ package:zuraffa_agent/zuraffa_agent.dart:
     list (static method: List<CompactionPolicy> Function({int count = 10}))
     maybeSingle (static method: CompactionPolicy? Function({int depth = 0, int seed = 0}))
     single (static method: CompactionPolicy Function({int depth = 0, int seed = 0}))
+  CompactionPolicyWireCodecs (class extends Object, final):
+    table (static getter: ZorphyWireCodecTable<CompactionPolicy>)
   CompactionPreparation (class extends Object):
     new (const constructor: CompactionPreparation Function({required List<SessionTreeEntry> cutEntries, required int cutIndex, required List<SessionTreeEntry> keptEntries, String? previousSummary, required int tokensCut}))
     cutEntries (getter: List<SessionTreeEntry>)
@@ -1796,6 +1819,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
     keepRecentTokens (getter: int)
     reserveTokens (getter: int)
   CompactionSummarize (class extends CompactionPolicy implements ZorphyValueBase, ZorphyBoundedWireEncodable, final):
+    descriptor (static const getter: ZorphyValueDescriptor<CompactionSummarize>)
     lenses (static const getter: CompactionSummarizeLenses = CompactionSummarizeLenses())
     targetTokensPointer (static const getter: String = '/targetTokens')
     fromJson (static method: ZorphyBoundaryResult<CompactionSummarize> Function(Map<String, dynamic>))
@@ -1822,6 +1846,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
     maybeSingle (static method: CompactionSummarize? Function({int depth = 0, int seed = 0}))
     single (static method: CompactionSummarize Function({int depth = 0, int seed = 0}))
   CompactionThreshold (class extends CompactionPolicy implements ZorphyValueBase, ZorphyBoundedWireEncodable, final):
+    descriptor (static const getter: ZorphyValueDescriptor<CompactionThreshold>)
     keepRecentTurnsPointer (static const getter: String = '/keepRecentTurns')
     lenses (static const getter: CompactionThresholdLenses = CompactionThresholdLenses())
     maxInputTokensPointer (static const getter: String = '/maxInputTokens')
@@ -1870,6 +1895,8 @@ package:zuraffa_agent/zuraffa_agent.dart:
     list (static method: List<ContextMaintenanceIntent> Function({int count = 10}))
     maybeSingle (static method: ContextMaintenanceIntent? Function({int depth = 0, int seed = 0}))
     single (static method: ContextMaintenanceIntent Function({int depth = 0, int seed = 0}))
+  ContextMaintenanceIntentWireCodecs (class extends Object, final):
+    table (static getter: ZorphyWireCodecTable<ContextMaintenanceIntent>)
   ContextMaintenanceIntentWireFixtures (class extends Object):
     corruptMaps (static method: List<Map<String, Object?>> Function())
     validMap (static method: Map<String, Object?> Function({int seed = 0}))
@@ -2545,6 +2572,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
     multiplier (getter: double)
     delayFor (method: Duration Function(int))
   RedactionRule (class extends Object implements ZorphyValueBase, ZorphyBoundedWireEncodable, final):
+    descriptor (static const getter: ZorphyValueDescriptor<RedactionRule>)
     lenses (static const getter: RedactionRuleLenses = RedactionRuleLenses())
     namePointer (static const getter: String = '/name')
     patternPointer (static const getter: String = '/pattern')
@@ -2857,6 +2885,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
     new (const constructor: TimerPiDeadlineScheduler Function())
     schedule (method: PiDeadlineHandle Function(Duration, void Function()))
   ToolApprovalAsk (class extends ToolApprovalPolicy implements ZorphyValueBase, ZorphyBoundedWireEncodable, final):
+    descriptor (static const getter: ZorphyValueDescriptor<ToolApprovalAsk>)
     lenses (static const getter: ToolApprovalAskLenses = ToolApprovalAskLenses())
     toolNamesPointer (static const getter: String = '/toolNames')
     fromJson (static method: ZorphyBoundaryResult<ToolApprovalAsk> Function(Map<String, dynamic>))
@@ -2883,6 +2912,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
     maybeSingle (static method: ToolApprovalAsk? Function({int depth = 0, int seed = 0}))
     single (static method: ToolApprovalAsk Function({int depth = 0, int seed = 0}))
   ToolApprovalAuto (class extends ToolApprovalPolicy implements ZorphyValueBase, ZorphyBoundedWireEncodable, final):
+    descriptor (static const getter: ZorphyValueDescriptor<ToolApprovalAuto>)
     fromJson (static method: ZorphyBoundaryResult<ToolApprovalAuto> Function(Map<String, dynamic>))
     fromWire (static method: ZorphyBoundaryResult<ToolApprovalAuto> Function(Map<String, Object?>, {int depth = 0, int maxDepth = 64, ZorphyWireMode mode = ZorphyWireMode.tolerant}))
     resolvePath (static method: ZorphyLens<ToolApprovalAuto, Object?>? Function(String))
@@ -2901,6 +2931,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
     maybeSingle (static method: ToolApprovalAuto? Function({int depth = 0, int seed = 0}))
     single (static method: ToolApprovalAuto Function({int depth = 0, int seed = 0}))
   ToolApprovalDeny (class extends ToolApprovalPolicy implements ZorphyValueBase, ZorphyBoundedWireEncodable, final):
+    descriptor (static const getter: ZorphyValueDescriptor<ToolApprovalDeny>)
     lenses (static const getter: ToolApprovalDenyLenses = ToolApprovalDenyLenses())
     reasonPointer (static const getter: String = '/reason')
     fromJson (static method: ZorphyBoundaryResult<ToolApprovalDeny> Function(Map<String, dynamic>))
@@ -2941,6 +2972,8 @@ package:zuraffa_agent/zuraffa_agent.dart:
     list (static method: List<ToolApprovalIntent> Function({int count = 10}))
     maybeSingle (static method: ToolApprovalIntent? Function({int depth = 0, int seed = 0}))
     single (static method: ToolApprovalIntent Function({int depth = 0, int seed = 0}))
+  ToolApprovalIntentWireCodecs (class extends Object, final):
+    table (static getter: ZorphyWireCodecTable<ToolApprovalIntent>)
   ToolApprovalIntentWireFixtures (class extends Object):
     corruptMaps (static method: List<Map<String, Object?>> Function())
     validMap (static method: Map<String, Object?> Function({int seed = 0}))
@@ -2956,6 +2989,8 @@ package:zuraffa_agent/zuraffa_agent.dart:
     list (static method: List<ToolApprovalPolicy> Function({int count = 10}))
     maybeSingle (static method: ToolApprovalPolicy? Function({int depth = 0, int seed = 0}))
     single (static method: ToolApprovalPolicy Function({int depth = 0, int seed = 0}))
+  ToolApprovalPolicyWireCodecs (class extends Object, final):
+    table (static getter: ZorphyWireCodecTable<ToolApprovalPolicy>)
   ToolCallArguments (class extends Object, final):
     values (getter: Map<String, Object?>)
   ToolCallBlock (class extends Object):
@@ -3315,6 +3350,7 @@ package:zuraffa_agent/testing.dart:
   $NominalScenario (class extends Object implements $MockScenarioPolicy, abstract):
     new (constructor: $NominalScenario Function())
   CorruptBoundaryScenario (class extends MockScenarioPolicy implements ZorphyValueBase, ZorphyBoundedWireEncodable, final):
+    descriptor (static const getter: ZorphyValueDescriptor<CorruptBoundaryScenario>)
     lenses (static const getter: CorruptBoundaryScenarioLenses = CorruptBoundaryScenarioLenses())
     reasonPointer (static const getter: String = '/reason')
     fromJson (static method: ZorphyBoundaryResult<CorruptBoundaryScenario> Function(Map<String, dynamic>))
@@ -3342,6 +3378,7 @@ package:zuraffa_agent/testing.dart:
     single (static method: CorruptBoundaryScenario Function({int depth = 0, int seed = 0}))
   CrashAfterScenario (class extends MockScenarioPolicy implements ZorphyValueBase, ZorphyBoundedWireEncodable, final):
     afterCommitPointer (static const getter: String = '/afterCommit')
+    descriptor (static const getter: ZorphyValueDescriptor<CrashAfterScenario>)
     lenses (static const getter: CrashAfterScenarioLenses = CrashAfterScenarioLenses())
     turnsPointer (static const getter: String = '/turns')
     fromJson (static method: ZorphyBoundaryResult<CrashAfterScenario> Function(Map<String, dynamic>))
@@ -3371,6 +3408,7 @@ package:zuraffa_agent/testing.dart:
     maybeSingle (static method: CrashAfterScenario? Function({int depth = 0, int seed = 0}))
     single (static method: CrashAfterScenario Function({int depth = 0, int seed = 0}))
   FailingScenario (class extends MockScenarioPolicy implements ZorphyValueBase, ZorphyBoundedWireEncodable, final):
+    descriptor (static const getter: ZorphyValueDescriptor<FailingScenario>)
     lenses (static const getter: FailingScenarioLenses = FailingScenarioLenses())
     messagePointer (static const getter: String = '/message')
     fromJson (static method: ZorphyBoundaryResult<FailingScenario> Function(Map<String, dynamic>))
@@ -3439,6 +3477,8 @@ package:zuraffa_agent/testing.dart:
     list (static method: List<MockScenarioPolicy> Function({int count = 10}))
     maybeSingle (static method: MockScenarioPolicy? Function({int depth = 0, int seed = 0}))
     single (static method: MockScenarioPolicy Function({int depth = 0, int seed = 0}))
+  MockScenarioPolicyWireCodecs (class extends Object, final):
+    table (static getter: ZorphyWireCodecTable<MockScenarioPolicy>)
   MockText (class extends MockChunk, final):
     new (const constructor: MockText Function(String))
     text (getter: String)
@@ -3462,6 +3502,7 @@ package:zuraffa_agent/testing.dart:
     stopReason (getter: StopReason?)
     usage (getter: Usage?)
   NominalScenario (class extends MockScenarioPolicy implements ZorphyValueBase, ZorphyBoundedWireEncodable, final):
+    descriptor (static const getter: ZorphyValueDescriptor<NominalScenario>)
     fromJson (static method: ZorphyBoundaryResult<NominalScenario> Function(Map<String, dynamic>))
     fromWire (static method: ZorphyBoundaryResult<NominalScenario> Function(Map<String, Object?>, {int depth = 0, int maxDepth = 64, ZorphyWireMode mode = ZorphyWireMode.tolerant}))
     resolvePath (static method: ZorphyLens<NominalScenario, Object?>? Function(String))
@@ -3702,6 +3743,8 @@ package:zorphy_annotation/src/patch.dart (^3.11.0):
   ZorphyPatch (see above)
 package:zorphy_annotation/src/patch_wire.dart (^3.11.0):
   ZorphyPatchWire (see above)
+package:zorphy_annotation/src/wire_codec_table.dart (^3.11.0):
+  ZorphyWireCodecTable (referenced)
 package:zorphy_annotation/src/zorphy_entity_descriptor.dart (^3.11.0):
   ZorphyCompositeKeyDescriptor (referenced)
   ZorphySingleKeyDescriptor (referenced)
