@@ -4,7 +4,7 @@ description: >-
   validates agent_workspace_screen.json through zuraffa_ui's boundary parser,
   contract-id testing surface and renderer.
 publish_to: none
-version: 8.0.0-dev.60
+version: 8.0.0-dev.61
 
 environment:
   # 3.14 is forced by the resolved lock: petitparser 7.3.0 requires ^3.14.0
@@ -15,8 +15,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  zorphy_annotation: ^3.11.0
-  zuraffa_ui: ^8.0.0-dev.60
+  zorphy_annotation: ^3.11.1
+  zuraffa_ui: ^8.0.0-dev.61
 
 dev_dependencies:
   build_runner: ^2.12.2
@@ -26,13 +26,14 @@ dev_dependencies:
   # Imported directly by the contract test (durable.dart, runtime.dart);
   # resolved at the constraint zuraffa_ui already pins in pubspec.lock.
   zuraffa_core: ^8.0.0-dev.58
-  zorphy: ^3.11.0
+  zorphy: ^3.11.1
 
 # Fleet dev policy: xml pinned to the latest release; sibling fleet
 # checkouts resolve not-yet-published constraints locally.
 # dependency_overrides are stripped on publish.
 dependency_overrides:
   xml: 7.2.0
+
 
 
 
