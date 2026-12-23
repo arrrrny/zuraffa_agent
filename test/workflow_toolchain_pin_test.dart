@@ -41,12 +41,9 @@ String workflow(String name) =>
 /// every other workflow must agree with (one source of truth, no copies).
 ({String action, String version}) ciToolchain() {
   final source = workflow('ci.yml');
-  final action = RegExp(
-    r'subosito/flutter-action@([0-9a-f]{40})',
-  ).firstMatch(source);
-  final version = RegExp(
-    r'flutter-version:\s*"([^"]+)"',
-  ).firstMatch(source);
+  final action = RegExp(r'subosito/flutter-action@([0-9a-f]{40})')
+      .firstMatch(source);
+  final version = RegExp(r'flutter-version:\s*"([^"]+)"').firstMatch(source);
   expect(action, isNotNull, reason: 'ci.yml pins subosito/flutter-action');
   expect(version, isNotNull, reason: 'ci.yml pins a Flutter version');
   return (action: action!.group(1)!, version: version!.group(1)!);
@@ -145,8 +142,8 @@ void main() {
   });
 
   test('the mutation engine is a declared dev dependency', () {
-    final pubspec =
-        File('${repositoryRoot().path}/pubspec.yaml').readAsStringSync();
+    final pubspec = File('${repositoryRoot().path}/pubspec.yaml')
+        .readAsStringSync();
     expect(
       pubspec,
       matches(RegExp(r'^\s+zuraffa_mutation_test:', multiLine: true)),
