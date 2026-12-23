@@ -63,6 +63,10 @@ dev_dependencies:
   zuraffa_ci: ^1.5.4
   zuraffa_mutation_gate: ^0.18.5
   mutation_test: ^1.8.1
+  # The engine the nightly sweep and the reusable mutation gate invoke
+  # (`dart run zuraffa_mutation_test`, issue #382); mutation_test stays for
+  # the gate's report parsing.
+  zuraffa_mutation_test: ^2.0.3
   build_runner: ^2.16.0
   # Build-time only: the .zorphy.dart emitters need zorphy, the runtime does
   # not (it imports zorphy_annotation alone), so it stays out of consumers'
