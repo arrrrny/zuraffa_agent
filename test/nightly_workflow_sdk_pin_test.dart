@@ -1,13 +1,13 @@
 /// The nightly workflow's pinned Dart SDK must satisfy the root package's
 /// SDK constraint.
 ///
-/// `nightly-verification` pins `DART_SDK` once in its top-level `env:` and
-/// every job installs exactly that SDK before running
-/// `dart pub get --enforce-lockfile`. A pin below the constraint
-/// `pubspec.yaml` declares turns every job's `Pub get` red with
-/// `version solving failed` (issue #383: the pin sat at 3.13.7 while the
-/// root moved to `^3.14.0`), so the pin is asserted here instead of being
-/// rediscovered by a red nightly.
+/// `nightly-verification` pins `FLUTTER_VERSION` once in its top-level
+/// `env:` and every job installs that Flutter toolchain (which carries its
+/// Dart SDK) before running `dart pub get --enforce-lockfile`. A pin whose
+/// bundled Dart is below the constraint `pubspec.yaml` declares turns every
+/// job's `Pub get` red with `version solving failed` (issue #383: the old
+/// `DART_SDK` pin sat at 3.13.7 while the root moved to `^3.14.0`), so the
+/// pin is asserted here instead of being rediscovered by a red nightly.
 library;
 
 import 'dart:io';
@@ -109,46 +109,59 @@ _CaretRange _parseCaret(String constraint) {
   return _CaretRange(lower, upper);
 }
 
-/// Every `DART_SDK` pin in the nightly workflow.
-List<String> _nightlySdkPins() {
+/// The Dart SDK bundled with each Flutter release this repo may pin.
+///
+/// The nightly installs a Flutter toolchain, so the Dart SDK is no longer
+/// pinned directly. Record the bundled SDK here and update the table together
+/// with the Flutter pin (`.github/workflows/ci.yml` / `FLUTTER_VERSION`) so
+/// this stays a real guard instead of silently passing on an unknown pin.
+const Map<String, String> _dartBundledWithFlutter = {'3.50.1': '3.14.0'};
+
+/// The `FLUTTER_VERSION` pin in the nightly workflow's top-level `env:`.
+String _nightlyFlutterPin() {
   final file = File('.github/workflows/nightly.yml');
   expect(
     file.existsSync(),
     isTrue,
     reason: 'nightly.yml is the workflow this guard pins',
   );
-  return [
-    for (final line in file.readAsLinesSync())
-      if (RegExp(r'''^\s*DART_SDK:\s*['"]?([^'"\s]+)['"]?\s*$''')
-              .firstMatch(line)
-          case final match?)
-        match.group(1)!,
-  ];
+  final match = RegExp(
+    r'''^\s*FLUTTER_VERSION:\s*['"]?([^'"\s]+)['"]?\s*$''',
+    multiLine: true,
+  ).firstMatch(file.readAsStringSync());
+  expect(
+    match,
+    isNotNull,
+    reason:
+        'nightly.yml pins FLUTTER_VERSION; without a pin the Flutter setup '
+        'step installs a moving channel and every job runs an arbitrary SDK',
+  );
+  return match!.group(1)!;
 }
 
 void main() {
   test('nightly-verification pins a Dart SDK inside the root constraint', () {
     final constraint = _rootSdkConstraint();
     final range = _parseCaret(constraint);
-    final pins = _nightlySdkPins();
+    final flutter = _nightlyFlutterPin();
+    final dart = _dartBundledWithFlutter[flutter];
 
     expect(
-      pins,
-      isNotEmpty,
+      dart,
+      isNotNull,
       reason:
-          'nightly.yml pins DART_SDK; without a pin the setup-dart step has '
-          'nothing to install and every job runs an arbitrary SDK',
+          'nightly.yml pins Flutter $flutter, but its bundled Dart SDK is not '
+          'recorded in _dartBundledWithFlutter; record it so the pubspec '
+          'constraint ($constraint) is checked instead of assumed.',
     );
-    for (final pin in pins) {
-      expect(
-        range.allows(_Version.parse(pin)),
-        isTrue,
-        reason:
-            'nightly.yml pins Dart $pin, but pubspec.yaml requires '
-            '$constraint. Every nightly job installs the pin and then runs '
-            '`dart pub get --enforce-lockfile`, which fails version solving '
-            'when the pin is outside the constraint (issue #383).',
-      );
-    }
+    expect(
+      range.allows(_Version.parse(dart!)),
+      isTrue,
+      reason:
+          'nightly.yml pins Flutter $flutter (Dart $dart), but pubspec.yaml '
+          'requires $constraint. Every nightly job installs the pin and then '
+          'runs `dart pub get --enforce-lockfile`, which fails version solving '
+          'when the SDK is outside the constraint (issue #383).',
+    );
   });
 }
