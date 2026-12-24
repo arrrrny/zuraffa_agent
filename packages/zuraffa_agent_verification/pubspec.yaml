@@ -21,11 +21,12 @@ dev_dependencies:
     sdk: flutter
   lints: ^6.1.0
   test: ^1.25.0
-  zorphy_annotation: ^3.11.2
+  zorphy_annotation: ^3.11.3
   zuraffa: ^8.0.0-dev.63
   zuraffa_ui: ^8.0.0-dev.63
 
 # Fleet dev policy: xml pinned to the latest release.
 dependency_overrides:
   xml: 7.2.0
+
 

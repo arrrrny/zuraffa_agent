@@ -15,7 +15,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  zorphy_annotation: ^3.11.2
+  zorphy_annotation: ^3.11.3
   zuraffa_ui: ^8.0.0-dev.63
 
 dev_dependencies:
@@ -26,9 +26,10 @@ dev_dependencies:
   # Imported directly by the contract test (durable.dart, runtime.dart);
   # resolved at the constraint zuraffa_ui already pins in pubspec.lock.
   zuraffa_core: ^8.0.0-dev.58
-  zorphy: ^3.11.2
+  zorphy: ^3.11.3
 
 # Fleet dev policy: xml pinned to the latest release.
 dependency_overrides:
   xml: 7.2.0
+
 
