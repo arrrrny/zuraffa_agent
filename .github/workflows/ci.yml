@@ -34,6 +34,19 @@ jobs:
           flutter-version: "3.50.1"
           channel: stable
           cache: true
+      - name: Pubspec lock path-leak guard
+        # Fail closed if the committed root pubspec.lock carries a `source: path`
+        # entry: that made `dart pub get --enforce-lockfile` fail 5/5 jobs
+        # (nightly-verification 51492248280, before f02f662 removed
+        # `path ../zuraffa`). A path source in the lock means a local override
+        # leaked in — fix it with `dart pub get` without `pubspec_overrides.yaml`.
+        run: |
+          if grep -nE '^\s*source:\s*path\s*$' pubspec.lock; then
+            echo "::error::pubspec.lock contains a path source — a local path override leaked into the committed lockfile."
+            echo "Remediation: run 'dart pub get' without pubspec_overrides.yaml (or drop the path override), then re-commit pubspec.lock."
+            exit 1
+          fi
+          echo "OK: pubspec.lock has no path sources."
       - name: Pub get
         run: dart pub get --enforce-lockfile
       - name: Analyze
