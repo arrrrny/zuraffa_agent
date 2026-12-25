@@ -1,5 +1,6 @@
 part of 'agent_isolate_worker.dart';
 
+/// A command the host isolate sends to [AgentIsolateWorker].
 sealed class AgentIsolateCommand {
   const AgentIsolateCommand();
 }
@@ -172,11 +173,3 @@ AgentSessionDocumentPatch decodeAgentSessionPatch(Map<String, Object?> wire) =>
 /// Decodes a tool patch frame received over the link.
 ToolExecutionRecordPatch decodeToolExecutionPatch(Map<String, Object?> wire) =>
     ToolExecutionRecordPatch.fromWire(wire).getOrThrow();
-
-/// Hosts pi's [Agent] in a background isolate and broadcasts projected
-/// patches to the host replica.
-///
-/// One worker hosts one [Agent] and one session: the projection store is
-/// worker-local ([ZfaStore]) and the patches it broadcasts are diffs against
-/// the rows it last sent, so the host applies the same deltas in the same
-/// order.

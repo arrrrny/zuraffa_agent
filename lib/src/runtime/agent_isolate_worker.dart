@@ -30,7 +30,13 @@ import '../observability/agent_xray.dart';
 import '../pi_bridge/pi_event_patch_projector.dart';
 part 'agent_isolate_protocol.dart';
 
-/// A command the host isolate sends to [AgentIsolateWorker].
+/// Hosts pi's [Agent] in a background isolate and broadcasts projected
+/// patches to the host replica.
+///
+/// One worker hosts one [Agent] and one session: the projection store is
+/// worker-local ([ZfaStore]) and the patches it broadcasts are diffs against
+/// the rows it last sent, so the host applies the same deltas in the same
+/// order.
 final class AgentIsolateWorker {
   /// Creates a worker over [agent], projecting into [store].
   ///
