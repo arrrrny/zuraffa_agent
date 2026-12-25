@@ -1,5 +1,14 @@
 # Gap Analysis: zuraffa_agent vs dart_agent_core
 
+> **SUPERSEDED (2026-12-25)** — this snapshot predates the `pi`-wrapper rewrite
+> (`#204`; see `pubspec.yaml` and `README.md`). Since then `zuraffa_agent` is a
+> thin wrapper: `pi` owns every agent loop, provider client, transcript, and
+> durable scheduler, so every "MISSING" row below for those features (agent
+> loop, provider clients, planner/TODO, episodic memory, eval harness, hooks,
+> event bus) is **not** a gap in `zuraffa_agent` — it is `pi`'s surface. This
+> file is kept for historical reference only; for current capability read the
+> `pi`-wrapper architecture (`pubspec.yaml`, `README.md`, `ARCHITECTURE.md`).
+
 **Date**: 2026-08-27
 **Purpose**: Identify features in dart_agent_core that are missing from zuraffa_agent
 
