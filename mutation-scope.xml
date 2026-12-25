@@ -26,7 +26,6 @@
     <!-- Issue #390: part files split out of oversized libraries (each <= 600 LOC).
          The runner was already split by #391 (PR #399) on the base. -->
     <file>lib/src/runtime/agent_isolate_protocol.dart</file>
-    <file>lib/src/runtime/agent_isolate_host_class.dart</file>
     <file>lib/src/migration/legacy_session_codec_core.dart</file>
   </files>
   <commands>
