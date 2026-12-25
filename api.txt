@@ -3717,7 +3717,7 @@ package:pi/src/types.dart (^0.2.0):
   TurnStart (see above)
   Usage (see above)
   UserMessage (see above)
-package:zorphy_annotation/src/archetype_bases.dart (^3.11.3):
+package:zorphy_annotation/src/archetype_bases.dart (^3.11.4):
   ZorphyBoundedWireEncodable (see above)
   ZorphyEntityBase (referenced)
   ZorphyIntentBase (see above)
@@ -3727,36 +3727,36 @@ package:zorphy_annotation/src/archetype_bases.dart (^3.11.3):
   ZorphyUnionBase (referenced)
   ZorphyValueBase (referenced)
   ZorphyWireEncodable (referenced)
-package:zorphy_annotation/src/archetypes.dart (^3.11.3):
+package:zorphy_annotation/src/archetypes.dart (^3.11.4):
   ZorphyState (see above)
-package:zorphy_annotation/src/boundary.dart (^3.11.3):
+package:zorphy_annotation/src/boundary.dart (^3.11.4):
   BoundaryErr (see above)
   BoundaryOk (see above)
   FieldViolation (referenced)
   ZorphyBoundaryResult (see above)
-package:zorphy_annotation/src/lens.dart (^3.11.3):
+package:zorphy_annotation/src/lens.dart (^3.11.4):
   ZorphyLens (see above)
-package:zorphy_annotation/src/patch.dart (^3.11.3):
+package:zorphy_annotation/src/patch.dart (^3.11.4):
   ListPatchDelta (referenced)
   MapPatchDelta (referenced)
   PatchValue (see above)
   ZorphyPatch (see above)
-package:zorphy_annotation/src/patch_wire.dart (^3.11.3):
+package:zorphy_annotation/src/patch_wire.dart (^3.11.4):
   ZorphyPatchWire (see above)
-package:zorphy_annotation/src/wire_codec_table.dart (^3.11.3):
+package:zorphy_annotation/src/wire_codec_table.dart (^3.11.4):
   ZorphyWireCodecTable (referenced)
-package:zorphy_annotation/src/zorphy_entity_descriptor.dart (^3.11.3):
+package:zorphy_annotation/src/zorphy_entity_descriptor.dart (^3.11.4):
   ZorphyCompositeKeyDescriptor (referenced)
   ZorphySingleKeyDescriptor (referenced)
   ZorphyValueDescriptor (referenced)
-package:zorphy_annotation/src/zorphy_field.dart (^3.11.3):
+package:zorphy_annotation/src/zorphy_field.dart (^3.11.4):
   ZorphyField (referenced)
-package:zorphy_annotation/src/zorphy_intent_descriptor.dart (^3.11.3):
+package:zorphy_annotation/src/zorphy_intent_descriptor.dart (^3.11.4):
   ZorphyIntentDescriptor (referenced)
-package:zorphy_annotation/src/zorphy_query_predicates.dart (^3.11.3):
+package:zorphy_annotation/src/zorphy_query_predicates.dart (^3.11.4):
   ZorphyFilter (referenced)
   ZorphyKeySort (referenced)
-package:zorphy_annotation/src/zorphy_wire_mode.dart (^3.11.3):
+package:zorphy_annotation/src/zorphy_wire_mode.dart (^3.11.4):
   ZorphyWireMode (see above)
 package:zuraffa_core/src/durable/background/zfa_background_run_outcome.dart (^8.0.0-dev.58):
   ZfaBackgroundRunOutcome (referenced)
