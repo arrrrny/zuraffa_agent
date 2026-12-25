@@ -24,9 +24,3 @@ dev_dependencies:
   zorphy_annotation: ^3.11.3
   zuraffa: ^8.0.0-dev.63
   zuraffa_ui: ^8.0.0-dev.63
-
-# Fleet dev policy: xml pinned to the latest release.
-dependency_overrides:
-  xml: 7.2.0
-
-
