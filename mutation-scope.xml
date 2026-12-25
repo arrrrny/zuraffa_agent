@@ -16,6 +16,13 @@
          on the developer.registerExtension surface, which only a live
          VM-service client can observe. -->
     <file>lib/src/observability/agent_xray.dart</file>
+    <!-- The isolate worker class moved here out of the single root file by the
+         #392 split; its focused suite is test/runtime/agent_isolate_worker_test.dart. -->
+    <file>lib/src/runtime/agent_isolate_worker/worker.dart</file>
+    <!-- Issue #390: part files split out of oversized libraries (each <= 600 LOC).
+         The runner was already split by #391 (PR #399) on the base. -->
+    <file>lib/src/runtime/agent_isolate_protocol.dart</file>
+    <file>lib/src/runtime/agent_isolate_host_class.dart</file>
     <!-- The v7 -> pi legacy session codec split (issue #394): the data
          contracts, the codec (parse/map) and its conversion helpers, covered
          by the focused migration suite. -->
@@ -26,6 +33,8 @@
   <commands>
     <command group="test" expected-return="0" working-directory="." timeout="300">dart test -j 2 test/governance/policy_resolver_test.dart</command>
     <command group="test" expected-return="0" working-directory="." timeout="300">dart test -j 2 test/observability/agent_xray_test.dart</command>
+    <command group="test" expected-return="0" working-directory="." timeout="300">dart test -j 2 test/runtime/agent_isolate_worker_test.dart</command>
+    <command group="test" expected-return="0" working-directory="." timeout="300">dart test -j 2 test/runtime/agent_isolate_host_leaks_test.dart</command>
     <command group="test" expected-return="0" working-directory="." timeout="300">dart test -j 2 test/migration/legacy_session_migration_test.dart</command>
   </commands>
 </mutations>
