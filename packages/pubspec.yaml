@@ -8,7 +8,7 @@
 name: zuraffa_agent_federated
 description: Workspace of the zuraffa_agent federated platform packages.
 publish_to: none
-version: 8.0.0-dev.60
+version: 8.0.0-dev.66
 
 environment:
   sdk: ^3.14.0
