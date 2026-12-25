@@ -3404,7 +3404,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 --------------------------------------------------------------------------------
-Package:  zorphy 3.11.3
+Package:  zorphy 3.11.4
 Source:   https://pub.dev/packages/zorphy
 License:  MIT — verbatim text from the package archive:
 --------------------------------------------------------------------------------
@@ -3431,7 +3431,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 --------------------------------------------------------------------------------
-Package:  zorphy_annotation 3.11.3
+Package:  zorphy_annotation 3.11.4
 Source:   https://pub.dev/packages/zorphy_annotation
 License:  MIT — verbatim text from the package archive:
 --------------------------------------------------------------------------------
@@ -3458,7 +3458,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 --------------------------------------------------------------------------------
-Package:  zuraffa 8.0.0-dev.63
+Package:  zuraffa 8.0.0-dev.66
 Source:   https://pub.dev/packages/zuraffa
 License:  MIT — verbatim text from the package archive:
 --------------------------------------------------------------------------------
@@ -3485,7 +3485,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 --------------------------------------------------------------------------------
-Package:  zuraffa_ci 1.5.7
+Package:  zuraffa_ci 1.5.8
 Source:   https://pub.dev/packages/zuraffa_ci
 License:  MIT — verbatim text from the package archive:
 --------------------------------------------------------------------------------
@@ -3512,7 +3512,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 --------------------------------------------------------------------------------
-Package:  zuraffa_core 8.0.0-dev.63
+Package:  zuraffa_core 8.0.0-dev.66
 Source:   https://pub.dev/packages/zuraffa_core
 License:  MIT — verbatim text from the package archive:
 --------------------------------------------------------------------------------
@@ -3539,7 +3539,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 --------------------------------------------------------------------------------
-Package:  zuraffa_mutation_gate 0.18.7
+Package:  zuraffa_mutation_gate 0.19.0
 Source:   https://pub.dev/packages/zuraffa_mutation_gate
 License:  MIT — verbatim text from the package archive:
 --------------------------------------------------------------------------------
@@ -3566,7 +3566,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 --------------------------------------------------------------------------------
-Package:  zuraffa_mutation_test 2.0.6
+Package:  zuraffa_mutation_test 2.0.7
 Source:   https://pub.dev/packages/zuraffa_mutation_test
 License:  BSD-3-Clause — verbatim text from the package archive:
 --------------------------------------------------------------------------------
