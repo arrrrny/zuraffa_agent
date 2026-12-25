@@ -24,7 +24,9 @@ import '../domain/entities/tool_execution_record/tool_execution_record.dart';
 import '../observability/agent_xray.dart';
 import 'agent_isolate_worker.dart';
 import 'app_lifecycle.dart';
-part 'agent_isolate_host_class.dart';
+
+part 'agent_isolate_host/host.dart';
+part 'agent_isolate_host/connection.dart';
 
 /// Starts a worker isolate running [entryPoint] with [bootstrap].
 ///
@@ -44,63 +46,3 @@ Future<Isolate?> _spawnIsolate(
     // isolate that exits first never delivers its exit event, and the
     // handshake would await a worker that is already gone.
     Isolate.spawn(entryPoint, bootstrap, paused: true);
-
-/// Builds and seeds the session document the host and worker project against,
-/// holding the one identity every seeded row is stamped with.
-class _SessionSeeder {
-  const _SessionSeeder({
-    required this.store,
-    required this.sessionId,
-    required this.workingDirectory,
-    required this.modelId,
-    required this.providerId,
-  });
-
-  final ZfaStore store;
-  final String sessionId;
-  final String workingDirectory;
-  final String modelId;
-  final String providerId;
-
-  /// The zeroed baseline document a fresh session is seeded with.
-  AgentSessionDocument buildDocument() => AgentSessionDocument.fromTrusted(
-    sessionId: sessionId,
-    workingDirectory: workingDirectory,
-    modelId: modelId,
-    providerId: providerId,
-    runPhase: const AgentRunPhaseIdle(),
-    turnCount: 0,
-    inputTokens: 0,
-    outputTokens: 0,
-    cacheReadTokens: 0,
-    totalCostUsd: 0,
-    supervisorCrashCount: 0,
-  );
-
-  /// Seeds the session row the worker projects against.
-  ///
-  /// A fresh session gets the zeroed document. A resumed one keeps its
-  /// accumulated counters (turn count, tokens, cost) and only its run metadata
-  /// is reconciled, mirroring `PiEventPatchProjector`'s seed: a full upsert
-  /// here would silently drop state no later patch restores.
-  void seedSession() {
-    final existing = store.read(AgentSessionDocument.descriptor, sessionId);
-    if (existing == null) {
-      store.upsert(AgentSessionDocument.descriptor, buildDocument());
-      return;
-    }
-    var patch = AgentSessionDocumentPatch();
-    if (existing.workingDirectory != workingDirectory) {
-      patch = patch.withWorkingDirectory(workingDirectory);
-    }
-    if (existing.modelId != modelId) {
-      patch = patch.withModelId(modelId);
-    }
-    if (existing.providerId != providerId) {
-      patch = patch.withProviderId(providerId);
-    }
-    if (patch.isNotEmpty) {
-      store.patch(AgentSessionDocument.descriptor, sessionId, patch);
-    }
-  }
-}

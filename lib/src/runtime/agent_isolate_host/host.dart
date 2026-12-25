@@ -1,4 +1,7 @@
-part of 'agent_isolate_host.dart';
+/// The host side of the agent isolate split (ZAG-011, issue #215): the
+/// [AgentIsolateHost] class that owns the main-isolate store and drives the
+/// worker isolate.
+part of '../agent_isolate_host.dart';
 
 /// Drives the worker isolate from the main isolate.
 final class AgentIsolateHost {
@@ -11,13 +14,7 @@ final class AgentIsolateHost {
     required this.providerId,
     required this.shutdownTimeout,
     required this.handshakeTimeout,
-  }) : _seeder = _SessionSeeder(
-         store: store,
-         sessionId: sessionId,
-         workingDirectory: workingDirectory,
-         modelId: modelId,
-         providerId: providerId,
-       );
+  });
 
   /// The UI isolate's projection store the worker's patches are applied to.
   final ZfaStore store;
@@ -59,8 +56,6 @@ final class AgentIsolateHost {
   StreamSubscription<Object?>? _exitSub;
   StreamSubscription<Object?>? _errorSub;
   Isolate? _isolate;
-
-  final _SessionSeeder _seeder;
 
   final Completer<AgentIsolateReady> _ready = Completer<AgentIsolateReady>();
   final Completer<void> _stopped = Completer<void>();
@@ -106,7 +101,7 @@ final class AgentIsolateHost {
       shutdownTimeout: shutdownTimeout,
       handshakeTimeout: handshakeTimeout,
     );
-    await host._connect(entryPoint, spawner);
+    await _connect(host, entryPoint, spawner);
     return host;
   }
 
@@ -220,6 +215,7 @@ final class AgentIsolateHost {
     _deadlineTimer = null;
     _commandsOut?.send(const AgentShutdownCommand());
     _failRun(
+      this,
       AppFailure.cancelled(message: _abortReason?.toString() ?? 'host closed'),
     );
     if (!_ready.isCompleted) {
@@ -279,248 +275,13 @@ final class AgentIsolateHost {
     _errorPort = null;
   }
 
-  Future<void> _connect(
-    void Function(AgentIsolateBootstrap) entryPoint,
-    AgentIsolateSpawner spawner,
-  ) async {
-    // The host seeds the same document the worker's projector starts from, so
-    // the first diff patch has an identical baseline on both replicas.
-    _seeder.seedSession();
-
-    final control = ReceivePort();
-    final sessionIn = ReceivePort();
-    final toolIn = ReceivePort();
-    _control = control;
-    _sessionIn = sessionIn;
-    _toolIn = toolIn;
-
-    try {
-      _controlSub = control.cast<AgentIsolateEvent>().listen(
-        _onControlEvent,
-        onDone: _onControlDone,
-      );
-
-      final isolate = await spawner(
-        entryPoint,
-        AgentIsolateBootstrap(
-          control: control.sendPort,
-          sessionPatches: sessionIn.sendPort,
-          toolPatches: toolIn.sendPort,
-        ),
-      );
-      _isolate = isolate;
-
-      if (isolate != null) {
-        final exitPort = ReceivePort();
-        final errorPort = ReceivePort();
-        _exitPort = exitPort;
-        _errorPort = errorPort;
-        isolate.addOnExitListener(exitPort.sendPort);
-        isolate.addErrorListener(errorPort.sendPort);
-        _exitSub = exitPort.listen(
-          (_) => _onWorkerGone('worker isolate exited'),
-        );
-        _errorSub = errorPort.listen(
-          (Object? message) => _onWorkerGone('$message'),
-        );
-        // The default spawner starts the worker paused so it cannot exit
-        // between spawn and the listeners above; let it run now.
-        final pauseCapability = isolate.pauseCapability;
-        if (pauseCapability != null) isolate.resume(pauseCapability);
-      }
-
-      // A worker that never reaches its listening state (a spawn that stalls,
-      // an entry point that throws before wiring) would await forever.
-      final ready = await _ready.future.timeout(
-        handshakeTimeout,
-        onTimeout: () => throw AppFailure.unexpected(
-          message:
-              'worker handshake timed out after '
-              '${handshakeTimeout.inMilliseconds}ms',
-        ),
-      );
-      if (_closed) {
-        throw AppFailure.cancelled(message: 'host closed before ready');
-      }
-      _commandsOut = ready.commands;
-      // An abort requested before the handshake had no port to reach; replay
-      // it now so pi's own abort is not lost.
-      if (_abortRequested) {
-        _commandsOut!.send(AgentAbortCommand(_abortReason));
-      }
-      _sessionLink = IsolateZfaLink<AgentSessionDocument>(
-        outgoing: ready.sessionPatches,
-        incoming: sessionIn,
-        decoder: decodeAgentSessionPatch,
-      );
-      _toolLink = IsolateZfaLink<ToolExecutionRecord>(
-        outgoing: ready.toolPatches,
-        incoming: toolIn,
-        decoder: decodeToolExecutionPatch,
-      );
-      _sessionSub = _sessionLink!.patches.listen(
-        (patch) {
-          _applySessionPatch(patch);
-          _acknowledgePatch();
-        },
-        // A malformed frame or decoder failure arrives as an error on the
-        // link; without a handler it becomes an unhandled async error and the
-        // active run never settles.
-        onError: (Object error, StackTrace stackTrace) {
-          _failRun(AppFailure.from(error, stackTrace));
-        },
-      );
-      _toolSub = _toolLink!.patches.listen(
-        (patch) {
-          _applyToolPatch(patch);
-          _acknowledgePatch();
-        },
-        onError: (Object error, StackTrace stackTrace) {
-          _failRun(AppFailure.from(error, stackTrace));
-        },
-      );
-
-      _watchContext();
-    } on Object {
-      // A worker spawned for this attempt can never hand over now (it timed
-      // out, or died, or the spawner threw): kill it so a failed connect does
-      // not leak a live background isolate.
-      _isolate?.kill(priority: Isolate.immediate);
-      _isolate = null;
-      if (!_ready.isCompleted) {
-        // Nothing awaits the handshake once it timed out; complete it so a
-        // late exit/error event is not surfaced as an unhandled async error.
-        _ready.future.ignore();
-        _ready.completeError(
-          AppFailure.cancelled(message: 'host closed before ready'),
-        );
-      }
-      // A throwing spawner or a worker that exits before the handshake must
-      // not leak the ports and subscriptions this attempt opened.
-      await _teardown();
-      rethrow;
-    }
-  }
-
-  void _watchContext() {
-    final cancellation = context.cancellation;
-    if (cancellation.isCancelled) {
-      abort(reason: cancellation.reason);
-    } else {
-      // onCancel cannot be withdrawn, so the registration must not strongly
-      // capture this host: a short-lived run sharing a session/root context
-      // would otherwise be pinned in memory until the parent cancels. The
-      // closure holds only a weak reference, so a collected host is simply
-      // skipped when cancellation finally arrives.
-      _watchCancellation(context, WeakReference<AgentIsolateHost>(this));
-    }
-    final deadline = context.deadline;
-    if (deadline != null) {
-      final remaining = deadline.difference(context.clock.now);
-      _deadlineTimer = Timer(
-        remaining.isNegative ? Duration.zero : remaining,
-        () => abort(reason: 'deadline exceeded'),
-      );
-    }
-  }
-
-  /// Registers the cancellation abort holding only a weak host reference.
-  ///
-  /// Kept out of [_watchContext] on purpose: a closure shares its enclosing
-  /// function's context, and that context also holds `this` for the deadline
-  /// timer closure. Here the context holds only [weakHost].
-  static void _watchCancellation(
-    ZfaContext context,
-    WeakReference<AgentIsolateHost> weakHost,
-  ) {
-    unawaited(
-      context.cancellation.onCancel.then((_) {
-        final host = weakHost.target;
-        if (host == null || host._closed) return;
-        host.abort(reason: host.context.cancellation.reason);
-      }),
-    );
-  }
-
-  void _onControlEvent(AgentIsolateEvent event) {
-    switch (event) {
-      case final AgentIsolateReady ready:
-        if (!_ready.isCompleted) _ready.complete(ready);
-      case AgentRunStarted():
-        break;
-      case AgentRunCompleted():
-        _settleRun();
-      case AgentRunFailed(:final message):
-        _failRun(AppFailure.unexpected(message: message));
-      case AgentRunAborted():
-        _settleRun();
-      case AgentCommandFailed():
-        // A command-level error (steer/follow-up/abort) is not a run outcome:
-        // the run keeps executing and settles through its own terminal event.
-        break;
-      case AgentWorkerStopped():
-        if (!_stopped.isCompleted) _stopped.complete();
-    }
-  }
-
-  void _onControlDone() {
-    _workerGone = true;
-    if (!_ready.isCompleted) {
-      _ready.completeError(
-        AppFailure.unexpected(message: 'worker isolate ended before ready'),
-      );
-    }
-    if (!_stopped.isCompleted) _stopped.complete();
-    _failRun(AppFailure.unexpected(message: 'worker isolate ended'));
-  }
-
-  void _onWorkerGone(String message) {
-    _workerGone = true;
-    // The control port belongs to the host, so its done event never fires for
-    // a dead isolate: a worker that dies before the handshake must fail spawn
-    // here instead of leaving it awaiting _ready forever.
-    if (!_ready.isCompleted) {
-      _ready.completeError(AppFailure.unexpected(message: message));
-    }
-    if (!_stopped.isCompleted) _stopped.complete();
-    _failRun(AppFailure.unexpected(message: message));
-  }
-
-  void _settleRun() {
-    final run = _activeRun;
-    _activeRun = null;
-    if (run != null && !run.isCompleted) {
-      if (_abortRequested) {
-        run.completeError(
-          AppFailure.cancelled(
-            message: _abortReason?.toString() ?? 'Operation cancelled',
-          ),
-        );
-      } else {
-        run.complete();
-      }
-    }
-  }
-
-  void _failRun(AppFailure failure) {
-    final run = _activeRun;
-    _activeRun = null;
-    if (run != null && !run.isCompleted) run.completeError(failure);
-  }
-
-  /// Credits one applied frame back so the worker can send the next.
-  void _acknowledgePatch() {
-    if (_closed) return;
-    _commandsOut?.send(const AgentPatchAck());
-  }
-
   void _applySessionPatch(ZorphyPatch<AgentSessionDocument> patch) {
     if (patch is! AgentSessionDocumentPatch || patch.isEmpty) return;
     final existing = store.read(AgentSessionDocument.descriptor, sessionId);
     if (existing == null) {
       // The row was removed behind the host: reconstruct the seed baseline so
       // the frame is applied instead of silently acknowledged and lost.
-      final row = patch.apply(_seeder.buildDocument());
+      final row = patch.apply(_seedDocument());
       store.upsert(AgentSessionDocument.descriptor, row);
       AgentXray.noteSession(row);
       return;
@@ -528,6 +289,47 @@ final class AgentIsolateHost {
     store.patch(AgentSessionDocument.descriptor, sessionId, patch);
     final row = store.read(AgentSessionDocument.descriptor, sessionId);
     if (row != null) AgentXray.noteSession(row);
+  }
+
+  AgentSessionDocument _seedDocument() => AgentSessionDocument.fromTrusted(
+    sessionId: sessionId,
+    workingDirectory: workingDirectory,
+    modelId: modelId,
+    providerId: providerId,
+    runPhase: const AgentRunPhaseIdle(),
+    turnCount: 0,
+    inputTokens: 0,
+    outputTokens: 0,
+    cacheReadTokens: 0,
+    totalCostUsd: 0,
+    supervisorCrashCount: 0,
+  );
+
+  /// Seeds the session row the worker projects against.
+  ///
+  /// A fresh session gets the zeroed document. A resumed one keeps its
+  /// accumulated counters (turn count, tokens, cost) and only its run metadata
+  /// is reconciled, mirroring `PiEventPatchProjector`'s seed: a full upsert
+  /// here would silently drop state no later patch restores.
+  void _seedSession() {
+    final existing = store.read(AgentSessionDocument.descriptor, sessionId);
+    if (existing == null) {
+      store.upsert(AgentSessionDocument.descriptor, _seedDocument());
+      return;
+    }
+    var patch = AgentSessionDocumentPatch();
+    if (existing.workingDirectory != workingDirectory) {
+      patch = patch.withWorkingDirectory(workingDirectory);
+    }
+    if (existing.modelId != modelId) {
+      patch = patch.withModelId(modelId);
+    }
+    if (existing.providerId != providerId) {
+      patch = patch.withProviderId(providerId);
+    }
+    if (patch.isNotEmpty) {
+      store.patch(AgentSessionDocument.descriptor, sessionId, patch);
+    }
   }
 
   void _applyToolPatch(ZorphyPatch<ToolExecutionRecord> raw) {
