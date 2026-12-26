@@ -33,6 +33,33 @@
     <file>lib/src/migration/legacy_session_codec/codec.dart</file>
     <file>lib/src/migration/legacy_session_codec/helpers.dart</file>
   </files>
+  <!--
+    Sharded-manifest waiver — issue #403 (follow-up to PR #399).
+
+    The two part files #391 (PR #399) split out of
+    lib/src/runtime/agent_supervisor_runner.dart — crash_recovery.dart and
+    supervised_dispatch.dart under lib/src/runtime/agent_supervisor_runner/ —
+    are INTENTIONALLY absent from the curated <files>/<commands> blocks above:
+
+    - mutation-weights.txt is not committed in this repo (404), so there is no
+      weights artifact to update either (the issue's "(if committed)" clause).
+    - The curated <commands> block pairs each listed file with a focused unit
+      suite; the runner split has no such focused command (only the WAL test
+      and an e2e exist), so registering the parts here would pair them with
+      unrelated commands and guarantee false survivors under the 100%
+      min-kill-rate — PR #399's named reason.
+    - PR CI's mutation gate (.github/workflows/mutation.yml: mode: diff,
+      auto-scope: true) discovers both part files directly from the diff and
+      sweeps them at the 100% min-kill-rate — verified in this clone by the
+      gate's auto-discovery listing (auto-scope plus auto-workspace, then the
+      scope listing) which prints both. Coverage is enforced by CI, not by
+      this curated sharded manifest. The exact command and its output are in
+      the PR body.
+
+    Decision recorded (issue #403): the curated sharded sweep is not widened
+    for these two parts; the mutation inventory stays 100% covered via CI
+    auto-scope. The manifest scope is unchanged (9 files, both parts absent).
+  -->
   <commands>
     <command group="test" expected-return="0" working-directory="." timeout="300">dart test -j 2 test/governance/policy_resolver_test.dart</command>
     <command group="test" expected-return="0" working-directory="." timeout="300">dart test -j 2 test/observability/agent_xray_test.dart</command>
