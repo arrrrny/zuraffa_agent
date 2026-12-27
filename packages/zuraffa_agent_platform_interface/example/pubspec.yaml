@@ -1,0 +1,25 @@
+# Self-verifying pub.dev example for zuraffa_agent_platform_interface
+# (EXAMPLE_PLAN.md REQ-21). Runs offline: a fake channel invoke, the certified
+# AgentPlatformFake and the full ZfaPlatformConformanceSuite.
+name: zuraffa_agent_platform_interface_example
+description: >-
+  Offline, self-verifying tour of the zuraffa_agent platform contract: the
+  port registry, key validation, the MethodChannel transport and the
+  conformance suite, checked end to end.
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  # The package under test, resolved from the working copy (never pub.dev).
+  zuraffa_agent_platform_interface:
+    path: ../
+  # Declared because the example imports it directly; mirrors the package.
+  zuraffa_core: ^8.0.0-dev.58
+
+dev_dependencies:
+  lints: ^6.1.0
+  # REQ-21 also runs under package:test (the workspace gate runs `dart test
+  # -j 2` here); the script runner stays `dart run bin/...`.
+  test: ^1.25.0
