@@ -24,49 +24,10 @@ import 'package:zuraffa_core/zuraffa_core.dart';
 import '../domain/entities/agent_session_document/agent_session_document.dart';
 import '../domain/entities/tool_execution_record/tool_execution_record.dart';
 
-/// Cancels a scheduled frame that has not run yet.
-typedef PiProjectorCancel = void Function();
-
-/// Schedules one coalesced frame: [onFrame] runs [delay] after the call.
-///
-/// Returns a [PiProjectorCancel] so a frame the projector no longer needs (a
-/// direct [PiEventPatchProjector.flush] or a dispose) is dropped instead of
-/// firing later against a disposed projector. Injectable so a test can hold a
-/// frame and observe the burst before it is written; the default is a
-/// [Timer].
-typedef PiProjectorScheduler = PiProjectorCancel Function(
-  Duration delay,
-  void Function() onFrame,
-);
-
-/// Estimates the USD cost of one pi [Usage].
-///
-/// pi's [Usage] carries token counts only, so USD is a host concern: the
-/// projector commits whatever this estimator answers (zero by default).
-typedef PiCostEstimator = double Function(Usage usage);
-
-PiProjectorCancel _timerScheduler(Duration delay, void Function() onFrame) {
-  final timer = Timer(delay, onFrame);
-  return timer.cancel;
-}
-
-double _zeroCost(Usage usage) => 0.0;
-
-/// The composite principal key of a [ToolExecutionRecord] in the shape
-/// [ZfaStore] digests (the components map, never the typed record).
-Map<String, Object?> _toolKey(String sessionId, String toolCallId) =>
-    <String, Object?>{'sessionId': sessionId, 'toolCallId': toolCallId};
-
-/// Renders a tool result for [ToolExecutionRecord.output].
-String _renderToolValue(Object? value) {
-  if (value == null) return '';
-  if (value is String) return value;
-  try {
-    return convert.jsonEncode(value);
-  } on Object {
-    return value.toString();
-  }
-}
+part 'pi_event_patch_projector/typedefs.dart';
+part 'pi_event_patch_projector/helpers.dart';
+part 'pi_event_patch_projector/turn_ledger.dart';
+part 'pi_event_patch_projector/tool_index.dart';
 
 /// Streams pi [AgentEvent]s into a [ZfaStore] as coalesced `ZorphyPatch`es.
 ///
@@ -98,7 +59,10 @@ final class PiEventPatchProjector {
        _costEstimator = costEstimator ?? _zeroCost {
     _seed();
     _session = ZfaSignal<AgentSessionDocument?>(this, _readSession());
-    _tools = ZfaSignal<List<ToolExecutionRecord>>(this, _readTools());
+    _tools = ZfaSignal<List<ToolExecutionRecord>>(
+      this,
+      _toolIndex.load(_store, sessionId),
+    );
   }
 
   /// The session identity every write is keyed by.
@@ -136,20 +100,14 @@ final class PiEventPatchProjector {
   final Map<String, ToolExecutionRecordPatch> _pendingToolPatches =
       <String, ToolExecutionRecordPatch>{};
 
-  /// This session's tool rows, kept in step with the store by [flush].
-  ///
-  /// Seeded once from the store at construction; afterwards only the rows a
-  /// frame wrote are read back, so the ordered view below never re-scans the
-  /// session's whole tool history.
-  final Map<String, ToolExecutionRecord> _toolRows =
-      <String, ToolExecutionRecord>{};
+  /// The retained tool rows, ordered by turn then id, kept in step with the
+  /// store by [flush].
+  final _ToolRowIndex _toolIndex = _ToolRowIndex();
 
-  /// The most recently committed turn fingerprints, oldest first.
-  ///
-  /// Bounded: only a replay of the recent tail matters, so old entries are
-  /// pruned rather than kept for the projector's whole life.
-  final Set<String> _committedTurns = <String>{};
-  static const int _maxCommittedTurns = 32;
+  /// The most recently committed turn fingerprints, bounded to the recent tail
+  /// so a replay of the tail is what the dedup catches.
+  final _TurnLedger _turnLedger = _TurnLedger();
+
   void Function()? _unsubscribe;
   bool _flushScheduled = false;
   int _frameGeneration = 0;
@@ -240,7 +198,7 @@ final class PiEventPatchProjector {
     _pendingToolStarts.clear();
     for (final entry in starts) {
       _store.upsert(ToolExecutionRecord.descriptor, entry.value);
-      _toolRows[entry.key] = entry.value;
+      _toolIndex.remember(entry.key, entry.value);
       onToolChanged?.call(entry.key);
     }
 
@@ -253,13 +211,13 @@ final class PiEventPatchProjector {
       _store.patch(ToolExecutionRecord.descriptor, key, entry.value);
       final row = _store.read(ToolExecutionRecord.descriptor, key);
       if (row == null) {
-        _toolRows.remove(entry.key);
+        _toolIndex.forget(entry.key);
       } else {
-        _toolRows[entry.key] = row;
+        _toolIndex.remember(entry.key, row);
       }
       onToolChanged?.call(entry.key);
     }
-    _tools.value = _orderedTools();
+    _tools.value = _toolIndex.ordered();
   }
 
   /// Settles pending work, detaches from the agent, and stops projecting.
@@ -312,28 +270,6 @@ final class PiEventPatchProjector {
 
   AgentSessionDocument? _readSession() =>
       _store.read(AgentSessionDocument.descriptor, sessionId);
-
-  List<ToolExecutionRecord> _readTools() {
-    // One store can serve several sessions: this projector's view is only the
-    // rows keyed by its own sessionId, never a sibling session's tools.
-    final records = _store
-        .readAll(ToolExecutionRecord.descriptor)
-        .where((record) => record.sessionId == sessionId);
-    for (final record in records) {
-      _toolRows[record.toolCallId] = record;
-    }
-    return _orderedTools();
-  }
-
-  /// The retained tool rows, ordered by turn then id.
-  List<ToolExecutionRecord> _orderedTools() {
-    final records = _toolRows.values.toList()
-      ..sort((a, b) {
-        final byTurn = a.turnIndex.compareTo(b.turnIndex);
-        return byTurn != 0 ? byTurn : a.toolCallId.compareTo(b.toolCallId);
-      });
-    return List<ToolExecutionRecord>.unmodifiable(records);
-  }
 
   /// The in-progress turn: every committed turn plus this one.
   int _turnIndex() => (_readSession()?.turnCount ?? 0) + 1;
@@ -445,8 +381,8 @@ final class PiEventPatchProjector {
     // A turn boundary settles the frame first: the next turn's patches must
     // never compose onto this turn's.
     flush();
-    final fingerprint = _turnFingerprint(event);
-    if (fingerprint != null && !_commitTurnOnce(fingerprint)) return;
+    final fingerprint = _turnLedger.fingerprintOf(event);
+    if (fingerprint != null && !_turnLedger.commit(fingerprint)) return;
     final doc = _readSession();
     if (doc == null) return;
     final usage = message is AssistantMessage ? message.usage : null;
@@ -463,59 +399,6 @@ final class PiEventPatchProjector {
           .withTurnCount(doc.turnCount + 1)
           .withRunPhase(const AgentRunPhaseIdle()),
     );
-  }
-
-  /// A stable identity for one turn, used to ignore a replayed stream, or
-  /// `null` when the turn end carries no trustworthy identity.
-  ///
-  /// A `turn_end` is the one accumulating projection, so replaying it would
-  /// double-count tokens; message updates and tool patches are absolute and
-  /// idempotent on their own. Only an assistant message with a provider id is
-  /// deduplicated: without the id two genuinely distinct turns with identical
-  /// text and usage are indistinguishable from a replay, and dropping one
-  /// silently loses tokens and a turn count. Every other turn end (a null id,
-  /// or a non-assistant message) is always committed.
-  String? _turnFingerprint(TurnEnd event) {
-    final message = event.message;
-    if (message is! AssistantMessage) return null;
-    final id = message.id;
-    if (id == null) return null;
-    final buffer = StringBuffer()
-      ..write(id)
-      ..write('|')
-      ..write(message.text);
-    final usage = message.usage;
-    if (usage != null) {
-      buffer
-        ..write('|')
-        ..write(usage.inputTokens)
-        ..write(':')
-        ..write(usage.outputTokens)
-        ..write(':')
-        ..write(usage.cacheReadInputTokens);
-    }
-    for (final toolResult in event.toolResults) {
-      buffer
-        ..write('|')
-        ..write(toolResult.toolCallId)
-        ..write(':')
-        ..write(toolResult.isError);
-    }
-    return buffer.toString();
-  }
-
-  /// Records [fingerprint] as committed, or answers `false` when it was
-  /// already seen (a replay).
-  ///
-  /// The set is bounded to [_maxCommittedTurns], oldest entry first, so a
-  /// long-lived projector does not grow forever; a replay of the recent tail
-  /// is what the dedup exists to catch.
-  bool _commitTurnOnce(String fingerprint) {
-    if (!_committedTurns.add(fingerprint)) return false;
-    while (_committedTurns.length > _maxCommittedTurns) {
-      _committedTurns.remove(_committedTurns.first);
-    }
-    return true;
   }
 
   void _enqueueSession(AgentSessionDocumentPatch patch) {

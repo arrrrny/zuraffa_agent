@@ -32,6 +32,17 @@
     <file>lib/src/migration/legacy_session_codec/models.dart</file>
     <file>lib/src/migration/legacy_session_codec/codec.dart</file>
     <file>lib/src/migration/legacy_session_codec/helpers.dart</file>
+    <!-- Issue #415: the oversized-file split. Each new part is paired below
+         with its focused suite (the root files keep the public API and the
+         dispatcher; the parts hold the private classification/ledger/index
+         seams, exercised through the same focused tests). -->
+    <file>lib/src/resilience/llm_resilience/http_classification.dart</file>
+    <file>lib/src/resilience/llm_resilience/transport_classification.dart</file>
+    <file>lib/src/resilience/llm_resilience/tool_call_json.dart</file>
+    <file>lib/src/pi_bridge/pi_event_patch_projector/typedefs.dart</file>
+    <file>lib/src/pi_bridge/pi_event_patch_projector/helpers.dart</file>
+    <file>lib/src/pi_bridge/pi_event_patch_projector/turn_ledger.dart</file>
+    <file>lib/src/pi_bridge/pi_event_patch_projector/tool_index.dart</file>
   </files>
   <!--
     Sharded-manifest waiver — issue #403 (follow-up to PR #399).
@@ -66,5 +77,9 @@
     <command group="test" expected-return="0" working-directory="." timeout="300">dart test -j 2 test/runtime/agent_isolate_worker_test.dart</command>
     <command group="test" expected-return="0" working-directory="." timeout="300">dart test -j 2 test/runtime/agent_isolate_host_leaks_test.dart</command>
     <command group="test" expected-return="0" working-directory="." timeout="300">dart test -j 2 test/migration/legacy_session_migration_test.dart</command>
+    <!-- Issue #415: the focused suites for the #415 split parts (each root
+         keeps the public API; the parts are exercised through these). -->
+    <command group="test" expected-return="0" working-directory="." timeout="300">dart test -j 2 test/resilience/llm_resilience_test.dart</command>
+    <command group="test" expected-return="0" working-directory="." timeout="300">dart test -j 2 test/pi_bridge/pi_event_patch_projector_test.dart</command>
   </commands>
 </mutations>
