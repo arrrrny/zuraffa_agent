@@ -107,9 +107,24 @@ void main() {
     );
   });
 
-  test('settles the result even when an Error escapes the I/O thread', () {
-    expect(source, contains('catch (e: Throwable)'));
-  });
+  test(
+    'the I/O thread catches Exception, not Throwable, so JVM Errors escape',
+    () {
+      // The issue narrows the I/O-thread catch to Exception: a fatal JVM Error
+      // must not be swallowed and reported as secureStoreFailure.
+      final ioThread = source.substring(source.indexOf('executor.execute {'));
+      expect(
+        RegExp(r'catch \(e: Exception\)').hasMatch(ioThread),
+        isTrue,
+        reason: 'runOffMainThread catches Exception',
+      );
+      expect(
+        RegExp(r'catch \(e: Throwable\)').hasMatch(ioThread),
+        isFalse,
+        reason: 'runOffMainThread must not swallow JVM Errors',
+      );
+    },
+  );
 
   test('runs home-directory creation off the platform thread', () {
     expect(source, contains('"getAgentHome" -> runOffMainThread'));

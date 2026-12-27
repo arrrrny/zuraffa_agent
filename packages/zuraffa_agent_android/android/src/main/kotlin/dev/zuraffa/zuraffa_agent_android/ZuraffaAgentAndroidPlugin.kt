@@ -132,7 +132,7 @@ class ZuraffaAgentAndroidPlugin : FlutterPlugin, MethodCallHandler {
                 try {
                     val value = block()
                     mainHandler.post { result.success(value) }
-                } catch (e: Throwable) {
+                } catch (e: Exception) {
                     mainHandler.post { result.error(errorCode, e.message, null) }
                 }
             }
