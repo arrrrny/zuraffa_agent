@@ -301,6 +301,12 @@ Future<void> _durableRecords() async {
     // WORKAROUND(composite-principal-key-record): https://github.com/arrrrny/zorphy/issues/1392 — .workarounds/composite-principal-key-record/workaround.md
     // The entity's record-typed `principalKey` is a predicate key; the store
     // addresses a composite identity by its components map (encodeKey).
+    workaround(
+      'arrrrny/zorphy#1392',
+      'ZfaStore rejects the record form of a composite principalKey; '
+          'AgentTurnRecord/ToolExecutionRecord are addressed by their '
+          'components map.',
+    );
     checkEquals(
       turn,
       store.read(AgentTurnRecord.descriptor, const <String, Object?>{

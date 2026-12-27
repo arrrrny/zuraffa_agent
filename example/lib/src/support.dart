@@ -30,6 +30,12 @@ bool get assertsEnabled {
 /// Prints a visible note from inside a requirement check.
 void note(String message) => stdout.writeln('[NOTE] $message');
 
+/// Reports a tracked workaround in the plan's output contract
+/// (`[WORKAROUND <owner>/<repo>#<n>]`), so a reader of the run sees every
+/// workaround a requirement leans on. Non-failing, like [note].
+void workaround(String issue, String what) =>
+    stdout.writeln('[WORKAROUND $issue] $what');
+
 /// Fails with [message] unless [condition] is true.
 void check(bool condition, String message) {
   if (!condition) throw CheckFailure(message);

@@ -27,7 +27,9 @@ Output contract: one `[PASS] REQ-NN: <title>` line per requirement, then
 with its message and the run exits 1; a failure outside the per-check loop
 (an `EXAMPLE_ONLY` filter that matches nothing) or an unhandled asynchronous
 error is reported as `[FAIL] …` and also exits 1. `[NOTE]` lines carry
-non-failing findings.
+non-failing findings, and `[WORKAROUND <owner>/<repo>#<n>]` lines report
+every tracked workaround a requirement leans on (REQ-03 and REQ-14 →
+`arrrrny/zorphy#1392`).
 
 Offline by construction: providers are scripted (`MockPiProvider`), host
 ports are the in-memory adapters, the daemon binds `127.0.0.1:0`, every file

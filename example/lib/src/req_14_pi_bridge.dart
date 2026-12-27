@@ -430,6 +430,11 @@ Future<void> _projectorAndSchedulers() async {
     runFrame();
     check(doc().runPhase is AgentRunPhaseExecutingTool, 'executing tool phase');
     // WORKAROUND(composite-principal-key-record): https://github.com/arrrrny/zorphy/issues/1392 — .workarounds/composite-principal-key-record/workaround.md
+    workaround(
+      'arrrrny/zorphy#1392',
+      'the projected tool row is read back by its components map, the form '
+          'ZfaStore accepts for a composite principalKey',
+    );
     final started = store.read(ToolExecutionRecord.descriptor, const {
       'sessionId': 'p1',
       'toolCallId': 't1',
