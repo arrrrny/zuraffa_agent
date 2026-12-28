@@ -307,7 +307,12 @@ Future<void> _isolateProtocol() async {
 
 Future<void> _isolateHostInProcess() async {
   final provider = MockPiProvider(
-    turns: [MockTurn.text('hello from the worker')],
+    turns: [
+      MockTurn.text(
+        'hello from the worker',
+        usage: const Usage(inputTokens: 7, outputTokens: 3),
+      ),
+    ],
   );
   final frames = <void Function()>[];
   final workerStore = _store();
@@ -354,8 +359,8 @@ Future<void> _isolateHostInProcess() async {
     check(document != null, 'the UI store holds the session');
     checkEquals(1, document!.turnCount, 'one turn projected through the link');
     checkEquals(
-      7,
-      document.inputTokens + document.outputTokens + 7,
+      10,
+      document.inputTokens + document.outputTokens,
       'tokens projected',
     );
     check(document.runPhase is AgentRunPhaseIdle, 'idle after the turn');
