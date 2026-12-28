@@ -3,6 +3,10 @@ include: package:lints/recommended.yaml
 analyzer:
   exclude:
     - build/**
+    # The self-verifying example (EXAMPLE_PLAN.md REQ-21) is its own pub
+    # package with its own resolution; the federated job gates it from
+    # inside example/ (format/analyze/run).
+    - example/**
   language:
     strict-casts: true
     strict-inference: true

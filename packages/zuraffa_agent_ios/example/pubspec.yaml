@@ -1,0 +1,31 @@
+# Self-verifying pub.dev example for zuraffa_agent_ios (EXAMPLE_PLAN.md REQ-22).
+#
+# Headless and offline: the MethodChannel is answered by a mock handler on
+# the test binding, so no device, emulator or simulator is needed.
+name: zuraffa_agent_ios_example
+description: >-
+  Offline, self-verifying tour of the zuraffa_agent_ios platform port: registration,
+  the MethodChannel wire contract, typed channel failures and the platform
+  conformance suite.
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # The plugin under test, resolved from the working copy (never pub.dev).
+  zuraffa_agent_ios:
+    path: ../
+  # The conformance suite subject lives in the platform interface's testing
+  # barrel; the constraint mirrors what the plugin declares, so the example
+  # resolves the interface from the same published version the plugin does.
+  zuraffa_agent_platform_interface: ^8.0.0-dev.66
+  zuraffa_core: ^8.0.0-dev.58
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  lints: ^6.1.0
+

@@ -1,0 +1,31 @@
+# Self-verifying pub.dev example for zuraffa_agent (EXAMPLE_PLAN.md).
+#
+# Everything under example/ runs offline and deterministically: scripted
+# MockPiProvider turns, in-memory host ports, loopback daemons on
+# 127.0.0.1:0 and temp directories. No credentials, no network.
+name: zuraffa_agent_example
+description: >-
+  Offline, self-verifying tour of zuraffa_agent: every public barrel, the
+  zrf CLI, the daemon and the v7 migration path, checked end to end.
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  # The package under test, resolved from the working copy (never pub.dev).
+  zuraffa_agent:
+    path: ../
+  # Declared because the example imports them directly (pub requires every
+  # directly imported package to be a direct dependency). Constraints mirror
+  # the root pubspec so the example resolves exactly what the package does.
+  pi: ^0.2.0
+  zorphy_annotation: ^3.11.4
+  zuraffa_core: ^8.0.0-dev.58
+
+dev_dependencies:
+  lints: ^6.1.0
+  # The registry and the EXAMPLE_ONLY selection are unit-tested (the workspace
+  # gate runs `dart test -j 2` here); the requirement checks themselves run
+  # through `dart run bin/zuraffa_agent_example.dart`.
+  test: ^1.25.0

@@ -49,6 +49,43 @@ jobs:
         # path: sibling checkout, so it cannot resolve here.
         run: dart format --output=none --set-exit-if-changed lib test tool example
 
+  example:
+    # The self-verifying pub.dev example (EXAMPLE_PLAN.md REQ-01..REQ-20): a
+    # nested pub package with its own resolution, so the root analyzer
+    # excludes example/** and this job runs its offline gate — format,
+    # analyze, and the self-checking entrypoint, which exits non-zero on the
+    # first failed requirement. Zero network: scripted providers, in-memory
+    # ports, loopback daemons on 127.0.0.1:0, temp dirs and `zrf`
+    # subprocesses (`dart run ../bin/zfa_agent.dart`).
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          # Same deterministic toolchain as `format`: the example resolves
+          # `zuraffa_core` and `pi` by version, and the moving `stable`
+          # channel's SDK could drift the lockfile this gate enforces.
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
+      - name: Pub get
+        working-directory: example
+        run: dart pub get --enforce-lockfile
+      - name: Enforce dart format
+        working-directory: example
+        run: dart format --output=none --set-exit-if-changed .
+      - name: Analyze
+        working-directory: example
+        run: dart analyze --fatal-infos
+      # Fleet guard (AGENTS.md): cap test concurrency at 2.
+      - name: Test the runner registry and EXAMPLE_ONLY selection
+        working-directory: example
+        run: dart test -j 2
+      - name: Run the self-verifying example (REQ-01..REQ-20)
+        working-directory: example
+        run: dart run bin/zuraffa_agent_example.dart
+
   api:
     # The public API is a contract: api.txt is its committed golden, and a
     # change that adds, removes or reshapes an exported declaration fails here
@@ -258,8 +295,9 @@ jobs:
     # only way sibling members resolve each other by version. The root
     # analyzer excludes packages/** and no other job runs them, so without
     # this job their port contract and registration tests gate nothing.
+    # The same holds for every example/ package (REQ-21/22), gated below.
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
@@ -287,6 +325,36 @@ jobs:
                    zuraffa_agent_ios zuraffa_agent_macos; do
             echo "::group::$p"
             ( cd "$p" && dart analyze --fatal-infos && flutter test --concurrency=2 )
+            echo "::endgroup::"
+          done
+      - name: Gate every federated example (EXAMPLE_PLAN.md REQ-21/22)
+        # Each example/ is its own pub package (the plugin examples are
+        # `publish_to: none` apps resolving the working copy through
+        # dependency_overrides), so the members' analyzers exclude example/**
+        # and this step runs each example's own offline gate: format, analyze
+        # and the headless verification (REQ-21 self-checking script, REQ-22
+        # flutter test over a mocked MethodChannel). Fleet guard (AGENTS.md):
+        # cap test concurrency at 2.
+        working-directory: packages
+        run: |
+          set -euo pipefail
+          (
+            cd zuraffa_agent_platform_interface/example
+            dart pub get --enforce-lockfile
+            dart format --output=none --set-exit-if-changed .
+            dart analyze --fatal-infos
+            dart test -j 2
+            dart run bin/zuraffa_agent_platform_interface_example.dart
+          )
+          for p in zuraffa_agent_android zuraffa_agent_ios zuraffa_agent_macos; do
+            echo "::group::$p example"
+            (
+              cd "$p/example"
+              flutter pub get --enforce-lockfile
+              dart format --output=none --set-exit-if-changed .
+              flutter analyze --fatal-infos
+              flutter test --concurrency=2 test/example_verification_test.dart
+            )
             echo "::endgroup::"
           done
 
