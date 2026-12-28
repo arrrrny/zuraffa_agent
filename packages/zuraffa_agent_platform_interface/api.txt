@@ -44,7 +44,6 @@ package:zuraffa_agent_platform_interface/zuraffa_agent_platform_interface.dart:
     liveContext (method: ZfaContext Function())
     registerWith (method: ZfaPlatformPort? Function())
   ZuraffaAgentPlatformPort (class extends Object implements ZfaPlatformPort, abstract, interface):
-    dispose (method: Future<void> Function())
     getAgentHome (method: Future<Result<String?, AppFailure>> Function(ZfaContext))
     secureDelete (method: Future<Result<void, AppFailure>> Function(String, ZfaContext))
     secureRead (method: Future<Result<String?, AppFailure>> Function(String, ZfaContext))

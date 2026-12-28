@@ -68,9 +68,6 @@ package:zuraffa_agent/zuraffa_agent.dart:
   validateParameters (function: List<String>? Function(Map<String, dynamic>, Map<String, dynamic>))
   $AbortTurnIntent (class extends Object implements $AgentTurnIntent, ZfaReplayDeclaringIntent, abstract):
     new (constructor: $AbortTurnIntent Function())
-    replaySafe (getter: bool)
-    sessionId (getter: String)
-    turnIndex (getter: int)
   $AgentArtifactDescriptor (class extends Object, abstract):
     new (constructor: $AgentArtifactDescriptor Function())
     byteCount (getter: int)
@@ -89,7 +86,6 @@ package:zuraffa_agent/zuraffa_agent.dart:
     new (constructor: $AgentContextThreshold Function())
     contextBudget (getter: int)
     inputTokens (getter: int)
-    replaySafe (getter: bool)
     sessionId (getter: String)
     targetTokens (getter: int?)
   $AgentEvaluationReport (class extends Object, abstract):
@@ -177,26 +173,19 @@ package:zuraffa_agent/zuraffa_agent.dart:
   $AgentUiPatch (class extends Object implements ZfaReplayDeclaringIntent, abstract):
     new (constructor: $AgentUiPatch Function())
     contractIds (getter: List<String>)
-    replaySafe (getter: bool)
     sessionId (getter: String)
   $ApproveToolIntent (class extends Object implements $ToolApprovalIntent, abstract):
     new (constructor: $ApproveToolIntent Function())
-    toolCallId (getter: String)
   $BranchSessionIntent (class extends Object implements $AgentSessionIntent, ZfaReplayDeclaringIntent, abstract):
     new (constructor: $BranchSessionIntent Function())
     parentEntryId (getter: String)
-    replaySafe (getter: bool)
-    sessionId (getter: String)
   $CaptureDomSnapshotIntent (class extends Object implements ZfaReplayDeclaringIntent, abstract):
     new (constructor: $CaptureDomSnapshotIntent Function())
     contractIds (getter: List<String>)
     reason (getter: String?)
-    replaySafe (getter: bool)
     sessionId (getter: String)
   $CompactSessionIntent (class extends Object implements $ContextMaintenanceIntent, ZfaReplayDeclaringIntent, abstract):
     new (constructor: $CompactSessionIntent Function())
-    replaySafe (getter: bool)
-    sessionId (getter: String)
     strategy (getter: String)
     targetTokens (getter: int?)
   $CompactionDisabled (class extends Object implements $CompactionPolicy, abstract):
@@ -212,13 +201,10 @@ package:zuraffa_agent/zuraffa_agent.dart:
     maxInputTokens (getter: int)
   $ContextMaintenanceIntent (class extends Object implements ZfaReplayDeclaringIntent, abstract):
     new (constructor: $ContextMaintenanceIntent Function())
-    replaySafe (getter: bool)
     sessionId (getter: String)
   $FollowUpAgentIntent (class extends Object implements $AgentTurnIntent, abstract):
     new (constructor: $FollowUpAgentIntent Function())
     prompt (getter: String)
-    sessionId (getter: String)
-    turnIndex (getter: int)
   $GovernancePolicy (class extends Object, abstract):
     new (constructor: $GovernancePolicy Function())
     id (getter: String)
@@ -230,15 +216,11 @@ package:zuraffa_agent/zuraffa_agent.dart:
     toolDenyList (getter: List<String>)
   $LoadAgentSkillsIntent (class extends Object implements $ContextMaintenanceIntent, ZfaReplayDeclaringIntent, abstract):
     new (constructor: $LoadAgentSkillsIntent Function())
-    replaySafe (getter: bool)
-    sessionId (getter: String)
     skillDirectories (getter: List<String>)
     workingDirectory (getter: String)
   $PromptAgentIntent (class extends Object implements $AgentTurnIntent, abstract):
     new (constructor: $PromptAgentIntent Function())
     prompt (getter: String)
-    sessionId (getter: String)
-    turnIndex (getter: int)
   $RedactionRule (class extends Object, abstract):
     new (constructor: $RedactionRule Function())
     name (getter: String)
@@ -247,24 +229,16 @@ package:zuraffa_agent/zuraffa_agent.dart:
   $RejectToolIntent (class extends Object implements $ToolApprovalIntent, ZfaReplayDeclaringIntent, abstract):
     new (constructor: $RejectToolIntent Function())
     reason (getter: String)
-    replaySafe (getter: bool)
-    toolCallId (getter: String)
   $ResumeSessionIntent (class extends Object implements $AgentSessionIntent, ZfaReplayDeclaringIntent, abstract):
     new (constructor: $ResumeSessionIntent Function())
     leafEntryId (getter: String)
-    replaySafe (getter: bool)
-    sessionId (getter: String)
   $StartSessionIntent (class extends Object implements $AgentSessionIntent, abstract):
     new (constructor: $StartSessionIntent Function())
     modelId (getter: String)
-    sessionId (getter: String)
     workingDirectory (getter: String)
   $SteerAgentIntent (class extends Object implements $AgentTurnIntent, ZfaReplayDeclaringIntent, abstract):
     new (constructor: $SteerAgentIntent Function())
     instruction (getter: String)
-    replaySafe (getter: bool)
-    sessionId (getter: String)
-    turnIndex (getter: int)
   $ToolApprovalAsk (class extends Object implements $ToolApprovalPolicy, abstract):
     new (constructor: $ToolApprovalAsk Function())
     toolNames (getter: List<String>)
@@ -321,7 +295,6 @@ package:zuraffa_agent/zuraffa_agent.dart:
     new (const constructor: AbortTurnUseCase Function({required Agent agent, required ZfaStore store}))
     agent (getter: Agent)
     store (getter: ZfaStore)
-    call (method: Future<Result<AgentSessionDocument, AppFailure>> Function(AbortTurnIntent, ZfaContext))
     execute (method: Future<AgentSessionDocument> Function(AbortTurnIntent, ZfaContext))
   AfterToolCallContext (class extends Object):
     new (const constructor: AfterToolCallContext Function({required Map<String, dynamic> args, required AgentToolResult<dynamic> result, required String toolCallId, required String toolName}))
@@ -1621,7 +1594,6 @@ package:zuraffa_agent/zuraffa_agent.dart:
     new (constructor: ApproveToolUseCase Function({required PiToolWireBridge bridge, bool rememberForSession = false}))
     bridge (getter: PiToolWireBridge)
     rememberForSession (getter: bool)
-    call (method: Future<Result<bool, AppFailure>> Function(ApproveToolIntent, ZfaContext))
     execute (method: Future<bool> Function(ApproveToolIntent, ZfaContext))
   ArtifactRefOutcome (class extends ArtifactRoutingOutcome):
     new (const constructor: ArtifactRefOutcome Function(AgentArtifactRef))
@@ -1657,22 +1629,14 @@ package:zuraffa_agent/zuraffa_agent.dart:
   BoundaryErr (class<T> extends ZorphyBoundaryResult<T>, final):
     new (const constructor: BoundaryErr<T> Function({required String targetType, required List<FieldViolation> violations}))
     hashCode (getter: int)
-    isOk (getter: bool)
     targetType (getter: String)
-    valueOrNull (getter: T?)
     violations (getter: List<FieldViolation>)
     == (method: bool Function(Object))
-    fold (method: R Function<R>(R Function(T), R Function(BoundaryErr<T>)))
-    getOrThrow (method: T Function())
   BoundaryOk (class<T> extends ZorphyBoundaryResult<T>, final):
     new (const constructor: BoundaryOk<T> Function(T))
     hashCode (getter: int)
-    isOk (getter: bool)
     value (getter: T)
-    valueOrNull (getter: T?)
     == (method: bool Function(Object))
-    fold (method: R Function<R>(R Function(T), R Function(BoundaryErr<T>)))
-    getOrThrow (method: T Function())
   BranchSessionIntent (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible, AgentSessionIntent, ZfaReplayDeclaringIntent, final):
     descriptor (static const getter: ZorphyIntentDescriptor<BranchSessionIntent>)
     lenses (static const getter: BranchSessionIntentLenses = BranchSessionIntentLenses())
@@ -1706,14 +1670,10 @@ package:zuraffa_agent/zuraffa_agent.dart:
   BranchSessionUseCase (class extends ZfaUseCase<BranchSessionIntent, AgentSessionDocument>, final):
     new (constructor: BranchSessionUseCase Function({required PiSessionSync sync}))
     sync (getter: PiSessionSync)
-    call (method: Future<Result<AgentSessionDocument, AppFailure>> Function(BranchSessionIntent, ZfaContext))
     execute (method: Future<AgentSessionDocument> Function(BranchSessionIntent, ZfaContext))
   BranchSummaryEntry (class extends SessionTreeEntry):
     new (const constructor: BranchSummaryEntry Function({required String id, required String parentId, required String summary, required DateTime timestamp}))
-    id (getter: String)
-    parentId (getter: String)
     summary (getter: String)
-    timestamp (getter: DateTime)
   BuiltinPiUseCaseTools (class extends Object, abstract, final):
     bash (static const getter: String = 'bash')
     edit (static const getter: String = 'edit')
@@ -1801,7 +1761,6 @@ package:zuraffa_agent/zuraffa_agent.dart:
     store (getter: ZfaStore)
     summarize (getter: Future<String> Function(List<AgentMessage>, Model)?)
     sync (getter: PiSessionSync)
-    call (method: Future<Result<AgentSessionDocument, AppFailure>> Function(CompactSessionIntent, ZfaContext))
     execute (method: Future<AgentSessionDocument> Function(CompactSessionIntent, ZfaContext))
   CompactionDisabled (class extends CompactionPolicy implements ZorphyValueBase, ZorphyBoundedWireEncodable, final):
     descriptor (static const getter: ZorphyValueDescriptor<CompactionDisabled>)
@@ -1825,10 +1784,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
   CompactionEntry (class extends SessionTreeEntry):
     new (const constructor: CompactionEntry Function({required String firstKeptEntryId, required String id, required String parentId, required String summary, required DateTime timestamp, required int tokensBefore}))
     firstKeptEntryId (getter: String)
-    id (getter: String)
-    parentId (getter: String)
     summary (getter: String)
-    timestamp (getter: DateTime)
     tokensBefore (getter: int)
   CompactionPolicy (class extends Object implements ZorphyUnionBase, ZorphyBoundedWireEncodable, sealed (immediate subtypes: CompactionDisabled, CompactionSummarize, CompactionThreshold)):
     keepRecentTurnsPointer (static const getter: String = '/keepRecentTurns')
@@ -1963,9 +1919,6 @@ package:zuraffa_agent/zuraffa_agent.dart:
     new (const constructor: CustomEntry Function({required String customType, Map<String, dynamic>? data, required String id, required String parentId, required DateTime timestamp}))
     customType (getter: String)
     data (getter: Map<String, dynamic>?)
-    id (getter: String)
-    parentId (getter: String)
-    timestamp (getter: DateTime)
   CustomMessage (class extends AgentMessage):
     new (const constructor: CustomMessage Function({required Map<String, dynamic> data, required String display, required String type}))
     data (getter: Map<String, dynamic>)
@@ -1977,9 +1930,6 @@ package:zuraffa_agent/zuraffa_agent.dart:
     customType (getter: String)
     details (getter: Map<String, dynamic>?)
     display (getter: String)
-    id (getter: String)
-    parentId (getter: String)
-    timestamp (getter: DateTime)
   DefaultPiRuntimeAdapter (class extends Object implements PiRuntimeAdapter):
     defaultContextWindow (static const getter: int = 128000)
     new (const constructor: DefaultPiRuntimeAdapter Function({ProviderBackoffPolicy backoff = ProviderBackoffPolicy(), ZfaContext Function()? toolContext, PiToolRegistry? toolRegistry}))
@@ -2089,7 +2039,6 @@ package:zuraffa_agent/zuraffa_agent.dart:
     new (const constructor: FollowUpAgentUseCase Function({required Agent agent, required ZfaStore store}))
     agent (getter: Agent)
     store (getter: ZfaStore)
-    call (method: Future<Result<AgentSessionDocument, AppFailure>> Function(FollowUpAgentIntent, ZfaContext))
     execute (method: Future<AgentSessionDocument> Function(FollowUpAgentIntent, ZfaContext))
   FollowUpMode (enum):
     all (enum constant: FollowUpMode)
@@ -2269,11 +2218,8 @@ package:zuraffa_agent/zuraffa_agent.dart:
     setMetadata (method: Future<void> Function(SessionInfo))
   LabelEntry (class extends SessionTreeEntry):
     new (const constructor: LabelEntry Function({required String id, String? label, required String parentId, required String targetId, required DateTime timestamp}))
-    id (getter: String)
     label (getter: String?)
-    parentId (getter: String)
     targetId (getter: String)
-    timestamp (getter: DateTime)
   LegacySessionCodec (class extends Object, abstract, final):
     map (static method: LegacySessionMapping Function(LegacySessionFile, {required DateTime migratedAt, required String sourceFingerprint}))
     parse (static method: LegacySessionFile Function(List<String>))
@@ -2366,7 +2312,6 @@ package:zuraffa_agent/zuraffa_agent.dart:
   LoadAgentSkillsUseCase (class extends ZfaUseCase<LoadAgentSkillsIntent, ({List<({String content, String path})> instructions, List<Skill> skills})>, final):
     new (constructor: LoadAgentSkillsUseCase Function({bool followSymlinks = true}))
     followSymlinks (getter: bool)
-    call (method: Future<Result<({List<({String content, String path})> instructions, List<Skill> skills}), AppFailure>> Function(LoadAgentSkillsIntent, ZfaContext))
     execute (method: Future<({List<({String content, String path})> instructions, List<Skill> skills})> Function(LoadAgentSkillsIntent, ZfaContext))
   LocalExecutionEnv (class extends Object implements ExecutionEnv):
     new (constructor: LocalExecutionEnv Function())
@@ -2405,11 +2350,8 @@ package:zuraffa_agent/zuraffa_agent.dart:
     message (getter: AgentMessage)
   MessageEntry (class extends SessionTreeEntry):
     new (const constructor: MessageEntry Function({required String id, required AgentMessage message, required String parentId, required String role, required DateTime timestamp}))
-    id (getter: String)
     message (getter: AgentMessage)
-    parentId (getter: String)
     role (getter: String)
-    timestamp (getter: DateTime)
   MessageStart (class extends AgentEvent):
     new (const constructor: MessageStart Function({required AgentMessage message}))
     message (getter: AgentMessage)
@@ -2434,11 +2376,8 @@ package:zuraffa_agent/zuraffa_agent.dart:
     toString (method: String Function())
   ModelChangeEntry (class extends SessionTreeEntry):
     new (const constructor: ModelChangeEntry Function({required String id, required String modelId, required String parentId, required String provider, required DateTime timestamp}))
-    id (getter: String)
     modelId (getter: String)
-    parentId (getter: String)
     provider (getter: String)
-    timestamp (getter: DateTime)
   PatchValue (class<V> extends Object, sealed (immediate subtypes: <non-public>)):
     delta (const constructor: PatchValue<V> Function(ZorphyPatch<V>))
     set (const constructor: PatchValue<V> Function(V))
@@ -2615,7 +2554,6 @@ package:zuraffa_agent/zuraffa_agent.dart:
     scheduler (getter: void Function() Function(Duration, void Function())?)
     store (getter: ZfaStore)
     workingDirectory (getter: String)
-    call (method: Future<Result<AgentSessionDocument, AppFailure>> Function(PromptAgentIntent, ZfaContext))
     execute (method: Future<AgentSessionDocument> Function(PromptAgentIntent, ZfaContext))
   PromptTemplate (class extends Object):
     new (const constructor: PromptTemplate Function({List<String> args = [], required String content, required String description, required String name, required String sourcePath}))
@@ -2702,7 +2640,6 @@ package:zuraffa_agent/zuraffa_agent.dart:
     new (constructor: RejectToolUseCase Function({required PiToolWireBridge bridge, bool rememberForSession = false}))
     bridge (getter: PiToolWireBridge)
     rememberForSession (getter: bool)
-    call (method: Future<Result<bool, AppFailure>> Function(RejectToolIntent, ZfaContext))
     execute (method: Future<bool> Function(RejectToolIntent, ZfaContext))
   ResilientProviderDispatcher (class extends Object, final):
     new (constructor: ResilientProviderDispatcher Function({ZfaClock clock = ZfaSystemClock(), int failureThreshold = 3, ZfaFlightRecorder? flightRecorder, int maxConcurrent = 4, int maxWaiting = 0, Duration resetTimeout = Duration(seconds: 30)}))
@@ -2717,10 +2654,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
     dispatch (method: Future<Result<T, AppFailure>> Function<T>({required Future<T> Function(String) call, ZfaContext? context, String operation = 'llm.dispatch', required List<String> providers}))
   ResumeSessionDurableUseCase (class extends ZfaDurableUseCase<ResumeSessionIntent, AgentSessionDocument>, final):
     new (constructor: ResumeSessionDurableUseCase Function(ZfaTaskRunner, PiSessionSync))
-    runner (getter: ZfaTaskRunner)
     buildTask (method: ZfaTask<ResumeSessionIntent, AgentSessionDocument> Function(ResumeSessionIntent))
-    call (method: Future<Result<AgentSessionDocument, AppFailure>> Function(ResumeSessionIntent, ZfaContext))
-    toUseCase (method: ZfaUseCase<ResumeSessionIntent, AgentSessionDocument> Function())
   ResumeSessionIntent (class extends Object implements ZorphyIntentBase, ZorphyBoundedWireEncodable, ZorphyIntentDigestible, AgentSessionIntent, ZfaReplayDeclaringIntent, final):
     descriptor (static const getter: ZorphyIntentDescriptor<ResumeSessionIntent>)
     leafEntryIdPointer (static const getter: String = '/leafEntryId')
@@ -2753,7 +2687,6 @@ package:zuraffa_agent/zuraffa_agent.dart:
     validMap (static method: Map<String, Object?> Function({int seed = 0}))
   ResumeSessionUseCase (class extends ZfaUseCase<ResumeSessionIntent, AgentSessionDocument>, final):
     new (constructor: ResumeSessionUseCase Function(PiSessionSync))
-    call (method: Future<Result<AgentSessionDocument, AppFailure>> Function(ResumeSessionIntent, ZfaContext))
     execute (method: Future<AgentSessionDocument> Function(ResumeSessionIntent, ZfaContext))
   RiskTier (enum):
     critical (enum constant: RiskTier)
@@ -2914,7 +2847,6 @@ package:zuraffa_agent/zuraffa_agent.dart:
     new (const constructor: SteerAgentUseCase Function({required Agent agent, required ZfaStore store}))
     agent (getter: Agent)
     store (getter: ZfaStore)
-    call (method: Future<Result<AgentSessionDocument, AppFailure>> Function(SteerAgentIntent, ZfaContext))
     execute (method: Future<AgentSessionDocument> Function(SteerAgentIntent, ZfaContext))
   SteeringMode (enum):
     all (enum constant: SteeringMode)
@@ -2930,7 +2862,6 @@ package:zuraffa_agent/zuraffa_agent.dart:
   StreamAgentEventsUseCase (class extends ZfaStreamUseCase<PromptAgentIntent, AgentEvent>, final):
     new (const constructor: StreamAgentEventsUseCase Function({required Agent agent}))
     agent (getter: Agent)
-    call (method: Stream<AgentEvent> Function(PromptAgentIntent, ZfaContext, {StreamBackpressurePolicy? backpressure}))
     execute (method: Stream<AgentEvent> Function(PromptAgentIntent, ZfaContext))
   TextBlock (class extends ContentBlock):
     new (const constructor: TextBlock Function(String))
@@ -2949,10 +2880,7 @@ package:zuraffa_agent/zuraffa_agent.dart:
     xhigh (enum constant: ThinkingLevel)
   ThinkingLevelChangeEntry (class extends SessionTreeEntry):
     new (const constructor: ThinkingLevelChangeEntry Function({required String id, required ThinkingLevel level, required String parentId, required DateTime timestamp}))
-    id (getter: String)
     level (getter: ThinkingLevel)
-    parentId (getter: String)
-    timestamp (getter: DateTime)
   TimerPiDeadlineScheduler (class extends Object implements PiDeadlineScheduler):
     new (const constructor: TimerPiDeadlineScheduler Function())
     schedule (method: PiDeadlineHandle Function(Duration, void Function()))
@@ -3298,12 +3226,10 @@ package:zuraffa_agent/zuraffa_agent.dart:
     open (method: Future<Conversation> Function({List<ZuraffaExtension> extensions = []}))
   ZuraffaAgentPackageModule (class extends ZfaModule):
     new (const constructor: ZuraffaAgentPackageModule Function({ZfaPlatformPort? platform}))
-    dependsOn (getter: Set<String>)
     id (getter: String)
     platform (getter: ZfaPlatformPort?)
     configure (method: void Function(ZfaBootstrapBuilder))
     registerDescriptors (method: void Function(ZfaTypeRegistry))
-    start (method: Future<Result<void, AppFailure>> Function(ZfaContext))
     stop (method: Future<void> Function())
   ZuraffaExtension (class extends Object):
     new (const constructor: ZuraffaExtension Function({Future<AfterToolCallResult?> Function(AfterToolCallContext, {bool Function()? isAborted})? afterToolCall, Future<BeforeToolCallResult?> Function(BeforeToolCallContext, {bool Function()? isAborted})? beforeToolCall, Future<List<Map<String, Object?>>> Function(List<AgentMessage>)? convertToLlm, required String id, Future<List<AgentMessage>> Function(List<AgentMessage>, {bool Function()? isAborted})? transformContext}))
@@ -3877,7 +3803,6 @@ package:zuraffa_core/src/runtime/platform/zfa_platform_port.dart (^8.0.0-dev.58)
 package:zuraffa_core/src/runtime/signals/zfa_signals.dart (^8.0.0-dev.58):
   ZfaSignal (referenced)
 package:zuraffa_core/src/runtime/usecase/zfa_usecase.dart (^8.0.0-dev.58):
-  StreamBackpressurePolicy (referenced)
   ZfaReplayDeclaringIntent (referenced)
   ZfaStreamUseCase (referenced)
   ZfaUseCase (referenced)
