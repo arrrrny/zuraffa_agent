@@ -29,3 +29,7 @@ dev_dependencies:
   # gate runs `dart test -j 2` here); the requirement checks themselves run
   # through `dart run bin/zuraffa_agent_example.dart`.
   test: ^1.25.0
+
+# Fleet dev policy: sibling fleet checkouts resolve
+# not-yet-published constraints locally (dev mode;
+# stripped on publish).
