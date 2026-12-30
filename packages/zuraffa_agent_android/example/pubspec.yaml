@@ -22,7 +22,7 @@ dependencies:
   # barrel; the constraint mirrors what the plugin declares, so the example
   # resolves the interface from the same published version the plugin does.
   zuraffa_agent_platform_interface: ^8.0.0-dev.72
-  zuraffa_core: ^8.0.0-dev.58
+  zuraffa_core: ^8.0.0-dev.72
 
 dev_dependencies:
   flutter_test:

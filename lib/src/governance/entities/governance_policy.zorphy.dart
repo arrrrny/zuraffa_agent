@@ -418,7 +418,7 @@ abstract interface class GovernancePolicyCopyWith {
     Map<String, RiskTier>? riskTiers,
     List<RedactionRule>? redactionRules,
     List<RiskTier>? requireApprovalForTiers,
-    int? oversizedResultThreshold,
+    Object? oversizedResultThreshold = _sentinel,
   });
 }
 

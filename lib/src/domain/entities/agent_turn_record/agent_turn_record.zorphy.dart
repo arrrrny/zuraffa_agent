@@ -287,7 +287,7 @@ abstract interface class AgentTurnRecordCopyWith {
     String? modelId,
     int? inputTokens,
     int? outputTokens,
-    String? stopReason,
+    Object? stopReason = _sentinel,
   });
 }
 

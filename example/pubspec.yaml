@@ -20,8 +20,8 @@ dependencies:
   # directly imported package to be a direct dependency). Constraints mirror
   # the root pubspec so the example resolves exactly what the package does.
   pi: ^0.2.0
-  zorphy_annotation: ^3.11.4
-  zuraffa_core: ^8.0.0-dev.58
+  zorphy_annotation: ^3.11.8
+  zuraffa_core: ^8.0.0-dev.72
 
 dev_dependencies:
   lints: ^6.1.0

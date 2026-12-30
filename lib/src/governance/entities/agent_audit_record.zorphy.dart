@@ -292,7 +292,7 @@ abstract interface class AgentAuditRecordCopyWith {
     String? outcome,
     bool? redacted,
     bool? unredactedOptIn,
-    String? error,
+    Object? error = _sentinel,
   });
 }
 

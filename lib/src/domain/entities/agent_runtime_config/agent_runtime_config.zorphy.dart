@@ -447,15 +447,15 @@ abstract interface class AgentRuntimeConfigCopyWith {
   AgentRuntimeConfig call({
     String? modelProvider,
     String? modelId,
-    String? systemPrompt,
-    String? thinkingLevel,
+    Object? systemPrompt = _sentinel,
+    Object? thinkingLevel = _sentinel,
     List<String>? toolNames,
-    ZfaMarketContext? market,
-    String? baseUrl,
-    int? contextWindow,
-    bool? supportsVision,
-    bool? supportsThinking,
-    bool? supportsTools,
+    Object? market = _sentinel,
+    Object? baseUrl = _sentinel,
+    Object? contextWindow = _sentinel,
+    Object? supportsVision = _sentinel,
+    Object? supportsThinking = _sentinel,
+    Object? supportsTools = _sentinel,
   });
 }
 

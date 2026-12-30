@@ -1967,7 +1967,11 @@ final class AgentRunFailure
 }
 
 abstract interface class AgentRunFailureCopyWith {
-  AgentRunFailure call({String? message, String? code, bool? isRetryable});
+  AgentRunFailure call({
+    String? message,
+    Object? code = _sentinel,
+    bool? isRetryable,
+  });
 }
 
 final class _AgentRunFailureCopyWith implements AgentRunFailureCopyWith {
@@ -2481,12 +2485,12 @@ abstract interface class AgentSessionDocumentCopyWith {
     String? modelId,
     String? providerId,
     AgentRunPhase? runPhase,
-    String? activeLeafEntryId,
+    Object? activeLeafEntryId = _sentinel,
     int? turnCount,
     int? inputTokens,
     int? outputTokens,
     int? cacheReadTokens,
-    int? contextTokens,
+    Object? contextTokens = _sentinel,
     double? totalCostUsd,
     int? supervisorCrashCount,
   });

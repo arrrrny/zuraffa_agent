@@ -273,7 +273,7 @@ abstract interface class AgentEvaluationReportCopyWith {
     String? suite,
     String? caseName,
     String? outcome,
-    String? redactedTranscript,
+    Object? redactedTranscript = _sentinel,
   });
 }
 

@@ -247,7 +247,7 @@ final class AgentSessionDocumentUiState
 
 abstract interface class AgentSessionDocumentUiStateCopyWith {
   AgentSessionDocumentUiState call({
-    ZorphyPatch<AgentSessionDocument>? editDraft,
+    Object? editDraft = _sentinel,
     AsyncSlice<AgentSessionDocument>? activeSlice,
     AsyncSlice<void>? approvalSlice,
     AsyncSlice<void>? submitSlice,

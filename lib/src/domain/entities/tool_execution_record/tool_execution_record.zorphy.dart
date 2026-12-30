@@ -329,7 +329,7 @@ abstract interface class ToolExecutionRecordCopyWith {
     String? toolCallId,
     String? toolName,
     Map<String, Object?>? arguments,
-    String? output,
+    Object? output = _sentinel,
     bool? isError,
     int? turnIndex,
   });
