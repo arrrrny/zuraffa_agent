@@ -1,0 +1,17 @@
+# Test-after waivers for fix/ci-queue-gaps (PR arrrrny/zuraffa_agent#421).
+# Each entry is an import-only removal: a direct package:zorphy_annotation
+# (or package:zuraffa_agent) import that the analyzer reports as redundant
+# because every used element is also exported by package:zuraffa_core.
+# No behaviour changes; the verification is `dart analyze --fatal-infos`
+# (clean) plus the existing test suites that still pass.
+lib/src/domain/intents/agent_reaction_intent.dart test-after waiver: import-only removal of a package:zorphy_annotation import made redundant by package:zuraffa_core re-exports; no behaviour change; verified by dart analyze --fatal-infos clean
+lib/src/domain/intents/agent_session_intent.dart test-after waiver: import-only removal of a package:zorphy_annotation import made redundant by package:zuraffa_core re-exports; no behaviour change; verified by dart analyze --fatal-infos clean
+lib/src/domain/intents/agent_turn_intent.dart test-after waiver: import-only removal of a package:zorphy_annotation import made redundant by package:zuraffa_core re-exports; no behaviour change; verified by dart analyze --fatal-infos clean
+lib/src/domain/intents/context_maintenance_intent.dart test-after waiver: import-only removal of a package:zorphy_annotation import made redundant by package:zuraffa_core re-exports; no behaviour change; verified by dart analyze --fatal-infos clean
+lib/src/domain/intents/tool_approval_intent.dart test-after waiver: import-only removal of a package:zorphy_annotation import made redundant by package:zuraffa_core re-exports; no behaviour change; verified by dart analyze --fatal-infos clean
+lib/src/domain/usecases/resume_session_durable.dart test-after waiver: import-only removal of a package:zorphy_annotation import made redundant by package:zuraffa_core re-exports; no behaviour change; verified by dart analyze --fatal-infos clean
+lib/src/domain/usecases/session_maintenance_usecases.dart test-after waiver: import-only removal of a package:zorphy_annotation import made redundant by package:zuraffa_core re-exports; no behaviour change; verified by dart analyze --fatal-infos clean
+lib/src/pi_bridge/pi_session_sync.dart test-after waiver: import-only removal of a package:zorphy_annotation import made redundant by package:zuraffa_core re-exports; no behaviour change; verified by dart analyze --fatal-infos clean
+lib/src/runtime/agent_daemon_client.dart test-after waiver: import-only removal of a package:zorphy_annotation import made redundant by package:zuraffa_core re-exports; no behaviour change; verified by dart analyze --fatal-infos clean
+lib/src/runtime/agent_isolate_host.dart test-after waiver: import-only removal of a package:zorphy_annotation import made redundant by package:zuraffa_core re-exports; no behaviour change; verified by dart analyze --fatal-infos clean
+lib/src/runtime/agent_supervisor_runner.dart test-after waiver: import-only removal of a package:zorphy_annotation import made redundant by package:zuraffa_core re-exports; no behaviour change; verified by dart analyze --fatal-infos clean

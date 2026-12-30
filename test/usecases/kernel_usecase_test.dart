@@ -10,7 +10,6 @@ import 'dart:async';
 
 import 'package:test/test.dart';
 import 'package:zuraffa_core/zuraffa_core.dart';
-import 'package:zuraffa_agent/zuraffa_agent.dart';
 
 final class _TestIntent implements ZorphyIntentBase {}
 

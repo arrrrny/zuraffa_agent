@@ -12,7 +12,6 @@
 library;
 
 import 'package:pi/pi.dart';
-import 'package:zorphy_annotation/zorphy_annotation.dart';
 import 'package:zuraffa_core/zuraffa_core.dart';
 
 import '../domain/entities/agent_session_document/agent_session_document.dart';

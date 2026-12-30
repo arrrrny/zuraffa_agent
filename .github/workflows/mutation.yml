@@ -4,27 +4,26 @@ name: mutation
 # the proof check reads the gate from this exact path, and the reusable
 # workflow owns every step so no gate logic is duplicated here.
 #
-# One daily full-scope sweep with its reports instead of a pull-request
-# slice: `mutation-scope.xml` is the explicit ratchet manifest and is what
-# `mode: sharded` reads. Pull requests no longer pay for mutation runs.
+# Tier 2 (a federated plugin workspace): the PR diff at a 100% kill rate,
+# with the scope discovered instead of read from a manifest.
 #
-# `auto-scope` is off for the sharded sweep: the committed manifest is the
-# scope, not a re-discovery of every hand-written source. The scope lists
-# root sources only; `auto-workspace` pulled in every `packages/*` member
-# and held the root gate to the root suite.
-#
-# `packages/zuraffa_agent_android` and the other Flutter members are
-# outside this manifest's scope; `flutter: auto` detects the SDK from the
-# caller's manifests (root `pubspec.yaml` declares Flutter).
+# `auto-scope` is the right input for this package. The gate derives a
+# package's runner from its dependency sections only: `environment.flutter`
+# and the top-level `flutter:` plugin block are pub metadata, not
+# dependencies, so this pure-Dart root sweeps under `dart test -j 2`.
+# `auto-workspace` discovers every `packages/*` member and routes each one to
+# its own suite (`flutter test --concurrency=2` for the Flutter members).
+# `mutation-scope.xml` stays committed as the explicit ratchet manifest and is
+# what a `mode: sharded` sweep reads.
 
 on:
-  schedule:
-    - cron: '29 4 * * *'
+  pull_request:
+    branches: [main, master]
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}
-  cancel-in-progress: false
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -32,18 +31,17 @@ permissions:
 jobs:
   mutation:
     # The pinned gate's aggregate job requests `statuses: write` for its
-    # certification record (certify: true, mode: sharded). A called workflow
-    # can never widen what its caller granted, and a request above the grant
-    # fails the run at startup with no jobs at all.
+    # optional certification record (certify: true, mode: sharded). A called
+    # workflow can never widen what its caller granted, and a request above
+    # the grant fails the run at startup with no jobs at all. This caller is
+    # mode: diff, so the aggregate job never runs and nothing writes here;
+    # the static grant must still cover the request for the workflow to start.
     permissions:
       contents: read
       statuses: write
     uses: arrrrny/zuraffa_mutation_gate/.github/workflows/reusable-mutation.yml@ad8fa32b62b0e70fb5cd151e8b79a754a959111c
     with:
-      mode: sharded
-      auto-scope: false
-      scope: mutation-scope.xml
-      shards: 4
+      mode: diff
+      auto-scope: true
+      auto-workspace: true
       min-kill-rate: 100
-      aggregate-shards: true
-      certify: true
