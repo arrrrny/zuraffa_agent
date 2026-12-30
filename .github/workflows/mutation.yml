@@ -15,6 +15,12 @@ name: mutation
 # its own suite (`flutter test --concurrency=2` for the Flutter members).
 # `mutation-scope.xml` stays committed as the explicit ratchet manifest and is
 # what a `mode: sharded` sweep reads.
+#
+# WORKAROUND(proof-gate-sharded): https://github.com/arrrrny/zuraffa_codegen/issues/2231 — .workarounds/proof-gate-sharded/workaround.md
+#   Kept at mode: diff because the proof gate (zuraffa_codegen) requires the
+#   literal "mode: diff" and rejects sharded + scope manifest (ZFA019). The
+#   daily full-scope sharded migration lands once the gate recognizes sharded
+#   with a scope manifest.
 
 on:
   pull_request:
