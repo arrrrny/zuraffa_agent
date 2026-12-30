@@ -24,20 +24,26 @@ permissions:
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     branches: [main, master]
   push:
     tags: ['v*']
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   docs-dry-run:
+    if: github.event.action != 'closed'
     # AC-1: PR gate — `dart doc --output=/tmp/doc --dry-run` renders the
     # full documentation in memory without writing output and fails on
     # dartdoc errors, so public-API doc breakage cannot merge silently.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
-      group: docs-dry-run-${{ github.ref }}
+      group: docs-dry-run-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -75,8 +81,9 @@ jobs:
     # AC-2: on tag pushes, generate the reference into api/ and publish it
     # to GitHub Pages (also runnable manually via workflow_dispatch).
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')))
+      && github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:

@@ -7,11 +7,14 @@ name: ci
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     branches: [main, master]
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # The PR number keys every pull_request action (including `closed`) to the
+  # same group, so merging a PR cancels the queued or running run for it.
+  group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -25,6 +28,7 @@ jobs:
     # solving on a Dart-only runner. Mirror that workflow's steps on the same
     # pinned Flutter toolchain the pipeline uses. reusable-flutter is not an
     # equivalent substitute: `flutter test` ignores dart_test.yaml's tag lanes.
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -72,6 +76,7 @@ jobs:
     # Pinned at the Flutter-aware gate (zuraffa_ci#147): both jobs install the
     # Flutter SDK before `dart pub get`, which the root's environment.flutter
     # requires.
+    if: github.event.action != 'closed'
     uses: arrrrny/zuraffa_ci/.github/workflows/reusable-federated-plugin.yml@38a59cf360fe0707c11de4d428e3c3a7c0cc2168
     with:
       test-concurrency: 2
@@ -86,6 +91,7 @@ jobs:
     # own code (0 clean, 1 drift, 2 boundary violation, 3 missing receipt,
     # 4 version skew). The process exit alone is ExitProtocol-mapped and loses
     # the phase, so the report field is the gate.
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -103,10 +109,14 @@ jobs:
         # zuraffa_codegen is the CLI's home; it is not a dependency of this
         # package, so CI activates it explicitly at the version this tree is
         # proven with. Bumping it is part of adopting a new proof rule.
-        # 8.0.0-dev.53 carries the workspace-root membership fix
+        # 8.0.0-dev.71 carries the workspace-root membership fix
         # (arrrrny/zuraffa_codegen#1262): the audit counts this repository
         # root as the app-facing `zuraffa_agent` package.
-        run: dart pub global activate zuraffa_codegen 8.0.0-dev.53
+        # WORKAROUND(zuraffa_codegen-53-compile): https://github.com/arrrrny/zuraffa_codegen/issues/2230 — .workarounds/zuraffa_codegen-53-compile/workaround.md
+        #   8.0.0-dev.53 does not compile against zorphy_annotation 3.11.8
+        #   (ambiguous Field in self_host/core factories); 71 compiles and
+        #   still carries #1262. Revert to 53 once it compiles again.
+        run: dart pub global activate zuraffa_codegen 8.0.0-dev.71
       - name: Proof check
         # The report's `exitCode` is the gate: 0 is clean, and any other value
         # is the first failing phase's own code (1 drift, 2 boundary, 3
@@ -125,6 +135,7 @@ jobs:
     # every `lib/` behaviour this branch changes, did its failing test land
     # first? A red verdict blocks a merge unless the PR body carries an
     # explicit `test-after waiver: <reason>` line.
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -140,7 +151,11 @@ jobs:
       - name: Pub get
         run: dart pub get --enforce-lockfile
       - name: Install zfa
-        run: dart pub global activate zuraffa_codegen 8.0.0-dev.53
+        # WORKAROUND(zuraffa_codegen-53-compile): https://github.com/arrrrny/zuraffa_codegen/issues/2230 — .workarounds/zuraffa_codegen-53-compile/workaround.md
+        #   8.0.0-dev.53 does not compile against zorphy_annotation 3.11.8;
+        #   8.0.0-dev.71 compiles and passes the branch audit. Revert to 53
+        #   once it compiles again.
+        run: dart pub global activate zuraffa_codegen 8.0.0-dev.71
       - name: TDD evidence audit (--branch)
         run: |
           export PATH="$HOME/.pub-cache/bin:$PATH"

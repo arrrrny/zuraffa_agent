@@ -5,6 +5,7 @@ permissions:
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     branches: [main, master]
   workflow_dispatch:
     inputs:
@@ -15,11 +16,12 @@ on:
 
 concurrency:
   # One run per PR ref: superseded runs are cancelled instead of piling up.
-  group: pr-${{ github.ref }}
+  group: pr-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   format:
+    if: github.event.action != 'closed'
     # Formatter gate — named distinctly from `analyze` so a formatting
     # failure is immediately identifiable in the PR checks list.
     runs-on: ubuntu-latest
@@ -50,6 +52,7 @@ jobs:
         run: dart format --output=none --set-exit-if-changed lib test tool example
 
   example:
+    if: github.event.action != 'closed'
     # The self-verifying pub.dev example (EXAMPLE_PLAN.md REQ-01..REQ-20): a
     # nested pub package with its own resolution, so the root analyzer
     # excludes example/** and this job runs its offline gate — format,
@@ -87,6 +90,7 @@ jobs:
         run: dart run bin/zuraffa_agent_example.dart
 
   api:
+    if: github.event.action != 'closed'
     # The public API is a contract: api.txt is its committed golden, and a
     # change that adds, removes or reshapes an exported declaration fails here
     # until the golden is regenerated (`dart run api_summary --write`) in the
@@ -109,6 +113,7 @@ jobs:
 
 
   verify:
+    if: github.event.action != 'closed'
     # CI gate for every PR: analyze + test the engine on supported SDKs
     strategy:
       fail-fast: false
@@ -247,6 +252,7 @@ jobs:
           fi
 
   workspace:
+    if: github.event.action != 'closed'
     # The nested Flutter workspaces are federated: the root `dart test` in
     # `verify` never reaches them and the root analyzer excludes
     # `packages/**`, so without this job their tests gate nothing (review
@@ -290,6 +296,7 @@ jobs:
         run: flutter test --concurrency=2
 
   federated:
+    if: github.event.action != 'closed'
     # The four federated platform packages resolve through the packages/ pub
     # workspace: their v8 versions are unpublished, so the workspace is the
     # only way sibling members resolve each other by version. The root
@@ -359,6 +366,7 @@ jobs:
           done
 
   third-party-notices:
+    if: github.event.action != 'closed'
     # Issue #139: THIRD_PARTY_NOTICES.txt is GENERATED from the committed
     # pubspec.lock by tool/generate_third_party_notices.dart (it downloads
     # each locked package's archive from pub.dev and extracts the license
@@ -393,6 +401,7 @@ jobs:
           echo "THIRD_PARTY_NOTICES.txt is in sync with pubspec.lock."
 
   coverage:
+    if: github.event.action != 'closed'
     # Issue #113: measure lib/ line coverage on every PR, publish lcov.info
     # as an artifact, and gate on a minimum threshold. Runs as its own job
     # (not inside the verify matrix) so the expensive coverage tracing runs
@@ -476,7 +485,7 @@ jobs:
     # with the current stable toolchain, so this mirrors what a future
     # publish would see. Flip continue-on-error to false once the score
     # is worth gating on.
-    if: github.event_name == 'pull_request'
+    if: (github.event_name == 'pull_request') && github.event.action != 'closed'
     continue-on-error: true
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -502,6 +511,7 @@ jobs:
             || echo "::warning::pana could not analyze the endorsed federated root (known pana limitation) — advisory only"
 
   osv-scanner:
+    if: github.event.action != 'closed'
     # Issue #114 AC-4 (optional): advisory vulnerability scan over the
     # COMMITTED pubspec.lock — the lockfile is what makes the scan
     # reproducible (the #3 dependency: no lockfile, no meaningful
@@ -525,6 +535,7 @@ jobs:
         run: ./osv-scanner scan source --lockfile pubspec.lock
 
   eval:
+    if: github.event.action != 'closed'
     # Issue #115: eval harness as release gate.
     # Runs golden mission suites against real models and gates on pass@k >= threshold.
     # Skips cleanly without LLM_API_KEY.
@@ -557,7 +568,7 @@ jobs:
 
   pipeline:
     # Manual dispatch: run the full spec chain for one spec
-    if: github.event_name == 'workflow_dispatch' && inputs.spec != ''
+    if: (github.event_name == 'workflow_dispatch' && inputs.spec != '') && github.event.action != 'closed'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
