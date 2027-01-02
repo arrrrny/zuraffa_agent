@@ -774,6 +774,16 @@ final class ToolApprovalIntentWireCodecs {
             encode: (ToolApprovalIntent value) => value.toWire(),
             decode: (Map<String, Object?> wire) =>
                 ApproveToolIntent.fromWire(wire).valueOrNull,
+            decodeResult:
+                (
+                  Map<String, Object?> wire, {
+                  ZorphyWireMode? mode,
+                  int? maxDepth,
+                }) => ApproveToolIntent.fromWire(
+                  wire,
+                  mode: mode ?? ZorphyWireMode.tolerant,
+                  maxDepth: maxDepth ?? 64,
+                ),
           ),
           ZorphyWireCodecEntry<ToolApprovalIntent>(
             typeName: 'reject_tool_intent',
@@ -781,6 +791,16 @@ final class ToolApprovalIntentWireCodecs {
             encode: (ToolApprovalIntent value) => value.toWire(),
             decode: (Map<String, Object?> wire) =>
                 RejectToolIntent.fromWire(wire).valueOrNull,
+            decodeResult:
+                (
+                  Map<String, Object?> wire, {
+                  ZorphyWireMode? mode,
+                  int? maxDepth,
+                }) => RejectToolIntent.fromWire(
+                  wire,
+                  mode: mode ?? ZorphyWireMode.tolerant,
+                  maxDepth: maxDepth ?? 64,
+                ),
           ),
         ],
       );

@@ -647,8 +647,11 @@ final class AgentAuditRecordPatch implements ZorphyPatch<AgentAuditRecord> {
   }
 
   static ZorphyBoundaryResult<AgentAuditRecordPatch> fromWire(
-    Map<String, Object?> raw,
-  ) {
+    Map<String, Object?> raw, {
+    ZorphyWireMode mode = ZorphyWireMode.tolerant,
+    int depth = 0,
+    int maxDepth = 64,
+  }) {
     final violations = <FieldViolation>[];
     final ops = ZorphyPatchWire.opsOf(raw, '', violations);
     final prefix = ZorphyPatchWire.opsPathOf(raw);
@@ -1140,6 +1143,65 @@ final class _AgentAuditRecordDescriptor
         ZorphySingleKeyDigestible<AgentAuditRecord> {
   const _AgentAuditRecordDescriptor._();
 
+  static final List<ZorphyDescriptorField<AgentAuditRecord, Object?>>
+  _descriptorAllFields = [
+    (ZorphyDescriptorField<AgentAuditRecord, Object?>(
+      'id',
+      (entity) => entity.id,
+      (entity, value) => entity.copyWith(id: value as String),
+    )),
+    (ZorphyDescriptorField<AgentAuditRecord, Object?>(
+      'at',
+      (entity) => entity.at,
+      (entity, value) => entity.copyWith(at: value as DateTime),
+    )),
+    (ZorphyDescriptorField<AgentAuditRecord, Object?>(
+      'phase',
+      (entity) => entity.phase,
+      (entity, value) => entity.copyWith(phase: value as String),
+    )),
+    (ZorphyDescriptorField<AgentAuditRecord, Object?>(
+      'outcome',
+      (entity) => entity.outcome,
+      (entity, value) => entity.copyWith(outcome: value as String),
+    )),
+    (ZorphyDescriptorField<AgentAuditRecord, Object?>(
+      'redacted',
+      (entity) => entity.redacted,
+      (entity, value) => entity.copyWith(redacted: value as bool),
+    )),
+    (ZorphyDescriptorField<AgentAuditRecord, Object?>(
+      'unredactedOptIn',
+      (entity) => entity.unredactedOptIn,
+      (entity, value) => entity.copyWith(unredactedOptIn: value as bool),
+    )),
+    (ZorphyDescriptorField<AgentAuditRecord, Object?>(
+      'error',
+      (entity) => entity.error,
+      (entity, value) => entity.copyWith(error: value as String?),
+    )),
+  ];
+
+  static final List<String> _descriptorPointers = [
+    AgentAuditRecord.idPointer,
+    AgentAuditRecord.atPointer,
+    AgentAuditRecord.phasePointer,
+    AgentAuditRecord.outcomePointer,
+    AgentAuditRecord.redactedPointer,
+    AgentAuditRecord.unredactedOptInPointer,
+    AgentAuditRecord.errorPointer,
+  ];
+
+  static final List<String> _descriptorWirePointers = [
+    AgentAuditRecord.idPointer,
+    AgentAuditRecord.atPointer,
+    AgentAuditRecord.phasePointer,
+    AgentAuditRecord.outcomePointer,
+    AgentAuditRecord.redactedPointer,
+    AgentAuditRecord.unredactedOptInPointer,
+    AgentAuditRecord.errorPointer,
+  ];
+
   String get typeName {
     return 'AgentAuditRecord';
   }
@@ -1153,9 +1215,10 @@ final class _AgentAuditRecordDescriptor
     return null;
   }
 
-  List<Field<AgentAuditRecord, Object?>> get principalKeyFields {
+  List<ZorphyDescriptorField<AgentAuditRecord, Object?>>
+  get principalKeyFields {
     return [
-      Field<AgentAuditRecord, Object?>(
+      ZorphyDescriptorField<AgentAuditRecord, Object?>(
         'id',
         (entity) => entity.id,
         (entity, value) => entity.copyWith(id: value as String),
@@ -1163,7 +1226,7 @@ final class _AgentAuditRecordDescriptor
     ];
   }
 
-  Field<AgentAuditRecord, Object?> get principalKeyField {
+  ZorphyDescriptorField<AgentAuditRecord, Object?> get principalKeyField {
     return principalKeyFields.single;
   }
 
@@ -1227,39 +1290,39 @@ final class _AgentAuditRecordDescriptor
     return BoundaryOk(c0 as String);
   }
 
-  List<Field<AgentAuditRecord, Object?>> get fields {
+  List<ZorphyDescriptorField<AgentAuditRecord, Object?>> get fields {
     return [
-      Field<AgentAuditRecord, Object?>(
+      ZorphyDescriptorField<AgentAuditRecord, Object?>(
         'id',
         (entity) => entity.id,
         (entity, value) => entity.copyWith(id: value as String),
       ),
-      Field<AgentAuditRecord, Object?>(
+      ZorphyDescriptorField<AgentAuditRecord, Object?>(
         'at',
         (entity) => entity.at,
         (entity, value) => entity.copyWith(at: value as DateTime),
       ),
-      Field<AgentAuditRecord, Object?>(
+      ZorphyDescriptorField<AgentAuditRecord, Object?>(
         'phase',
         (entity) => entity.phase,
         (entity, value) => entity.copyWith(phase: value as String),
       ),
-      Field<AgentAuditRecord, Object?>(
+      ZorphyDescriptorField<AgentAuditRecord, Object?>(
         'outcome',
         (entity) => entity.outcome,
         (entity, value) => entity.copyWith(outcome: value as String),
       ),
-      Field<AgentAuditRecord, Object?>(
+      ZorphyDescriptorField<AgentAuditRecord, Object?>(
         'redacted',
         (entity) => entity.redacted,
         (entity, value) => entity.copyWith(redacted: value as bool),
       ),
-      Field<AgentAuditRecord, Object?>(
+      ZorphyDescriptorField<AgentAuditRecord, Object?>(
         'unredactedOptIn',
         (entity) => entity.unredactedOptIn,
         (entity, value) => entity.copyWith(unredactedOptIn: value as bool),
       ),
-      Field<AgentAuditRecord, Object?>(
+      ZorphyDescriptorField<AgentAuditRecord, Object?>(
         'error',
         (entity) => entity.error,
         (entity, value) => entity.copyWith(error: value as String?),
@@ -1324,23 +1387,17 @@ final class _AgentAuditRecordDescriptor
     return entity.id;
   }
 
-  Field<AgentAuditRecord, Object?>? fieldByPath(String jsonPointer) {
-    final name = jsonPointer.startsWith('/')
-        ? jsonPointer.substring(1)
-        : jsonPointer;
-    for (final field in fields) {
-      if (field.name == name) return field;
-    }
-    return null;
+  ZorphyDescriptorField<AgentAuditRecord, Object?>? fieldByPath(
+    String jsonPointer,
+  ) {
+    return _descriptorByPointer(jsonPointer);
   }
 
   Set<String> conflictingPaths(
     ZorphyPatch<AgentAuditRecord> a,
     ZorphyPatch<AgentAuditRecord> b,
   ) {
-    final mine = a.toWire().keys.toSet();
-    final theirs = b.toWire().keys.toSet();
-    return <String>{for (final key in mine.intersection(theirs)) '/$key'};
+    return a.conflictingPaths(b);
   }
 
   ZorphyPatch<AgentAuditRecord> composePatches(
@@ -1348,5 +1405,23 @@ final class _AgentAuditRecordDescriptor
     ZorphyPatch<AgentAuditRecord> next,
   ) {
     return base.compose(next);
+  }
+
+  static ZorphyDescriptorField<AgentAuditRecord, Object?>? _descriptorByPointer(
+    String pointer,
+  ) {
+    final trimmed = pointer.startsWith('/') ? pointer.substring(1) : pointer;
+    final tokens = trimmed
+        .split('/')
+        .map((t) => t.replaceAll('~1', '/').replaceAll('~0', '~'))
+        .toList();
+    final canonical = '/${tokens.join('/')}';
+    for (var i = 0; i < _descriptorAllFields.length; i++) {
+      if (_descriptorPointers[i] == canonical ||
+          _descriptorWirePointers[i] == canonical) {
+        return _descriptorAllFields[i];
+      }
+    }
+    return null;
   }
 }

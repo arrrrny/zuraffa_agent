@@ -1255,6 +1255,16 @@ final class AgentSessionIntentWireCodecs {
             encode: (AgentSessionIntent value) => value.toWire(),
             decode: (Map<String, Object?> wire) =>
                 StartSessionIntent.fromWire(wire).valueOrNull,
+            decodeResult:
+                (
+                  Map<String, Object?> wire, {
+                  ZorphyWireMode? mode,
+                  int? maxDepth,
+                }) => StartSessionIntent.fromWire(
+                  wire,
+                  mode: mode ?? ZorphyWireMode.tolerant,
+                  maxDepth: maxDepth ?? 64,
+                ),
           ),
           ZorphyWireCodecEntry<AgentSessionIntent>(
             typeName: 'resume_session_intent',
@@ -1262,6 +1272,16 @@ final class AgentSessionIntentWireCodecs {
             encode: (AgentSessionIntent value) => value.toWire(),
             decode: (Map<String, Object?> wire) =>
                 ResumeSessionIntent.fromWire(wire).valueOrNull,
+            decodeResult:
+                (
+                  Map<String, Object?> wire, {
+                  ZorphyWireMode? mode,
+                  int? maxDepth,
+                }) => ResumeSessionIntent.fromWire(
+                  wire,
+                  mode: mode ?? ZorphyWireMode.tolerant,
+                  maxDepth: maxDepth ?? 64,
+                ),
           ),
           ZorphyWireCodecEntry<AgentSessionIntent>(
             typeName: 'branch_session_intent',
@@ -1269,6 +1289,16 @@ final class AgentSessionIntentWireCodecs {
             encode: (AgentSessionIntent value) => value.toWire(),
             decode: (Map<String, Object?> wire) =>
                 BranchSessionIntent.fromWire(wire).valueOrNull,
+            decodeResult:
+                (
+                  Map<String, Object?> wire, {
+                  ZorphyWireMode? mode,
+                  int? maxDepth,
+                }) => BranchSessionIntent.fromWire(
+                  wire,
+                  mode: mode ?? ZorphyWireMode.tolerant,
+                  maxDepth: maxDepth ?? 64,
+                ),
           ),
         ],
       );

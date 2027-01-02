@@ -508,8 +508,11 @@ final class AgentSessionDocumentUiStatePatch
   }
 
   static ZorphyBoundaryResult<AgentSessionDocumentUiStatePatch> fromWire(
-    Map<String, Object?> raw,
-  ) {
+    Map<String, Object?> raw, {
+    ZorphyWireMode mode = ZorphyWireMode.tolerant,
+    int depth = 0,
+    int maxDepth = 64,
+  }) {
     final violations = <FieldViolation>[];
     final ops = ZorphyPatchWire.opsOf(raw, '', violations);
     final prefix = ZorphyPatchWire.opsPathOf(raw);
@@ -647,6 +650,23 @@ class AgentSessionDocumentUiStateMockData {
       count,
       (index) => single(seed: index),
     );
+  }
+}
+
+class AgentSessionDocumentUiStateWireFixtures {
+  AgentSessionDocumentUiStateWireFixtures._();
+
+  static Map<String, Object?> validMap({int seed = 0}) {
+    return AgentSessionDocumentUiStateMockData.single(seed: seed).toWire();
+  }
+
+  static List<Map<String, Object?>> corruptMaps() {
+    final base = validMap();
+    final maps = <Map<String, Object?>>[];
+    maps.add(Map<String, Object?>.of(base)..remove('activeSlice'));
+    maps.add(Map<String, Object?>.of(base)..remove('approvalSlice'));
+    maps.add(Map<String, Object?>.of(base)..remove('submitSlice'));
+    return maps;
   }
 }
 

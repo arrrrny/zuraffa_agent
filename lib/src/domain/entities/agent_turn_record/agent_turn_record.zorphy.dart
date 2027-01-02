@@ -83,8 +83,10 @@ final class AgentTurnRecord
   String toString() =>
       'AgentTurnRecord(sessionId: ${sessionId}, turnIndex: ${turnIndex}, modelId: ${modelId}, inputTokens: ${inputTokens}, outputTokens: ${outputTokens}, stopReason: ${stopReason})';
 
-  AgentTurnRecordKey get principalKey =>
-      (sessionId: sessionId, turnIndex: turnIndex);
+  Map<String, Object?> get principalKey => <String, Object?>{
+    'sessionId': sessionId,
+    'turnIndex': turnIndex,
+  };
 
   static ZorphyBoundaryResult<AgentTurnRecord> fromWire(
     Map<String, Object?> raw, {
@@ -612,8 +614,11 @@ final class AgentTurnRecordPatch implements ZorphyPatch<AgentTurnRecord> {
   }
 
   static ZorphyBoundaryResult<AgentTurnRecordPatch> fromWire(
-    Map<String, Object?> raw,
-  ) {
+    Map<String, Object?> raw, {
+    ZorphyWireMode mode = ZorphyWireMode.tolerant,
+    int depth = 0,
+    int maxDepth = 64,
+  }) {
     final violations = <FieldViolation>[];
     final ops = ZorphyPatchWire.opsOf(raw, '', violations);
     final prefix = ZorphyPatchWire.opsPathOf(raw);
@@ -1076,6 +1081,58 @@ final class _AgentTurnRecordDescriptor
         ZorphyCompositeKeyDigestible<AgentTurnRecord, AgentTurnRecordKey> {
   const _AgentTurnRecordDescriptor._();
 
+  static final List<ZorphyDescriptorField<AgentTurnRecord, Object?>>
+  _descriptorAllFields = [
+    (ZorphyDescriptorField<AgentTurnRecord, Object?>(
+      'sessionId',
+      (entity) => entity.sessionId,
+      (entity, value) => entity.copyWith(sessionId: value as String),
+    )),
+    (ZorphyDescriptorField<AgentTurnRecord, Object?>(
+      'turnIndex',
+      (entity) => entity.turnIndex,
+      (entity, value) => entity.copyWith(turnIndex: value as int),
+    )),
+    (ZorphyDescriptorField<AgentTurnRecord, Object?>(
+      'modelId',
+      (entity) => entity.modelId,
+      (entity, value) => entity.copyWith(modelId: value as String),
+    )),
+    (ZorphyDescriptorField<AgentTurnRecord, Object?>(
+      'inputTokens',
+      (entity) => entity.inputTokens,
+      (entity, value) => entity.copyWith(inputTokens: value as int),
+    )),
+    (ZorphyDescriptorField<AgentTurnRecord, Object?>(
+      'outputTokens',
+      (entity) => entity.outputTokens,
+      (entity, value) => entity.copyWith(outputTokens: value as int),
+    )),
+    (ZorphyDescriptorField<AgentTurnRecord, Object?>(
+      'stopReason',
+      (entity) => entity.stopReason,
+      (entity, value) => entity.copyWith(stopReason: value as String?),
+    )),
+  ];
+
+  static final List<String> _descriptorPointers = [
+    AgentTurnRecord.sessionIdPointer,
+    AgentTurnRecord.turnIndexPointer,
+    AgentTurnRecord.modelIdPointer,
+    AgentTurnRecord.inputTokensPointer,
+    AgentTurnRecord.outputTokensPointer,
+    AgentTurnRecord.stopReasonPointer,
+  ];
+
+  static final List<String> _descriptorWirePointers = [
+    AgentTurnRecord.sessionIdPointer,
+    AgentTurnRecord.turnIndexPointer,
+    AgentTurnRecord.modelIdPointer,
+    AgentTurnRecord.inputTokensPointer,
+    AgentTurnRecord.outputTokensPointer,
+    AgentTurnRecord.stopReasonPointer,
+  ];
+
   String get typeName {
     return 'AgentTurnRecord';
   }
@@ -1089,14 +1146,14 @@ final class _AgentTurnRecordDescriptor
     return null;
   }
 
-  List<Field<AgentTurnRecord, Object?>> get principalKeyFields {
+  List<ZorphyDescriptorField<AgentTurnRecord, Object?>> get principalKeyFields {
     return [
-      Field<AgentTurnRecord, Object?>(
+      ZorphyDescriptorField<AgentTurnRecord, Object?>(
         'sessionId',
         (entity) => entity.sessionId,
         (entity, value) => entity.copyWith(sessionId: value as String),
       ),
-      Field<AgentTurnRecord, Object?>(
+      ZorphyDescriptorField<AgentTurnRecord, Object?>(
         'turnIndex',
         (entity) => entity.turnIndex,
         (entity, value) => entity.copyWith(turnIndex: value as int),
@@ -1179,34 +1236,34 @@ final class _AgentTurnRecordDescriptor
     return BoundaryOk((sessionId: c0 as String, turnIndex: c1 as int));
   }
 
-  List<Field<AgentTurnRecord, Object?>> get fields {
+  List<ZorphyDescriptorField<AgentTurnRecord, Object?>> get fields {
     return [
-      Field<AgentTurnRecord, Object?>(
+      ZorphyDescriptorField<AgentTurnRecord, Object?>(
         'sessionId',
         (entity) => entity.sessionId,
         (entity, value) => entity.copyWith(sessionId: value as String),
       ),
-      Field<AgentTurnRecord, Object?>(
+      ZorphyDescriptorField<AgentTurnRecord, Object?>(
         'turnIndex',
         (entity) => entity.turnIndex,
         (entity, value) => entity.copyWith(turnIndex: value as int),
       ),
-      Field<AgentTurnRecord, Object?>(
+      ZorphyDescriptorField<AgentTurnRecord, Object?>(
         'modelId',
         (entity) => entity.modelId,
         (entity, value) => entity.copyWith(modelId: value as String),
       ),
-      Field<AgentTurnRecord, Object?>(
+      ZorphyDescriptorField<AgentTurnRecord, Object?>(
         'inputTokens',
         (entity) => entity.inputTokens,
         (entity, value) => entity.copyWith(inputTokens: value as int),
       ),
-      Field<AgentTurnRecord, Object?>(
+      ZorphyDescriptorField<AgentTurnRecord, Object?>(
         'outputTokens',
         (entity) => entity.outputTokens,
         (entity, value) => entity.copyWith(outputTokens: value as int),
       ),
-      Field<AgentTurnRecord, Object?>(
+      ZorphyDescriptorField<AgentTurnRecord, Object?>(
         'stopReason',
         (entity) => entity.stopReason,
         (entity, value) => entity.copyWith(stopReason: value as String?),
@@ -1270,23 +1327,17 @@ final class _AgentTurnRecordDescriptor
     );
   }
 
-  Field<AgentTurnRecord, Object?>? fieldByPath(String jsonPointer) {
-    final name = jsonPointer.startsWith('/')
-        ? jsonPointer.substring(1)
-        : jsonPointer;
-    for (final field in fields) {
-      if (field.name == name) return field;
-    }
-    return null;
+  ZorphyDescriptorField<AgentTurnRecord, Object?>? fieldByPath(
+    String jsonPointer,
+  ) {
+    return _descriptorByPointer(jsonPointer);
   }
 
   Set<String> conflictingPaths(
     ZorphyPatch<AgentTurnRecord> a,
     ZorphyPatch<AgentTurnRecord> b,
   ) {
-    final mine = a.toWire().keys.toSet();
-    final theirs = b.toWire().keys.toSet();
-    return <String>{for (final key in mine.intersection(theirs)) '/$key'};
+    return a.conflictingPaths(b);
   }
 
   ZorphyPatch<AgentTurnRecord> composePatches(
@@ -1294,5 +1345,23 @@ final class _AgentTurnRecordDescriptor
     ZorphyPatch<AgentTurnRecord> next,
   ) {
     return base.compose(next);
+  }
+
+  static ZorphyDescriptorField<AgentTurnRecord, Object?>? _descriptorByPointer(
+    String pointer,
+  ) {
+    final trimmed = pointer.startsWith('/') ? pointer.substring(1) : pointer;
+    final tokens = trimmed
+        .split('/')
+        .map((t) => t.replaceAll('~1', '/').replaceAll('~0', '~'))
+        .toList();
+    final canonical = '/${tokens.join('/')}';
+    for (var i = 0; i < _descriptorAllFields.length; i++) {
+      if (_descriptorPointers[i] == canonical ||
+          _descriptorWirePointers[i] == canonical) {
+        return _descriptorAllFields[i];
+      }
+    }
+    return null;
   }
 }

@@ -6,3 +6,5 @@ targets:
         generate_for:
           - lib/src/**
           - test/**
+        options:
+          grouped_part_threshold: 0

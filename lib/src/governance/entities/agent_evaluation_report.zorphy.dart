@@ -587,8 +587,11 @@ final class AgentEvaluationReportPatch
   }
 
   static ZorphyBoundaryResult<AgentEvaluationReportPatch> fromWire(
-    Map<String, Object?> raw,
-  ) {
+    Map<String, Object?> raw, {
+    ZorphyWireMode mode = ZorphyWireMode.tolerant,
+    int depth = 0,
+    int maxDepth = 64,
+  }) {
     final violations = <FieldViolation>[];
     final ops = ZorphyPatchWire.opsOf(raw, '', violations);
     final prefix = ZorphyPatchWire.opsPathOf(raw);
@@ -1050,6 +1053,58 @@ final class _AgentEvaluationReportDescriptor
         ZorphySingleKeyDigestible<AgentEvaluationReport> {
   const _AgentEvaluationReportDescriptor._();
 
+  static final List<ZorphyDescriptorField<AgentEvaluationReport, Object?>>
+  _descriptorAllFields = [
+    (ZorphyDescriptorField<AgentEvaluationReport, Object?>(
+      'id',
+      (entity) => entity.id,
+      (entity, value) => entity.copyWith(id: value as String),
+    )),
+    (ZorphyDescriptorField<AgentEvaluationReport, Object?>(
+      'at',
+      (entity) => entity.at,
+      (entity, value) => entity.copyWith(at: value as DateTime),
+    )),
+    (ZorphyDescriptorField<AgentEvaluationReport, Object?>(
+      'suite',
+      (entity) => entity.suite,
+      (entity, value) => entity.copyWith(suite: value as String),
+    )),
+    (ZorphyDescriptorField<AgentEvaluationReport, Object?>(
+      'caseName',
+      (entity) => entity.caseName,
+      (entity, value) => entity.copyWith(caseName: value as String),
+    )),
+    (ZorphyDescriptorField<AgentEvaluationReport, Object?>(
+      'outcome',
+      (entity) => entity.outcome,
+      (entity, value) => entity.copyWith(outcome: value as String),
+    )),
+    (ZorphyDescriptorField<AgentEvaluationReport, Object?>(
+      'redactedTranscript',
+      (entity) => entity.redactedTranscript,
+      (entity, value) => entity.copyWith(redactedTranscript: value as String?),
+    )),
+  ];
+
+  static final List<String> _descriptorPointers = [
+    AgentEvaluationReport.idPointer,
+    AgentEvaluationReport.atPointer,
+    AgentEvaluationReport.suitePointer,
+    AgentEvaluationReport.caseNamePointer,
+    AgentEvaluationReport.outcomePointer,
+    AgentEvaluationReport.redactedTranscriptPointer,
+  ];
+
+  static final List<String> _descriptorWirePointers = [
+    AgentEvaluationReport.idPointer,
+    AgentEvaluationReport.atPointer,
+    AgentEvaluationReport.suitePointer,
+    AgentEvaluationReport.caseNamePointer,
+    AgentEvaluationReport.outcomePointer,
+    AgentEvaluationReport.redactedTranscriptPointer,
+  ];
+
   String get typeName {
     return 'AgentEvaluationReport';
   }
@@ -1063,9 +1118,10 @@ final class _AgentEvaluationReportDescriptor
     return null;
   }
 
-  List<Field<AgentEvaluationReport, Object?>> get principalKeyFields {
+  List<ZorphyDescriptorField<AgentEvaluationReport, Object?>>
+  get principalKeyFields {
     return [
-      Field<AgentEvaluationReport, Object?>(
+      ZorphyDescriptorField<AgentEvaluationReport, Object?>(
         'id',
         (entity) => entity.id,
         (entity, value) => entity.copyWith(id: value as String),
@@ -1073,7 +1129,7 @@ final class _AgentEvaluationReportDescriptor
     ];
   }
 
-  Field<AgentEvaluationReport, Object?> get principalKeyField {
+  ZorphyDescriptorField<AgentEvaluationReport, Object?> get principalKeyField {
     return principalKeyFields.single;
   }
 
@@ -1137,34 +1193,34 @@ final class _AgentEvaluationReportDescriptor
     return BoundaryOk(c0 as String);
   }
 
-  List<Field<AgentEvaluationReport, Object?>> get fields {
+  List<ZorphyDescriptorField<AgentEvaluationReport, Object?>> get fields {
     return [
-      Field<AgentEvaluationReport, Object?>(
+      ZorphyDescriptorField<AgentEvaluationReport, Object?>(
         'id',
         (entity) => entity.id,
         (entity, value) => entity.copyWith(id: value as String),
       ),
-      Field<AgentEvaluationReport, Object?>(
+      ZorphyDescriptorField<AgentEvaluationReport, Object?>(
         'at',
         (entity) => entity.at,
         (entity, value) => entity.copyWith(at: value as DateTime),
       ),
-      Field<AgentEvaluationReport, Object?>(
+      ZorphyDescriptorField<AgentEvaluationReport, Object?>(
         'suite',
         (entity) => entity.suite,
         (entity, value) => entity.copyWith(suite: value as String),
       ),
-      Field<AgentEvaluationReport, Object?>(
+      ZorphyDescriptorField<AgentEvaluationReport, Object?>(
         'caseName',
         (entity) => entity.caseName,
         (entity, value) => entity.copyWith(caseName: value as String),
       ),
-      Field<AgentEvaluationReport, Object?>(
+      ZorphyDescriptorField<AgentEvaluationReport, Object?>(
         'outcome',
         (entity) => entity.outcome,
         (entity, value) => entity.copyWith(outcome: value as String),
       ),
-      Field<AgentEvaluationReport, Object?>(
+      ZorphyDescriptorField<AgentEvaluationReport, Object?>(
         'redactedTranscript',
         (entity) => entity.redactedTranscript,
         (entity, value) =>
@@ -1230,23 +1286,17 @@ final class _AgentEvaluationReportDescriptor
     return entity.id;
   }
 
-  Field<AgentEvaluationReport, Object?>? fieldByPath(String jsonPointer) {
-    final name = jsonPointer.startsWith('/')
-        ? jsonPointer.substring(1)
-        : jsonPointer;
-    for (final field in fields) {
-      if (field.name == name) return field;
-    }
-    return null;
+  ZorphyDescriptorField<AgentEvaluationReport, Object?>? fieldByPath(
+    String jsonPointer,
+  ) {
+    return _descriptorByPointer(jsonPointer);
   }
 
   Set<String> conflictingPaths(
     ZorphyPatch<AgentEvaluationReport> a,
     ZorphyPatch<AgentEvaluationReport> b,
   ) {
-    final mine = a.toWire().keys.toSet();
-    final theirs = b.toWire().keys.toSet();
-    return <String>{for (final key in mine.intersection(theirs)) '/$key'};
+    return a.conflictingPaths(b);
   }
 
   ZorphyPatch<AgentEvaluationReport> composePatches(
@@ -1254,5 +1304,22 @@ final class _AgentEvaluationReportDescriptor
     ZorphyPatch<AgentEvaluationReport> next,
   ) {
     return base.compose(next);
+  }
+
+  static ZorphyDescriptorField<AgentEvaluationReport, Object?>?
+  _descriptorByPointer(String pointer) {
+    final trimmed = pointer.startsWith('/') ? pointer.substring(1) : pointer;
+    final tokens = trimmed
+        .split('/')
+        .map((t) => t.replaceAll('~1', '/').replaceAll('~0', '~'))
+        .toList();
+    final canonical = '/${tokens.join('/')}';
+    for (var i = 0; i < _descriptorAllFields.length; i++) {
+      if (_descriptorPointers[i] == canonical ||
+          _descriptorWirePointers[i] == canonical) {
+        return _descriptorAllFields[i];
+      }
+    }
+    return null;
   }
 }

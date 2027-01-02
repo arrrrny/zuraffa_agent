@@ -77,7 +77,7 @@ jobs:
     # Flutter SDK before `dart pub get`, which the root's environment.flutter
     # requires.
     if: github.event.action != 'closed'
-    uses: arrrrny/zuraffa_ci/.github/workflows/reusable-federated-plugin.yml@38a59cf360fe0707c11de4d428e3c3a7c0cc2168
+    uses: arrrrny/zuraffa_ci/.github/workflows/reusable-federated-plugin.yml@7e191fb5a670167d04b67c1cce9cdfa77fe5b005
     with:
       test-concurrency: 2
 

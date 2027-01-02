@@ -292,8 +292,11 @@ final class AgentSessionDocumentDomainStatePatch
   }
 
   static ZorphyBoundaryResult<AgentSessionDocumentDomainStatePatch> fromWire(
-    Map<String, Object?> raw,
-  ) {
+    Map<String, Object?> raw, {
+    ZorphyWireMode mode = ZorphyWireMode.tolerant,
+    int depth = 0,
+    int maxDepth = 64,
+  }) {
     final violations = <FieldViolation>[];
     final ops = ZorphyPatchWire.opsOf(raw, '', violations);
     final prefix = ZorphyPatchWire.opsPathOf(raw);
@@ -364,6 +367,21 @@ class AgentSessionDocumentDomainStateMockData {
       count,
       (index) => single(seed: index),
     );
+  }
+}
+
+class AgentSessionDocumentDomainStateWireFixtures {
+  AgentSessionDocumentDomainStateWireFixtures._();
+
+  static Map<String, Object?> validMap({int seed = 0}) {
+    return AgentSessionDocumentDomainStateMockData.single(seed: seed).toWire();
+  }
+
+  static List<Map<String, Object?>> corruptMaps() {
+    final base = validMap();
+    final maps = <Map<String, Object?>>[];
+    maps.add(Map<String, Object?>.of(base)..remove('featureState'));
+    return maps;
   }
 }
 

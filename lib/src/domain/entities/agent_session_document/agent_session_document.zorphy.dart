@@ -15,6 +15,9 @@ sealed class AgentRunPhase
     implements ZorphyUnionBase, ZorphyBoundedWireEncodable {
   const AgentRunPhase();
 
+  static const ZorphyValueDescriptor<AgentRunPhase> descriptor =
+      _AgentRunPhaseDescriptor._();
+
   static const String turnIndexPointer = '/turnIndex';
 
   static const String streamingThoughtPointer = '/streamingThought';
@@ -1592,6 +1595,50 @@ class AgentRunPhaseMockData {
   }
 }
 
+class AgentRunPhaseWireFixtures {
+  AgentRunPhaseWireFixtures._();
+
+  static Map<String, Object?> validMap({int seed = 0}) {
+    return AgentRunPhaseMockData.single(seed: seed).toWire();
+  }
+
+  static List<Map<String, Object?>> corruptMaps() {
+    final base = validMap();
+    final maps = <Map<String, Object?>>[];
+    maps.add(
+      Map<String, Object?>.of(base)..remove('phase'),
+    ); // missing discriminator
+    maps.add(
+      Map<String, Object?>.of(base)..['phase'] = '__unknown_discriminator__',
+    ); // unknown discriminator
+    final base1 = validMap(seed: 1);
+    maps.add(Map<String, Object?>.of(base1)..remove('turnIndex'));
+    maps.add(Map<String, Object?>.of(base1)..['turnIndex'] = 'not-an-int');
+    maps.add(Map<String, Object?>.of(base1)..remove('streamingThought'));
+    maps.add(Map<String, Object?>.of(base1)..['streamingThought'] = 12345);
+    final base2 = validMap(seed: 2);
+    maps.add(Map<String, Object?>.of(base2)..remove('turnIndex'));
+    maps.add(Map<String, Object?>.of(base2)..['turnIndex'] = 'not-an-int');
+    maps.add(Map<String, Object?>.of(base2)..remove('streamingText'));
+    maps.add(Map<String, Object?>.of(base2)..['streamingText'] = 12345);
+    final base3 = validMap(seed: 3);
+    maps.add(Map<String, Object?>.of(base3)..remove('toolCallId'));
+    maps.add(Map<String, Object?>.of(base3)..['toolCallId'] = 12345);
+    maps.add(Map<String, Object?>.of(base3)..remove('toolName'));
+    maps.add(Map<String, Object?>.of(base3)..['toolName'] = 12345);
+    final base4 = validMap(seed: 4);
+    maps.add(Map<String, Object?>.of(base4)..remove('toolCallId'));
+    maps.add(Map<String, Object?>.of(base4)..['toolCallId'] = 12345);
+    maps.add(Map<String, Object?>.of(base4)..remove('toolName'));
+    maps.add(Map<String, Object?>.of(base4)..['toolName'] = 12345);
+    maps.add(Map<String, Object?>.of(base4)..remove('args'));
+    maps.add(Map<String, Object?>.of(base4)..['args'] = 'not-a-map');
+    final base6 = validMap(seed: 6);
+    maps.add(Map<String, Object?>.of(base6)..remove('failure'));
+    return maps;
+  }
+}
+
 class AgentRunPhaseIdleMockData {
   AgentRunPhaseIdleMockData._();
 
@@ -1612,6 +1659,19 @@ class AgentRunPhaseIdleMockData {
       count,
       (index) => single(seed: index),
     );
+  }
+}
+
+class AgentRunPhaseIdleWireFixtures {
+  AgentRunPhaseIdleWireFixtures._();
+
+  static Map<String, Object?> validMap({int seed = 0}) {
+    return AgentRunPhaseIdleMockData.single(seed: seed).toWire();
+  }
+
+  static List<Map<String, Object?>> corruptMaps() {
+    final maps = <Map<String, Object?>>[];
+    return maps;
   }
 }
 
@@ -1641,6 +1701,24 @@ class AgentRunPhaseThinkingMockData {
   }
 }
 
+class AgentRunPhaseThinkingWireFixtures {
+  AgentRunPhaseThinkingWireFixtures._();
+
+  static Map<String, Object?> validMap({int seed = 0}) {
+    return AgentRunPhaseThinkingMockData.single(seed: seed).toWire();
+  }
+
+  static List<Map<String, Object?>> corruptMaps() {
+    final base = validMap();
+    final maps = <Map<String, Object?>>[];
+    maps.add(Map<String, Object?>.of(base)..remove('turnIndex'));
+    maps.add(Map<String, Object?>.of(base)..['turnIndex'] = 'not-an-int');
+    maps.add(Map<String, Object?>.of(base)..remove('streamingThought'));
+    maps.add(Map<String, Object?>.of(base)..['streamingThought'] = 12345);
+    return maps;
+  }
+}
+
 class AgentRunPhaseStreamingMockData {
   AgentRunPhaseStreamingMockData._();
 
@@ -1664,6 +1742,24 @@ class AgentRunPhaseStreamingMockData {
       count,
       (index) => single(seed: index),
     );
+  }
+}
+
+class AgentRunPhaseStreamingWireFixtures {
+  AgentRunPhaseStreamingWireFixtures._();
+
+  static Map<String, Object?> validMap({int seed = 0}) {
+    return AgentRunPhaseStreamingMockData.single(seed: seed).toWire();
+  }
+
+  static List<Map<String, Object?>> corruptMaps() {
+    final base = validMap();
+    final maps = <Map<String, Object?>>[];
+    maps.add(Map<String, Object?>.of(base)..remove('turnIndex'));
+    maps.add(Map<String, Object?>.of(base)..['turnIndex'] = 'not-an-int');
+    maps.add(Map<String, Object?>.of(base)..remove('streamingText'));
+    maps.add(Map<String, Object?>.of(base)..['streamingText'] = 12345);
+    return maps;
   }
 }
 
@@ -1693,6 +1789,24 @@ class AgentRunPhaseExecutingToolMockData {
       count,
       (index) => single(seed: index),
     );
+  }
+}
+
+class AgentRunPhaseExecutingToolWireFixtures {
+  AgentRunPhaseExecutingToolWireFixtures._();
+
+  static Map<String, Object?> validMap({int seed = 0}) {
+    return AgentRunPhaseExecutingToolMockData.single(seed: seed).toWire();
+  }
+
+  static List<Map<String, Object?>> corruptMaps() {
+    final base = validMap();
+    final maps = <Map<String, Object?>>[];
+    maps.add(Map<String, Object?>.of(base)..remove('toolCallId'));
+    maps.add(Map<String, Object?>.of(base)..['toolCallId'] = 12345);
+    maps.add(Map<String, Object?>.of(base)..remove('toolName'));
+    maps.add(Map<String, Object?>.of(base)..['toolName'] = 12345);
+    return maps;
   }
 }
 
@@ -1726,6 +1840,26 @@ class AgentRunPhaseAwaitingApprovalMockData {
   }
 }
 
+class AgentRunPhaseAwaitingApprovalWireFixtures {
+  AgentRunPhaseAwaitingApprovalWireFixtures._();
+
+  static Map<String, Object?> validMap({int seed = 0}) {
+    return AgentRunPhaseAwaitingApprovalMockData.single(seed: seed).toWire();
+  }
+
+  static List<Map<String, Object?>> corruptMaps() {
+    final base = validMap();
+    final maps = <Map<String, Object?>>[];
+    maps.add(Map<String, Object?>.of(base)..remove('toolCallId'));
+    maps.add(Map<String, Object?>.of(base)..['toolCallId'] = 12345);
+    maps.add(Map<String, Object?>.of(base)..remove('toolName'));
+    maps.add(Map<String, Object?>.of(base)..['toolName'] = 12345);
+    maps.add(Map<String, Object?>.of(base)..remove('args'));
+    maps.add(Map<String, Object?>.of(base)..['args'] = 'not-a-map');
+    return maps;
+  }
+}
+
 class AgentRunPhaseCompactingMockData {
   AgentRunPhaseCompactingMockData._();
 
@@ -1746,6 +1880,19 @@ class AgentRunPhaseCompactingMockData {
       count,
       (index) => single(seed: index),
     );
+  }
+}
+
+class AgentRunPhaseCompactingWireFixtures {
+  AgentRunPhaseCompactingWireFixtures._();
+
+  static Map<String, Object?> validMap({int seed = 0}) {
+    return AgentRunPhaseCompactingMockData.single(seed: seed).toWire();
+  }
+
+  static List<Map<String, Object?>> corruptMaps() {
+    final maps = <Map<String, Object?>>[];
+    return maps;
   }
 }
 
@@ -1776,6 +1923,21 @@ class AgentRunPhaseFailedMockData {
       count,
       (index) => single(seed: index),
     );
+  }
+}
+
+class AgentRunPhaseFailedWireFixtures {
+  AgentRunPhaseFailedWireFixtures._();
+
+  static Map<String, Object?> validMap({int seed = 0}) {
+    return AgentRunPhaseFailedMockData.single(seed: seed).toWire();
+  }
+
+  static List<Map<String, Object?>> corruptMaps() {
+    final base = validMap();
+    final maps = <Map<String, Object?>>[];
+    maps.add(Map<String, Object?>.of(base)..remove('failure'));
+    return maps;
   }
 }
 
@@ -2022,6 +2184,25 @@ class AgentRunFailureMockData {
       count,
       (index) => single(seed: index),
     );
+  }
+}
+
+class AgentRunFailureWireFixtures {
+  AgentRunFailureWireFixtures._();
+
+  static Map<String, Object?> validMap({int seed = 0}) {
+    return AgentRunFailureMockData.single(seed: seed).toWire();
+  }
+
+  static List<Map<String, Object?>> corruptMaps() {
+    final base = validMap();
+    final maps = <Map<String, Object?>>[];
+    maps.add(Map<String, Object?>.of(base)..remove('message'));
+    maps.add(Map<String, Object?>.of(base)..['message'] = 12345);
+    maps.add(Map<String, Object?>.of(base)..['code'] = 12345);
+    maps.add(Map<String, Object?>.of(base)..remove('isRetryable'));
+    maps.add(Map<String, Object?>.of(base)..['isRetryable'] = 'not-a-bool');
+    return maps;
   }
 }
 
@@ -3202,8 +3383,11 @@ final class AgentSessionDocumentPatch
   }
 
   static ZorphyBoundaryResult<AgentSessionDocumentPatch> fromWire(
-    Map<String, Object?> raw,
-  ) {
+    Map<String, Object?> raw, {
+    ZorphyWireMode mode = ZorphyWireMode.tolerant,
+    int depth = 0,
+    int maxDepth = 64,
+  }) {
     final violations = <FieldViolation>[];
     final ops = ZorphyPatchWire.opsOf(raw, '', violations);
     final prefix = ZorphyPatchWire.opsPathOf(raw);
@@ -3295,16 +3479,20 @@ final class AgentSessionDocumentPatch
           );
           return map == null
               ? null
-              : AgentRunPhase.fromWire(map)
-                    .fold<AgentRunPhase?>((decoded) => decoded, (error) {
-                      violations.addAll(
-                        ZorphyPatchWire.prefix(
-                          error.violations,
-                          '$prefix/runPhase',
-                        ),
-                      );
-                      return null;
-                    });
+              : AgentRunPhase.fromWire(
+                  map,
+                  mode: mode,
+                  maxDepth: maxDepth,
+                  depth: (depth) + 1,
+                ).fold<AgentRunPhase?>((decoded) => decoded, (error) {
+                  violations.addAll(
+                    ZorphyPatchWire.prefix(
+                      error.violations,
+                      '$prefix/runPhase',
+                    ),
+                  );
+                  return null;
+                });
         })();
         return runPhaseDecoded == null
             ? null
@@ -4623,11 +4811,18 @@ final class _AgentRunPhaseIdleDescriptor
     implements ZorphyValueDescriptor<AgentRunPhaseIdle> {
   const _AgentRunPhaseIdleDescriptor._();
 
+  static final List<ZorphyDescriptorField<AgentRunPhaseIdle, Object?>>
+  _descriptorAllFields = [];
+
+  static final List<String> _descriptorPointers = [];
+
+  static final List<String> _descriptorWirePointers = [];
+
   String get typeName {
     return 'AgentRunPhaseIdle';
   }
 
-  List<Field<AgentRunPhaseIdle, Object?>> get fields {
+  List<ZorphyDescriptorField<AgentRunPhaseIdle, Object?>> get fields {
     return [];
   }
 
@@ -4642,12 +4837,25 @@ final class _AgentRunPhaseIdleDescriptor
     return AgentRunPhaseIdle.fromWire(raw, mode: mode);
   }
 
-  Field<AgentRunPhaseIdle, Object?>? fieldByPath(String jsonPointer) {
-    final name = jsonPointer.startsWith('/')
-        ? jsonPointer.substring(1)
-        : jsonPointer;
-    for (final field in fields) {
-      if (field.name == name) return field;
+  ZorphyDescriptorField<AgentRunPhaseIdle, Object?>? fieldByPath(
+    String jsonPointer,
+  ) {
+    return _descriptorByPointer(jsonPointer);
+  }
+
+  static ZorphyDescriptorField<AgentRunPhaseIdle, Object?>?
+  _descriptorByPointer(String pointer) {
+    final trimmed = pointer.startsWith('/') ? pointer.substring(1) : pointer;
+    final tokens = trimmed
+        .split('/')
+        .map((t) => t.replaceAll('~1', '/').replaceAll('~0', '~'))
+        .toList();
+    final canonical = '/${tokens.join('/')}';
+    for (var i = 0; i < _descriptorAllFields.length; i++) {
+      if (_descriptorPointers[i] == canonical ||
+          _descriptorWirePointers[i] == canonical) {
+        return _descriptorAllFields[i];
+      }
     }
     return null;
   }
@@ -4658,18 +4866,42 @@ final class _AgentRunPhaseThinkingDescriptor
     implements ZorphyValueDescriptor<AgentRunPhaseThinking> {
   const _AgentRunPhaseThinkingDescriptor._();
 
+  static final List<ZorphyDescriptorField<AgentRunPhaseThinking, Object?>>
+  _descriptorAllFields = [
+    (ZorphyDescriptorField<AgentRunPhaseThinking, Object?>(
+      'turnIndex',
+      (entity) => entity.turnIndex,
+      (entity, value) => entity.copyWith(turnIndex: value as int),
+    )),
+    (ZorphyDescriptorField<AgentRunPhaseThinking, Object?>(
+      'streamingThought',
+      (entity) => entity.streamingThought,
+      (entity, value) => entity.copyWith(streamingThought: value as String),
+    )),
+  ];
+
+  static final List<String> _descriptorPointers = [
+    AgentRunPhaseThinking.turnIndexPointer,
+    AgentRunPhaseThinking.streamingThoughtPointer,
+  ];
+
+  static final List<String> _descriptorWirePointers = [
+    AgentRunPhaseThinking.turnIndexPointer,
+    AgentRunPhaseThinking.streamingThoughtPointer,
+  ];
+
   String get typeName {
     return 'AgentRunPhaseThinking';
   }
 
-  List<Field<AgentRunPhaseThinking, Object?>> get fields {
+  List<ZorphyDescriptorField<AgentRunPhaseThinking, Object?>> get fields {
     return [
-      Field<AgentRunPhaseThinking, Object?>(
+      ZorphyDescriptorField<AgentRunPhaseThinking, Object?>(
         'turnIndex',
         (entity) => entity.turnIndex,
         (entity, value) => entity.copyWith(turnIndex: value as int),
       ),
-      Field<AgentRunPhaseThinking, Object?>(
+      ZorphyDescriptorField<AgentRunPhaseThinking, Object?>(
         'streamingThought',
         (entity) => entity.streamingThought,
         (entity, value) => entity.copyWith(streamingThought: value as String),
@@ -4688,12 +4920,25 @@ final class _AgentRunPhaseThinkingDescriptor
     return AgentRunPhaseThinking.fromWire(raw, mode: mode);
   }
 
-  Field<AgentRunPhaseThinking, Object?>? fieldByPath(String jsonPointer) {
-    final name = jsonPointer.startsWith('/')
-        ? jsonPointer.substring(1)
-        : jsonPointer;
-    for (final field in fields) {
-      if (field.name == name) return field;
+  ZorphyDescriptorField<AgentRunPhaseThinking, Object?>? fieldByPath(
+    String jsonPointer,
+  ) {
+    return _descriptorByPointer(jsonPointer);
+  }
+
+  static ZorphyDescriptorField<AgentRunPhaseThinking, Object?>?
+  _descriptorByPointer(String pointer) {
+    final trimmed = pointer.startsWith('/') ? pointer.substring(1) : pointer;
+    final tokens = trimmed
+        .split('/')
+        .map((t) => t.replaceAll('~1', '/').replaceAll('~0', '~'))
+        .toList();
+    final canonical = '/${tokens.join('/')}';
+    for (var i = 0; i < _descriptorAllFields.length; i++) {
+      if (_descriptorPointers[i] == canonical ||
+          _descriptorWirePointers[i] == canonical) {
+        return _descriptorAllFields[i];
+      }
     }
     return null;
   }
@@ -4704,18 +4949,42 @@ final class _AgentRunPhaseStreamingDescriptor
     implements ZorphyValueDescriptor<AgentRunPhaseStreaming> {
   const _AgentRunPhaseStreamingDescriptor._();
 
+  static final List<ZorphyDescriptorField<AgentRunPhaseStreaming, Object?>>
+  _descriptorAllFields = [
+    (ZorphyDescriptorField<AgentRunPhaseStreaming, Object?>(
+      'turnIndex',
+      (entity) => entity.turnIndex,
+      (entity, value) => entity.copyWith(turnIndex: value as int),
+    )),
+    (ZorphyDescriptorField<AgentRunPhaseStreaming, Object?>(
+      'streamingText',
+      (entity) => entity.streamingText,
+      (entity, value) => entity.copyWith(streamingText: value as String),
+    )),
+  ];
+
+  static final List<String> _descriptorPointers = [
+    AgentRunPhaseStreaming.turnIndexPointer,
+    AgentRunPhaseStreaming.streamingTextPointer,
+  ];
+
+  static final List<String> _descriptorWirePointers = [
+    AgentRunPhaseStreaming.turnIndexPointer,
+    AgentRunPhaseStreaming.streamingTextPointer,
+  ];
+
   String get typeName {
     return 'AgentRunPhaseStreaming';
   }
 
-  List<Field<AgentRunPhaseStreaming, Object?>> get fields {
+  List<ZorphyDescriptorField<AgentRunPhaseStreaming, Object?>> get fields {
     return [
-      Field<AgentRunPhaseStreaming, Object?>(
+      ZorphyDescriptorField<AgentRunPhaseStreaming, Object?>(
         'turnIndex',
         (entity) => entity.turnIndex,
         (entity, value) => entity.copyWith(turnIndex: value as int),
       ),
-      Field<AgentRunPhaseStreaming, Object?>(
+      ZorphyDescriptorField<AgentRunPhaseStreaming, Object?>(
         'streamingText',
         (entity) => entity.streamingText,
         (entity, value) => entity.copyWith(streamingText: value as String),
@@ -4734,12 +5003,25 @@ final class _AgentRunPhaseStreamingDescriptor
     return AgentRunPhaseStreaming.fromWire(raw, mode: mode);
   }
 
-  Field<AgentRunPhaseStreaming, Object?>? fieldByPath(String jsonPointer) {
-    final name = jsonPointer.startsWith('/')
-        ? jsonPointer.substring(1)
-        : jsonPointer;
-    for (final field in fields) {
-      if (field.name == name) return field;
+  ZorphyDescriptorField<AgentRunPhaseStreaming, Object?>? fieldByPath(
+    String jsonPointer,
+  ) {
+    return _descriptorByPointer(jsonPointer);
+  }
+
+  static ZorphyDescriptorField<AgentRunPhaseStreaming, Object?>?
+  _descriptorByPointer(String pointer) {
+    final trimmed = pointer.startsWith('/') ? pointer.substring(1) : pointer;
+    final tokens = trimmed
+        .split('/')
+        .map((t) => t.replaceAll('~1', '/').replaceAll('~0', '~'))
+        .toList();
+    final canonical = '/${tokens.join('/')}';
+    for (var i = 0; i < _descriptorAllFields.length; i++) {
+      if (_descriptorPointers[i] == canonical ||
+          _descriptorWirePointers[i] == canonical) {
+        return _descriptorAllFields[i];
+      }
     }
     return null;
   }
@@ -4750,18 +5032,42 @@ final class _AgentRunPhaseExecutingToolDescriptor
     implements ZorphyValueDescriptor<AgentRunPhaseExecutingTool> {
   const _AgentRunPhaseExecutingToolDescriptor._();
 
+  static final List<ZorphyDescriptorField<AgentRunPhaseExecutingTool, Object?>>
+  _descriptorAllFields = [
+    (ZorphyDescriptorField<AgentRunPhaseExecutingTool, Object?>(
+      'toolCallId',
+      (entity) => entity.toolCallId,
+      (entity, value) => entity.copyWith(toolCallId: value as String),
+    )),
+    (ZorphyDescriptorField<AgentRunPhaseExecutingTool, Object?>(
+      'toolName',
+      (entity) => entity.toolName,
+      (entity, value) => entity.copyWith(toolName: value as String),
+    )),
+  ];
+
+  static final List<String> _descriptorPointers = [
+    AgentRunPhaseExecutingTool.toolCallIdPointer,
+    AgentRunPhaseExecutingTool.toolNamePointer,
+  ];
+
+  static final List<String> _descriptorWirePointers = [
+    AgentRunPhaseExecutingTool.toolCallIdPointer,
+    AgentRunPhaseExecutingTool.toolNamePointer,
+  ];
+
   String get typeName {
     return 'AgentRunPhaseExecutingTool';
   }
 
-  List<Field<AgentRunPhaseExecutingTool, Object?>> get fields {
+  List<ZorphyDescriptorField<AgentRunPhaseExecutingTool, Object?>> get fields {
     return [
-      Field<AgentRunPhaseExecutingTool, Object?>(
+      ZorphyDescriptorField<AgentRunPhaseExecutingTool, Object?>(
         'toolCallId',
         (entity) => entity.toolCallId,
         (entity, value) => entity.copyWith(toolCallId: value as String),
       ),
-      Field<AgentRunPhaseExecutingTool, Object?>(
+      ZorphyDescriptorField<AgentRunPhaseExecutingTool, Object?>(
         'toolName',
         (entity) => entity.toolName,
         (entity, value) => entity.copyWith(toolName: value as String),
@@ -4780,12 +5086,25 @@ final class _AgentRunPhaseExecutingToolDescriptor
     return AgentRunPhaseExecutingTool.fromWire(raw, mode: mode);
   }
 
-  Field<AgentRunPhaseExecutingTool, Object?>? fieldByPath(String jsonPointer) {
-    final name = jsonPointer.startsWith('/')
-        ? jsonPointer.substring(1)
-        : jsonPointer;
-    for (final field in fields) {
-      if (field.name == name) return field;
+  ZorphyDescriptorField<AgentRunPhaseExecutingTool, Object?>? fieldByPath(
+    String jsonPointer,
+  ) {
+    return _descriptorByPointer(jsonPointer);
+  }
+
+  static ZorphyDescriptorField<AgentRunPhaseExecutingTool, Object?>?
+  _descriptorByPointer(String pointer) {
+    final trimmed = pointer.startsWith('/') ? pointer.substring(1) : pointer;
+    final tokens = trimmed
+        .split('/')
+        .map((t) => t.replaceAll('~1', '/').replaceAll('~0', '~'))
+        .toList();
+    final canonical = '/${tokens.join('/')}';
+    for (var i = 0; i < _descriptorAllFields.length; i++) {
+      if (_descriptorPointers[i] == canonical ||
+          _descriptorWirePointers[i] == canonical) {
+        return _descriptorAllFields[i];
+      }
     }
     return null;
   }
@@ -4796,23 +5115,57 @@ final class _AgentRunPhaseAwaitingApprovalDescriptor
     implements ZorphyValueDescriptor<AgentRunPhaseAwaitingApproval> {
   const _AgentRunPhaseAwaitingApprovalDescriptor._();
 
+  static final List<
+    ZorphyDescriptorField<AgentRunPhaseAwaitingApproval, Object?>
+  >
+  _descriptorAllFields = [
+    (ZorphyDescriptorField<AgentRunPhaseAwaitingApproval, Object?>(
+      'toolCallId',
+      (entity) => entity.toolCallId,
+      (entity, value) => entity.copyWith(toolCallId: value as String),
+    )),
+    (ZorphyDescriptorField<AgentRunPhaseAwaitingApproval, Object?>(
+      'toolName',
+      (entity) => entity.toolName,
+      (entity, value) => entity.copyWith(toolName: value as String),
+    )),
+    (ZorphyDescriptorField<AgentRunPhaseAwaitingApproval, Object?>(
+      'args',
+      (entity) => entity.args,
+      (entity, value) => entity.copyWith(args: value as Map<String, Object?>),
+    )),
+  ];
+
+  static final List<String> _descriptorPointers = [
+    AgentRunPhaseAwaitingApproval.toolCallIdPointer,
+    AgentRunPhaseAwaitingApproval.toolNamePointer,
+    AgentRunPhaseAwaitingApproval.argsPointer,
+  ];
+
+  static final List<String> _descriptorWirePointers = [
+    AgentRunPhaseAwaitingApproval.toolCallIdPointer,
+    AgentRunPhaseAwaitingApproval.toolNamePointer,
+    AgentRunPhaseAwaitingApproval.argsPointer,
+  ];
+
   String get typeName {
     return 'AgentRunPhaseAwaitingApproval';
   }
 
-  List<Field<AgentRunPhaseAwaitingApproval, Object?>> get fields {
+  List<ZorphyDescriptorField<AgentRunPhaseAwaitingApproval, Object?>>
+  get fields {
     return [
-      Field<AgentRunPhaseAwaitingApproval, Object?>(
+      ZorphyDescriptorField<AgentRunPhaseAwaitingApproval, Object?>(
         'toolCallId',
         (entity) => entity.toolCallId,
         (entity, value) => entity.copyWith(toolCallId: value as String),
       ),
-      Field<AgentRunPhaseAwaitingApproval, Object?>(
+      ZorphyDescriptorField<AgentRunPhaseAwaitingApproval, Object?>(
         'toolName',
         (entity) => entity.toolName,
         (entity, value) => entity.copyWith(toolName: value as String),
       ),
-      Field<AgentRunPhaseAwaitingApproval, Object?>(
+      ZorphyDescriptorField<AgentRunPhaseAwaitingApproval, Object?>(
         'args',
         (entity) => entity.args,
         (entity, value) => entity.copyWith(args: value as Map<String, Object?>),
@@ -4831,14 +5184,25 @@ final class _AgentRunPhaseAwaitingApprovalDescriptor
     return AgentRunPhaseAwaitingApproval.fromWire(raw, mode: mode);
   }
 
-  Field<AgentRunPhaseAwaitingApproval, Object?>? fieldByPath(
+  ZorphyDescriptorField<AgentRunPhaseAwaitingApproval, Object?>? fieldByPath(
     String jsonPointer,
   ) {
-    final name = jsonPointer.startsWith('/')
-        ? jsonPointer.substring(1)
-        : jsonPointer;
-    for (final field in fields) {
-      if (field.name == name) return field;
+    return _descriptorByPointer(jsonPointer);
+  }
+
+  static ZorphyDescriptorField<AgentRunPhaseAwaitingApproval, Object?>?
+  _descriptorByPointer(String pointer) {
+    final trimmed = pointer.startsWith('/') ? pointer.substring(1) : pointer;
+    final tokens = trimmed
+        .split('/')
+        .map((t) => t.replaceAll('~1', '/').replaceAll('~0', '~'))
+        .toList();
+    final canonical = '/${tokens.join('/')}';
+    for (var i = 0; i < _descriptorAllFields.length; i++) {
+      if (_descriptorPointers[i] == canonical ||
+          _descriptorWirePointers[i] == canonical) {
+        return _descriptorAllFields[i];
+      }
     }
     return null;
   }
@@ -4849,11 +5213,18 @@ final class _AgentRunPhaseCompactingDescriptor
     implements ZorphyValueDescriptor<AgentRunPhaseCompacting> {
   const _AgentRunPhaseCompactingDescriptor._();
 
+  static final List<ZorphyDescriptorField<AgentRunPhaseCompacting, Object?>>
+  _descriptorAllFields = [];
+
+  static final List<String> _descriptorPointers = [];
+
+  static final List<String> _descriptorWirePointers = [];
+
   String get typeName {
     return 'AgentRunPhaseCompacting';
   }
 
-  List<Field<AgentRunPhaseCompacting, Object?>> get fields {
+  List<ZorphyDescriptorField<AgentRunPhaseCompacting, Object?>> get fields {
     return [];
   }
 
@@ -4868,12 +5239,25 @@ final class _AgentRunPhaseCompactingDescriptor
     return AgentRunPhaseCompacting.fromWire(raw, mode: mode);
   }
 
-  Field<AgentRunPhaseCompacting, Object?>? fieldByPath(String jsonPointer) {
-    final name = jsonPointer.startsWith('/')
-        ? jsonPointer.substring(1)
-        : jsonPointer;
-    for (final field in fields) {
-      if (field.name == name) return field;
+  ZorphyDescriptorField<AgentRunPhaseCompacting, Object?>? fieldByPath(
+    String jsonPointer,
+  ) {
+    return _descriptorByPointer(jsonPointer);
+  }
+
+  static ZorphyDescriptorField<AgentRunPhaseCompacting, Object?>?
+  _descriptorByPointer(String pointer) {
+    final trimmed = pointer.startsWith('/') ? pointer.substring(1) : pointer;
+    final tokens = trimmed
+        .split('/')
+        .map((t) => t.replaceAll('~1', '/').replaceAll('~0', '~'))
+        .toList();
+    final canonical = '/${tokens.join('/')}';
+    for (var i = 0; i < _descriptorAllFields.length; i++) {
+      if (_descriptorPointers[i] == canonical ||
+          _descriptorWirePointers[i] == canonical) {
+        return _descriptorAllFields[i];
+      }
     }
     return null;
   }
@@ -4884,13 +5268,30 @@ final class _AgentRunPhaseFailedDescriptor
     implements ZorphyValueDescriptor<AgentRunPhaseFailed> {
   const _AgentRunPhaseFailedDescriptor._();
 
+  static final List<ZorphyDescriptorField<AgentRunPhaseFailed, Object?>>
+  _descriptorAllFields = [
+    (ZorphyDescriptorField<AgentRunPhaseFailed, Object?>(
+      'failure',
+      (entity) => entity.failure,
+      (entity, value) => entity.copyWith(failure: value as AgentRunFailure),
+    )),
+  ];
+
+  static final List<String> _descriptorPointers = [
+    AgentRunPhaseFailed.failurePointer,
+  ];
+
+  static final List<String> _descriptorWirePointers = [
+    AgentRunPhaseFailed.failurePointer,
+  ];
+
   String get typeName {
     return 'AgentRunPhaseFailed';
   }
 
-  List<Field<AgentRunPhaseFailed, Object?>> get fields {
+  List<ZorphyDescriptorField<AgentRunPhaseFailed, Object?>> get fields {
     return [
-      Field<AgentRunPhaseFailed, Object?>(
+      ZorphyDescriptorField<AgentRunPhaseFailed, Object?>(
         'failure',
         (entity) => entity.failure,
         (entity, value) => entity.copyWith(failure: value as AgentRunFailure),
@@ -4909,12 +5310,81 @@ final class _AgentRunPhaseFailedDescriptor
     return AgentRunPhaseFailed.fromWire(raw, mode: mode);
   }
 
-  Field<AgentRunPhaseFailed, Object?>? fieldByPath(String jsonPointer) {
-    final name = jsonPointer.startsWith('/')
-        ? jsonPointer.substring(1)
-        : jsonPointer;
-    for (final field in fields) {
-      if (field.name == name) return field;
+  ZorphyDescriptorField<AgentRunPhaseFailed, Object?>? fieldByPath(
+    String jsonPointer,
+  ) {
+    return _descriptorByPointer(jsonPointer);
+  }
+
+  static ZorphyDescriptorField<AgentRunPhaseFailed, Object?>?
+  _descriptorByPointer(String pointer) {
+    final trimmed = pointer.startsWith('/') ? pointer.substring(1) : pointer;
+    final tokens = trimmed
+        .split('/')
+        .map((t) => t.replaceAll('~1', '/').replaceAll('~0', '~'))
+        .toList();
+    final canonical = '/${tokens.join('/')}';
+    for (var i = 0; i < _descriptorAllFields.length; i++) {
+      if (_descriptorPointers[i] == canonical ||
+          _descriptorWirePointers[i] == canonical) {
+        return _descriptorAllFields[i];
+      }
+    }
+    return null;
+  }
+}
+
+/// The reflection-free value descriptor for [AgentRunPhase] (arrrrny/zorphy#1167).
+final class _AgentRunPhaseDescriptor
+    implements ZorphyValueDescriptor<AgentRunPhase> {
+  const _AgentRunPhaseDescriptor._();
+
+  static final List<ZorphyDescriptorField<AgentRunPhase, Object?>>
+  _descriptorAllFields = [];
+
+  static final List<String> _descriptorPointers = [];
+
+  static final List<String> _descriptorWirePointers = [];
+
+  String get typeName {
+    return 'AgentRunPhase';
+  }
+
+  List<ZorphyDescriptorField<AgentRunPhase, Object?>> get fields {
+    return [];
+  }
+
+  Map<String, Object?> toWire(AgentRunPhase entity) {
+    return entity.toWire();
+  }
+
+  ZorphyBoundaryResult<AgentRunPhase> fromWire(
+    Map<String, Object?> raw, {
+    ZorphyWireMode mode = ZorphyWireMode.tolerant,
+  }) {
+    return AgentRunPhase.fromWire(raw, mode: mode);
+  }
+
+  ZorphyDescriptorField<AgentRunPhase, Object?>? fieldByPath(
+    String jsonPointer,
+  ) {
+    return _descriptorByPointer(jsonPointer);
+  }
+
+  static ZorphyDescriptorField<AgentRunPhase, Object?>? _descriptorByPointer(
+    String pointer,
+  ) {
+    final trimmed = pointer.startsWith('/') ? pointer.substring(1) : pointer;
+    final tokens = trimmed
+        .split('/')
+        .map((t) => t.replaceAll('~1', '/').replaceAll('~0', '~'))
+        .toList();
+    final canonical = '/${tokens.join('/')}';
+    for (var i = 0; i < _descriptorAllFields.length; i++) {
+      if (_descriptorPointers[i] == canonical ||
+          _descriptorWirePointers[i] == canonical) {
+        return _descriptorAllFields[i];
+      }
     }
     return null;
   }
@@ -4925,23 +5395,54 @@ final class _AgentRunFailureDescriptor
     implements ZorphyValueDescriptor<AgentRunFailure> {
   const _AgentRunFailureDescriptor._();
 
+  static final List<ZorphyDescriptorField<AgentRunFailure, Object?>>
+  _descriptorAllFields = [
+    (ZorphyDescriptorField<AgentRunFailure, Object?>(
+      'message',
+      (entity) => entity.message,
+      (entity, value) => entity.copyWith(message: value as String),
+    )),
+    (ZorphyDescriptorField<AgentRunFailure, Object?>(
+      'code',
+      (entity) => entity.code,
+      (entity, value) => entity.copyWith(code: value as String?),
+    )),
+    (ZorphyDescriptorField<AgentRunFailure, Object?>(
+      'isRetryable',
+      (entity) => entity.isRetryable,
+      (entity, value) => entity.copyWith(isRetryable: value as bool),
+    )),
+  ];
+
+  static final List<String> _descriptorPointers = [
+    AgentRunFailure.messagePointer,
+    AgentRunFailure.codePointer,
+    AgentRunFailure.isRetryablePointer,
+  ];
+
+  static final List<String> _descriptorWirePointers = [
+    AgentRunFailure.messagePointer,
+    AgentRunFailure.codePointer,
+    AgentRunFailure.isRetryablePointer,
+  ];
+
   String get typeName {
     return 'AgentRunFailure';
   }
 
-  List<Field<AgentRunFailure, Object?>> get fields {
+  List<ZorphyDescriptorField<AgentRunFailure, Object?>> get fields {
     return [
-      Field<AgentRunFailure, Object?>(
+      ZorphyDescriptorField<AgentRunFailure, Object?>(
         'message',
         (entity) => entity.message,
         (entity, value) => entity.copyWith(message: value as String),
       ),
-      Field<AgentRunFailure, Object?>(
+      ZorphyDescriptorField<AgentRunFailure, Object?>(
         'code',
         (entity) => entity.code,
         (entity, value) => entity.copyWith(code: value as String?),
       ),
-      Field<AgentRunFailure, Object?>(
+      ZorphyDescriptorField<AgentRunFailure, Object?>(
         'isRetryable',
         (entity) => entity.isRetryable,
         (entity, value) => entity.copyWith(isRetryable: value as bool),
@@ -4960,12 +5461,26 @@ final class _AgentRunFailureDescriptor
     return AgentRunFailure.fromWire(raw, mode: mode);
   }
 
-  Field<AgentRunFailure, Object?>? fieldByPath(String jsonPointer) {
-    final name = jsonPointer.startsWith('/')
-        ? jsonPointer.substring(1)
-        : jsonPointer;
-    for (final field in fields) {
-      if (field.name == name) return field;
+  ZorphyDescriptorField<AgentRunFailure, Object?>? fieldByPath(
+    String jsonPointer,
+  ) {
+    return _descriptorByPointer(jsonPointer);
+  }
+
+  static ZorphyDescriptorField<AgentRunFailure, Object?>? _descriptorByPointer(
+    String pointer,
+  ) {
+    final trimmed = pointer.startsWith('/') ? pointer.substring(1) : pointer;
+    final tokens = trimmed
+        .split('/')
+        .map((t) => t.replaceAll('~1', '/').replaceAll('~0', '~'))
+        .toList();
+    final canonical = '/${tokens.join('/')}';
+    for (var i = 0; i < _descriptorAllFields.length; i++) {
+      if (_descriptorPointers[i] == canonical ||
+          _descriptorWirePointers[i] == canonical) {
+        return _descriptorAllFields[i];
+      }
     }
     return null;
   }
@@ -4980,6 +5495,107 @@ final class _AgentSessionDocumentDescriptor
         ZorphySingleKeyDigestible<AgentSessionDocument> {
   const _AgentSessionDocumentDescriptor._();
 
+  static final List<ZorphyDescriptorField<AgentSessionDocument, Object?>>
+  _descriptorAllFields = [
+    (ZorphyDescriptorField<AgentSessionDocument, Object?>(
+      'sessionId',
+      (entity) => entity.sessionId,
+      (entity, value) => entity.copyWith(sessionId: value as String),
+    )),
+    (ZorphyDescriptorField<AgentSessionDocument, Object?>(
+      'workingDirectory',
+      (entity) => entity.workingDirectory,
+      (entity, value) => entity.copyWith(workingDirectory: value as String),
+    )),
+    (ZorphyDescriptorField<AgentSessionDocument, Object?>(
+      'modelId',
+      (entity) => entity.modelId,
+      (entity, value) => entity.copyWith(modelId: value as String),
+    )),
+    (ZorphyDescriptorField<AgentSessionDocument, Object?>(
+      'providerId',
+      (entity) => entity.providerId,
+      (entity, value) => entity.copyWith(providerId: value as String),
+    )),
+    (ZorphyDescriptorField<AgentSessionDocument, Object?>(
+      'runPhase',
+      (entity) => entity.runPhase,
+      (entity, value) => entity.copyWith(runPhase: value as AgentRunPhase),
+    )),
+    (ZorphyDescriptorField<AgentSessionDocument, Object?>(
+      'activeLeafEntryId',
+      (entity) => entity.activeLeafEntryId,
+      (entity, value) => entity.copyWith(activeLeafEntryId: value as String?),
+    )),
+    (ZorphyDescriptorField<AgentSessionDocument, Object?>(
+      'turnCount',
+      (entity) => entity.turnCount,
+      (entity, value) => entity.copyWith(turnCount: value as int),
+    )),
+    (ZorphyDescriptorField<AgentSessionDocument, Object?>(
+      'inputTokens',
+      (entity) => entity.inputTokens,
+      (entity, value) => entity.copyWith(inputTokens: value as int),
+    )),
+    (ZorphyDescriptorField<AgentSessionDocument, Object?>(
+      'outputTokens',
+      (entity) => entity.outputTokens,
+      (entity, value) => entity.copyWith(outputTokens: value as int),
+    )),
+    (ZorphyDescriptorField<AgentSessionDocument, Object?>(
+      'cacheReadTokens',
+      (entity) => entity.cacheReadTokens,
+      (entity, value) => entity.copyWith(cacheReadTokens: value as int),
+    )),
+    (ZorphyDescriptorField<AgentSessionDocument, Object?>(
+      'contextTokens',
+      (entity) => entity.contextTokens,
+      (entity, value) => entity.copyWith(contextTokens: value as int?),
+    )),
+    (ZorphyDescriptorField<AgentSessionDocument, Object?>(
+      'totalCostUsd',
+      (entity) => entity.totalCostUsd,
+      (entity, value) => entity.copyWith(totalCostUsd: value as double),
+    )),
+    (ZorphyDescriptorField<AgentSessionDocument, Object?>(
+      'supervisorCrashCount',
+      (entity) => entity.supervisorCrashCount,
+      (entity, value) => entity.copyWith(supervisorCrashCount: value as int),
+    )),
+  ];
+
+  static final List<String> _descriptorPointers = [
+    AgentSessionDocument.sessionIdPointer,
+    AgentSessionDocument.workingDirectoryPointer,
+    AgentSessionDocument.modelIdPointer,
+    AgentSessionDocument.providerIdPointer,
+    AgentSessionDocument.runPhasePointer,
+    AgentSessionDocument.activeLeafEntryIdPointer,
+    AgentSessionDocument.turnCountPointer,
+    AgentSessionDocument.inputTokensPointer,
+    AgentSessionDocument.outputTokensPointer,
+    AgentSessionDocument.cacheReadTokensPointer,
+    AgentSessionDocument.contextTokensPointer,
+    AgentSessionDocument.totalCostUsdPointer,
+    AgentSessionDocument.supervisorCrashCountPointer,
+  ];
+
+  static final List<String> _descriptorWirePointers = [
+    AgentSessionDocument.sessionIdPointer,
+    AgentSessionDocument.workingDirectoryPointer,
+    AgentSessionDocument.modelIdPointer,
+    AgentSessionDocument.providerIdPointer,
+    AgentSessionDocument.runPhasePointer,
+    AgentSessionDocument.activeLeafEntryIdPointer,
+    AgentSessionDocument.turnCountPointer,
+    AgentSessionDocument.inputTokensPointer,
+    AgentSessionDocument.outputTokensPointer,
+    AgentSessionDocument.cacheReadTokensPointer,
+    AgentSessionDocument.contextTokensPointer,
+    AgentSessionDocument.totalCostUsdPointer,
+    AgentSessionDocument.supervisorCrashCountPointer,
+  ];
+
   String get typeName {
     return 'AgentSessionDocument';
   }
@@ -4993,9 +5609,10 @@ final class _AgentSessionDocumentDescriptor
     return null;
   }
 
-  List<Field<AgentSessionDocument, Object?>> get principalKeyFields {
+  List<ZorphyDescriptorField<AgentSessionDocument, Object?>>
+  get principalKeyFields {
     return [
-      Field<AgentSessionDocument, Object?>(
+      ZorphyDescriptorField<AgentSessionDocument, Object?>(
         'sessionId',
         (entity) => entity.sessionId,
         (entity, value) => entity.copyWith(sessionId: value as String),
@@ -5003,7 +5620,7 @@ final class _AgentSessionDocumentDescriptor
     ];
   }
 
-  Field<AgentSessionDocument, Object?> get principalKeyField {
+  ZorphyDescriptorField<AgentSessionDocument, Object?> get principalKeyField {
     return principalKeyFields.single;
   }
 
@@ -5067,69 +5684,69 @@ final class _AgentSessionDocumentDescriptor
     return BoundaryOk(c0 as String);
   }
 
-  List<Field<AgentSessionDocument, Object?>> get fields {
+  List<ZorphyDescriptorField<AgentSessionDocument, Object?>> get fields {
     return [
-      Field<AgentSessionDocument, Object?>(
+      ZorphyDescriptorField<AgentSessionDocument, Object?>(
         'sessionId',
         (entity) => entity.sessionId,
         (entity, value) => entity.copyWith(sessionId: value as String),
       ),
-      Field<AgentSessionDocument, Object?>(
+      ZorphyDescriptorField<AgentSessionDocument, Object?>(
         'workingDirectory',
         (entity) => entity.workingDirectory,
         (entity, value) => entity.copyWith(workingDirectory: value as String),
       ),
-      Field<AgentSessionDocument, Object?>(
+      ZorphyDescriptorField<AgentSessionDocument, Object?>(
         'modelId',
         (entity) => entity.modelId,
         (entity, value) => entity.copyWith(modelId: value as String),
       ),
-      Field<AgentSessionDocument, Object?>(
+      ZorphyDescriptorField<AgentSessionDocument, Object?>(
         'providerId',
         (entity) => entity.providerId,
         (entity, value) => entity.copyWith(providerId: value as String),
       ),
-      Field<AgentSessionDocument, Object?>(
+      ZorphyDescriptorField<AgentSessionDocument, Object?>(
         'runPhase',
         (entity) => entity.runPhase,
         (entity, value) => entity.copyWith(runPhase: value as AgentRunPhase),
       ),
-      Field<AgentSessionDocument, Object?>(
+      ZorphyDescriptorField<AgentSessionDocument, Object?>(
         'activeLeafEntryId',
         (entity) => entity.activeLeafEntryId,
         (entity, value) => entity.copyWith(activeLeafEntryId: value as String?),
       ),
-      Field<AgentSessionDocument, Object?>(
+      ZorphyDescriptorField<AgentSessionDocument, Object?>(
         'turnCount',
         (entity) => entity.turnCount,
         (entity, value) => entity.copyWith(turnCount: value as int),
       ),
-      Field<AgentSessionDocument, Object?>(
+      ZorphyDescriptorField<AgentSessionDocument, Object?>(
         'inputTokens',
         (entity) => entity.inputTokens,
         (entity, value) => entity.copyWith(inputTokens: value as int),
       ),
-      Field<AgentSessionDocument, Object?>(
+      ZorphyDescriptorField<AgentSessionDocument, Object?>(
         'outputTokens',
         (entity) => entity.outputTokens,
         (entity, value) => entity.copyWith(outputTokens: value as int),
       ),
-      Field<AgentSessionDocument, Object?>(
+      ZorphyDescriptorField<AgentSessionDocument, Object?>(
         'cacheReadTokens',
         (entity) => entity.cacheReadTokens,
         (entity, value) => entity.copyWith(cacheReadTokens: value as int),
       ),
-      Field<AgentSessionDocument, Object?>(
+      ZorphyDescriptorField<AgentSessionDocument, Object?>(
         'contextTokens',
         (entity) => entity.contextTokens,
         (entity, value) => entity.copyWith(contextTokens: value as int?),
       ),
-      Field<AgentSessionDocument, Object?>(
+      ZorphyDescriptorField<AgentSessionDocument, Object?>(
         'totalCostUsd',
         (entity) => entity.totalCostUsd,
         (entity, value) => entity.copyWith(totalCostUsd: value as double),
       ),
-      Field<AgentSessionDocument, Object?>(
+      ZorphyDescriptorField<AgentSessionDocument, Object?>(
         'supervisorCrashCount',
         (entity) => entity.supervisorCrashCount,
         (entity, value) => entity.copyWith(supervisorCrashCount: value as int),
@@ -5194,23 +5811,17 @@ final class _AgentSessionDocumentDescriptor
     return entity.sessionId;
   }
 
-  Field<AgentSessionDocument, Object?>? fieldByPath(String jsonPointer) {
-    final name = jsonPointer.startsWith('/')
-        ? jsonPointer.substring(1)
-        : jsonPointer;
-    for (final field in fields) {
-      if (field.name == name) return field;
-    }
-    return null;
+  ZorphyDescriptorField<AgentSessionDocument, Object?>? fieldByPath(
+    String jsonPointer,
+  ) {
+    return _descriptorByPointer(jsonPointer);
   }
 
   Set<String> conflictingPaths(
     ZorphyPatch<AgentSessionDocument> a,
     ZorphyPatch<AgentSessionDocument> b,
   ) {
-    final mine = a.toWire().keys.toSet();
-    final theirs = b.toWire().keys.toSet();
-    return <String>{for (final key in mine.intersection(theirs)) '/$key'};
+    return a.conflictingPaths(b);
   }
 
   ZorphyPatch<AgentSessionDocument> composePatches(
@@ -5218,6 +5829,23 @@ final class _AgentSessionDocumentDescriptor
     ZorphyPatch<AgentSessionDocument> next,
   ) {
     return base.compose(next);
+  }
+
+  static ZorphyDescriptorField<AgentSessionDocument, Object?>?
+  _descriptorByPointer(String pointer) {
+    final trimmed = pointer.startsWith('/') ? pointer.substring(1) : pointer;
+    final tokens = trimmed
+        .split('/')
+        .map((t) => t.replaceAll('~1', '/').replaceAll('~0', '~'))
+        .toList();
+    final canonical = '/${tokens.join('/')}';
+    for (var i = 0; i < _descriptorAllFields.length; i++) {
+      if (_descriptorPointers[i] == canonical ||
+          _descriptorWirePointers[i] == canonical) {
+        return _descriptorAllFields[i];
+      }
+    }
+    return null;
   }
 }
 
@@ -5635,56 +6263,107 @@ extension AgentRunPhaseFailedMorphing on AgentRunPhaseFailed {
 final class AgentRunPhaseWireCodecs {
   AgentRunPhaseWireCodecs._();
 
-  static final ZorphyWireCodecTable<AgentRunPhase> table =
-      ZorphyWireCodecTable<AgentRunPhase>(<ZorphyWireCodecEntry<AgentRunPhase>>[
-        ZorphyWireCodecEntry<AgentRunPhase>(
-          typeName: 'agent_run_phase_idle',
-          matches: (Object? value) => value is AgentRunPhaseIdle,
-          encode: (AgentRunPhase value) => value.toWire(),
-          decode: (Map<String, Object?> wire) =>
-              AgentRunPhaseIdle.fromWire(wire).valueOrNull,
-        ),
-        ZorphyWireCodecEntry<AgentRunPhase>(
-          typeName: 'agent_run_phase_thinking',
-          matches: (Object? value) => value is AgentRunPhaseThinking,
-          encode: (AgentRunPhase value) => value.toWire(),
-          decode: (Map<String, Object?> wire) =>
-              AgentRunPhaseThinking.fromWire(wire).valueOrNull,
-        ),
-        ZorphyWireCodecEntry<AgentRunPhase>(
-          typeName: 'agent_run_phase_streaming',
-          matches: (Object? value) => value is AgentRunPhaseStreaming,
-          encode: (AgentRunPhase value) => value.toWire(),
-          decode: (Map<String, Object?> wire) =>
-              AgentRunPhaseStreaming.fromWire(wire).valueOrNull,
-        ),
-        ZorphyWireCodecEntry<AgentRunPhase>(
-          typeName: 'agent_run_phase_executing_tool',
-          matches: (Object? value) => value is AgentRunPhaseExecutingTool,
-          encode: (AgentRunPhase value) => value.toWire(),
-          decode: (Map<String, Object?> wire) =>
-              AgentRunPhaseExecutingTool.fromWire(wire).valueOrNull,
-        ),
-        ZorphyWireCodecEntry<AgentRunPhase>(
-          typeName: 'agent_run_phase_awaiting_approval',
-          matches: (Object? value) => value is AgentRunPhaseAwaitingApproval,
-          encode: (AgentRunPhase value) => value.toWire(),
-          decode: (Map<String, Object?> wire) =>
-              AgentRunPhaseAwaitingApproval.fromWire(wire).valueOrNull,
-        ),
-        ZorphyWireCodecEntry<AgentRunPhase>(
-          typeName: 'agent_run_phase_compacting',
-          matches: (Object? value) => value is AgentRunPhaseCompacting,
-          encode: (AgentRunPhase value) => value.toWire(),
-          decode: (Map<String, Object?> wire) =>
-              AgentRunPhaseCompacting.fromWire(wire).valueOrNull,
-        ),
-        ZorphyWireCodecEntry<AgentRunPhase>(
-          typeName: 'agent_run_phase_failed',
-          matches: (Object? value) => value is AgentRunPhaseFailed,
-          encode: (AgentRunPhase value) => value.toWire(),
-          decode: (Map<String, Object?> wire) =>
-              AgentRunPhaseFailed.fromWire(wire).valueOrNull,
-        ),
-      ]);
+  static final ZorphyWireCodecTable<AgentRunPhase>
+  table = ZorphyWireCodecTable<AgentRunPhase>(<
+    ZorphyWireCodecEntry<AgentRunPhase>
+  >[
+    ZorphyWireCodecEntry<AgentRunPhase>(
+      typeName: 'agent_run_phase_idle',
+      matches: (Object? value) => value is AgentRunPhaseIdle,
+      encode: (AgentRunPhase value) => value.toWire(),
+      decode: (Map<String, Object?> wire) =>
+          AgentRunPhaseIdle.fromWire(wire).valueOrNull,
+      decodeResult:
+          (Map<String, Object?> wire, {ZorphyWireMode? mode, int? maxDepth}) =>
+              AgentRunPhaseIdle.fromWire(
+                wire,
+                mode: mode ?? ZorphyWireMode.tolerant,
+                maxDepth: maxDepth ?? 64,
+              ),
+    ),
+    ZorphyWireCodecEntry<AgentRunPhase>(
+      typeName: 'agent_run_phase_thinking',
+      matches: (Object? value) => value is AgentRunPhaseThinking,
+      encode: (AgentRunPhase value) => value.toWire(),
+      decode: (Map<String, Object?> wire) =>
+          AgentRunPhaseThinking.fromWire(wire).valueOrNull,
+      decodeResult:
+          (Map<String, Object?> wire, {ZorphyWireMode? mode, int? maxDepth}) =>
+              AgentRunPhaseThinking.fromWire(
+                wire,
+                mode: mode ?? ZorphyWireMode.tolerant,
+                maxDepth: maxDepth ?? 64,
+              ),
+    ),
+    ZorphyWireCodecEntry<AgentRunPhase>(
+      typeName: 'agent_run_phase_streaming',
+      matches: (Object? value) => value is AgentRunPhaseStreaming,
+      encode: (AgentRunPhase value) => value.toWire(),
+      decode: (Map<String, Object?> wire) =>
+          AgentRunPhaseStreaming.fromWire(wire).valueOrNull,
+      decodeResult:
+          (Map<String, Object?> wire, {ZorphyWireMode? mode, int? maxDepth}) =>
+              AgentRunPhaseStreaming.fromWire(
+                wire,
+                mode: mode ?? ZorphyWireMode.tolerant,
+                maxDepth: maxDepth ?? 64,
+              ),
+    ),
+    ZorphyWireCodecEntry<AgentRunPhase>(
+      typeName: 'agent_run_phase_executing_tool',
+      matches: (Object? value) => value is AgentRunPhaseExecutingTool,
+      encode: (AgentRunPhase value) => value.toWire(),
+      decode: (Map<String, Object?> wire) =>
+          AgentRunPhaseExecutingTool.fromWire(wire).valueOrNull,
+      decodeResult:
+          (Map<String, Object?> wire, {ZorphyWireMode? mode, int? maxDepth}) =>
+              AgentRunPhaseExecutingTool.fromWire(
+                wire,
+                mode: mode ?? ZorphyWireMode.tolerant,
+                maxDepth: maxDepth ?? 64,
+              ),
+    ),
+    ZorphyWireCodecEntry<AgentRunPhase>(
+      typeName: 'agent_run_phase_awaiting_approval',
+      matches: (Object? value) => value is AgentRunPhaseAwaitingApproval,
+      encode: (AgentRunPhase value) => value.toWire(),
+      decode: (Map<String, Object?> wire) =>
+          AgentRunPhaseAwaitingApproval.fromWire(wire).valueOrNull,
+      decodeResult:
+          (Map<String, Object?> wire, {ZorphyWireMode? mode, int? maxDepth}) =>
+              AgentRunPhaseAwaitingApproval.fromWire(
+                wire,
+                mode: mode ?? ZorphyWireMode.tolerant,
+                maxDepth: maxDepth ?? 64,
+              ),
+    ),
+    ZorphyWireCodecEntry<AgentRunPhase>(
+      typeName: 'agent_run_phase_compacting',
+      matches: (Object? value) => value is AgentRunPhaseCompacting,
+      encode: (AgentRunPhase value) => value.toWire(),
+      decode: (Map<String, Object?> wire) =>
+          AgentRunPhaseCompacting.fromWire(wire).valueOrNull,
+      decodeResult:
+          (Map<String, Object?> wire, {ZorphyWireMode? mode, int? maxDepth}) =>
+              AgentRunPhaseCompacting.fromWire(
+                wire,
+                mode: mode ?? ZorphyWireMode.tolerant,
+                maxDepth: maxDepth ?? 64,
+              ),
+    ),
+    ZorphyWireCodecEntry<AgentRunPhase>(
+      typeName: 'agent_run_phase_failed',
+      matches: (Object? value) => value is AgentRunPhaseFailed,
+      encode: (AgentRunPhase value) => value.toWire(),
+      decode: (Map<String, Object?> wire) =>
+          AgentRunPhaseFailed.fromWire(wire).valueOrNull,
+      decodeResult:
+          (Map<String, Object?> wire, {ZorphyWireMode? mode, int? maxDepth}) =>
+              AgentRunPhaseFailed.fromWire(
+                wire,
+                mode: mode ?? ZorphyWireMode.tolerant,
+                maxDepth: maxDepth ?? 64,
+              ),
+    ),
+  ]);
 }

@@ -382,13 +382,13 @@ void main() {
       );
       expect(
         pubspec,
-        contains(RegExp(r'^\s+zorphy_annotation:\s+\^3\.', multiLine: true)),
+        contains(RegExp(r'^\s+zorphy_annotation:\s+\^5\.', multiLine: true)),
       );
       // Build-time only: the runtime imports zorphy_annotation alone
       // (issue #278).
       expect(
         pubspec,
-        contains(RegExp(r'^\s+zorphy:\s+\^3\.', multiLine: true)),
+        contains(RegExp(r'^\s+zorphy:\s+\^5\.', multiLine: true)),
       );
       expect(pubspec, isNot(contains('zuraffa_browser_core')));
       expect(pubspec, isNot(contains('pub.zuzu.dev')));

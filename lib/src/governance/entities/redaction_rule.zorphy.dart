@@ -233,6 +233,26 @@ class RedactionRuleMockData {
   }
 }
 
+class RedactionRuleWireFixtures {
+  RedactionRuleWireFixtures._();
+
+  static Map<String, Object?> validMap({int seed = 0}) {
+    return RedactionRuleMockData.single(seed: seed).toWire();
+  }
+
+  static List<Map<String, Object?>> corruptMaps() {
+    final base = validMap();
+    final maps = <Map<String, Object?>>[];
+    maps.add(Map<String, Object?>.of(base)..remove('name'));
+    maps.add(Map<String, Object?>.of(base)..['name'] = 12345);
+    maps.add(Map<String, Object?>.of(base)..remove('pattern'));
+    maps.add(Map<String, Object?>.of(base)..['pattern'] = 12345);
+    maps.add(Map<String, Object?>.of(base)..remove('replacement'));
+    maps.add(Map<String, Object?>.of(base)..['replacement'] = 12345);
+    return maps;
+  }
+}
+
 String _boundaryDescribe(Object? value) {
   if (value == null) {
     return 'null';
@@ -363,23 +383,54 @@ final class _RedactionRuleDescriptor
     implements ZorphyValueDescriptor<RedactionRule> {
   const _RedactionRuleDescriptor._();
 
+  static final List<ZorphyDescriptorField<RedactionRule, Object?>>
+  _descriptorAllFields = [
+    (ZorphyDescriptorField<RedactionRule, Object?>(
+      'name',
+      (entity) => entity.name,
+      (entity, value) => entity.copyWith(name: value as String),
+    )),
+    (ZorphyDescriptorField<RedactionRule, Object?>(
+      'pattern',
+      (entity) => entity.pattern,
+      (entity, value) => entity.copyWith(pattern: value as String),
+    )),
+    (ZorphyDescriptorField<RedactionRule, Object?>(
+      'replacement',
+      (entity) => entity.replacement,
+      (entity, value) => entity.copyWith(replacement: value as String),
+    )),
+  ];
+
+  static final List<String> _descriptorPointers = [
+    RedactionRule.namePointer,
+    RedactionRule.patternPointer,
+    RedactionRule.replacementPointer,
+  ];
+
+  static final List<String> _descriptorWirePointers = [
+    RedactionRule.namePointer,
+    RedactionRule.patternPointer,
+    RedactionRule.replacementPointer,
+  ];
+
   String get typeName {
     return 'RedactionRule';
   }
 
-  List<Field<RedactionRule, Object?>> get fields {
+  List<ZorphyDescriptorField<RedactionRule, Object?>> get fields {
     return [
-      Field<RedactionRule, Object?>(
+      ZorphyDescriptorField<RedactionRule, Object?>(
         'name',
         (entity) => entity.name,
         (entity, value) => entity.copyWith(name: value as String),
       ),
-      Field<RedactionRule, Object?>(
+      ZorphyDescriptorField<RedactionRule, Object?>(
         'pattern',
         (entity) => entity.pattern,
         (entity, value) => entity.copyWith(pattern: value as String),
       ),
-      Field<RedactionRule, Object?>(
+      ZorphyDescriptorField<RedactionRule, Object?>(
         'replacement',
         (entity) => entity.replacement,
         (entity, value) => entity.copyWith(replacement: value as String),
@@ -398,12 +449,26 @@ final class _RedactionRuleDescriptor
     return RedactionRule.fromWire(raw, mode: mode);
   }
 
-  Field<RedactionRule, Object?>? fieldByPath(String jsonPointer) {
-    final name = jsonPointer.startsWith('/')
-        ? jsonPointer.substring(1)
-        : jsonPointer;
-    for (final field in fields) {
-      if (field.name == name) return field;
+  ZorphyDescriptorField<RedactionRule, Object?>? fieldByPath(
+    String jsonPointer,
+  ) {
+    return _descriptorByPointer(jsonPointer);
+  }
+
+  static ZorphyDescriptorField<RedactionRule, Object?>? _descriptorByPointer(
+    String pointer,
+  ) {
+    final trimmed = pointer.startsWith('/') ? pointer.substring(1) : pointer;
+    final tokens = trimmed
+        .split('/')
+        .map((t) => t.replaceAll('~1', '/').replaceAll('~0', '~'))
+        .toList();
+    final canonical = '/${tokens.join('/')}';
+    for (var i = 0; i < _descriptorAllFields.length; i++) {
+      if (_descriptorPointers[i] == canonical ||
+          _descriptorWirePointers[i] == canonical) {
+        return _descriptorAllFields[i];
+      }
     }
     return null;
   }

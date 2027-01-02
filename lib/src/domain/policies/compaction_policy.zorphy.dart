@@ -6,6 +6,9 @@ sealed class CompactionPolicy
     implements ZorphyUnionBase, ZorphyBoundedWireEncodable {
   const CompactionPolicy();
 
+  static const ZorphyValueDescriptor<CompactionPolicy> descriptor =
+      _CompactionPolicyDescriptor._();
+
   static const String maxInputTokensPointer = '/maxInputTokens';
 
   static const String keepRecentTurnsPointer = '/keepRecentTurns';
@@ -663,6 +666,36 @@ class CompactionPolicyMockData {
   }
 }
 
+class CompactionPolicyWireFixtures {
+  CompactionPolicyWireFixtures._();
+
+  static Map<String, Object?> validMap({int seed = 0}) {
+    return CompactionPolicyMockData.single(seed: seed).toWire();
+  }
+
+  static List<Map<String, Object?>> corruptMaps() {
+    final base = validMap();
+    final maps = <Map<String, Object?>>[];
+    maps.add(
+      Map<String, Object?>.of(base)..remove('policy'),
+    ); // missing discriminator
+    maps.add(
+      Map<String, Object?>.of(base)..['policy'] = '__unknown_discriminator__',
+    ); // unknown discriminator
+    final base1 = validMap(seed: 1);
+    maps.add(Map<String, Object?>.of(base1)..remove('maxInputTokens'));
+    maps.add(Map<String, Object?>.of(base1)..['maxInputTokens'] = 'not-an-int');
+    maps.add(Map<String, Object?>.of(base1)..remove('keepRecentTurns'));
+    maps.add(
+      Map<String, Object?>.of(base1)..['keepRecentTurns'] = 'not-an-int',
+    );
+    final base2 = validMap(seed: 2);
+    maps.add(Map<String, Object?>.of(base2)..remove('targetTokens'));
+    maps.add(Map<String, Object?>.of(base2)..['targetTokens'] = 'not-an-int');
+    return maps;
+  }
+}
+
 class CompactionDisabledMockData {
   CompactionDisabledMockData._();
 
@@ -683,6 +716,19 @@ class CompactionDisabledMockData {
       count,
       (index) => single(seed: index),
     );
+  }
+}
+
+class CompactionDisabledWireFixtures {
+  CompactionDisabledWireFixtures._();
+
+  static Map<String, Object?> validMap({int seed = 0}) {
+    return CompactionDisabledMockData.single(seed: seed).toWire();
+  }
+
+  static List<Map<String, Object?>> corruptMaps() {
+    final maps = <Map<String, Object?>>[];
+    return maps;
   }
 }
 
@@ -712,6 +758,24 @@ class CompactionThresholdMockData {
   }
 }
 
+class CompactionThresholdWireFixtures {
+  CompactionThresholdWireFixtures._();
+
+  static Map<String, Object?> validMap({int seed = 0}) {
+    return CompactionThresholdMockData.single(seed: seed).toWire();
+  }
+
+  static List<Map<String, Object?>> corruptMaps() {
+    final base = validMap();
+    final maps = <Map<String, Object?>>[];
+    maps.add(Map<String, Object?>.of(base)..remove('maxInputTokens'));
+    maps.add(Map<String, Object?>.of(base)..['maxInputTokens'] = 'not-an-int');
+    maps.add(Map<String, Object?>.of(base)..remove('keepRecentTurns'));
+    maps.add(Map<String, Object?>.of(base)..['keepRecentTurns'] = 'not-an-int');
+    return maps;
+  }
+}
+
 class CompactionSummarizeMockData {
   CompactionSummarizeMockData._();
 
@@ -732,6 +796,22 @@ class CompactionSummarizeMockData {
       count,
       (index) => single(seed: index),
     );
+  }
+}
+
+class CompactionSummarizeWireFixtures {
+  CompactionSummarizeWireFixtures._();
+
+  static Map<String, Object?> validMap({int seed = 0}) {
+    return CompactionSummarizeMockData.single(seed: seed).toWire();
+  }
+
+  static List<Map<String, Object?>> corruptMaps() {
+    final base = validMap();
+    final maps = <Map<String, Object?>>[];
+    maps.add(Map<String, Object?>.of(base)..remove('targetTokens'));
+    maps.add(Map<String, Object?>.of(base)..['targetTokens'] = 'not-an-int');
+    return maps;
   }
 }
 
@@ -897,11 +977,18 @@ final class _CompactionDisabledDescriptor
     implements ZorphyValueDescriptor<CompactionDisabled> {
   const _CompactionDisabledDescriptor._();
 
+  static final List<ZorphyDescriptorField<CompactionDisabled, Object?>>
+  _descriptorAllFields = [];
+
+  static final List<String> _descriptorPointers = [];
+
+  static final List<String> _descriptorWirePointers = [];
+
   String get typeName {
     return 'CompactionDisabled';
   }
 
-  List<Field<CompactionDisabled, Object?>> get fields {
+  List<ZorphyDescriptorField<CompactionDisabled, Object?>> get fields {
     return [];
   }
 
@@ -916,12 +1003,25 @@ final class _CompactionDisabledDescriptor
     return CompactionDisabled.fromWire(raw, mode: mode);
   }
 
-  Field<CompactionDisabled, Object?>? fieldByPath(String jsonPointer) {
-    final name = jsonPointer.startsWith('/')
-        ? jsonPointer.substring(1)
-        : jsonPointer;
-    for (final field in fields) {
-      if (field.name == name) return field;
+  ZorphyDescriptorField<CompactionDisabled, Object?>? fieldByPath(
+    String jsonPointer,
+  ) {
+    return _descriptorByPointer(jsonPointer);
+  }
+
+  static ZorphyDescriptorField<CompactionDisabled, Object?>?
+  _descriptorByPointer(String pointer) {
+    final trimmed = pointer.startsWith('/') ? pointer.substring(1) : pointer;
+    final tokens = trimmed
+        .split('/')
+        .map((t) => t.replaceAll('~1', '/').replaceAll('~0', '~'))
+        .toList();
+    final canonical = '/${tokens.join('/')}';
+    for (var i = 0; i < _descriptorAllFields.length; i++) {
+      if (_descriptorPointers[i] == canonical ||
+          _descriptorWirePointers[i] == canonical) {
+        return _descriptorAllFields[i];
+      }
     }
     return null;
   }
@@ -932,18 +1032,42 @@ final class _CompactionThresholdDescriptor
     implements ZorphyValueDescriptor<CompactionThreshold> {
   const _CompactionThresholdDescriptor._();
 
+  static final List<ZorphyDescriptorField<CompactionThreshold, Object?>>
+  _descriptorAllFields = [
+    (ZorphyDescriptorField<CompactionThreshold, Object?>(
+      'maxInputTokens',
+      (entity) => entity.maxInputTokens,
+      (entity, value) => entity.copyWith(maxInputTokens: value as int),
+    )),
+    (ZorphyDescriptorField<CompactionThreshold, Object?>(
+      'keepRecentTurns',
+      (entity) => entity.keepRecentTurns,
+      (entity, value) => entity.copyWith(keepRecentTurns: value as int),
+    )),
+  ];
+
+  static final List<String> _descriptorPointers = [
+    CompactionThreshold.maxInputTokensPointer,
+    CompactionThreshold.keepRecentTurnsPointer,
+  ];
+
+  static final List<String> _descriptorWirePointers = [
+    CompactionThreshold.maxInputTokensPointer,
+    CompactionThreshold.keepRecentTurnsPointer,
+  ];
+
   String get typeName {
     return 'CompactionThreshold';
   }
 
-  List<Field<CompactionThreshold, Object?>> get fields {
+  List<ZorphyDescriptorField<CompactionThreshold, Object?>> get fields {
     return [
-      Field<CompactionThreshold, Object?>(
+      ZorphyDescriptorField<CompactionThreshold, Object?>(
         'maxInputTokens',
         (entity) => entity.maxInputTokens,
         (entity, value) => entity.copyWith(maxInputTokens: value as int),
       ),
-      Field<CompactionThreshold, Object?>(
+      ZorphyDescriptorField<CompactionThreshold, Object?>(
         'keepRecentTurns',
         (entity) => entity.keepRecentTurns,
         (entity, value) => entity.copyWith(keepRecentTurns: value as int),
@@ -962,12 +1086,25 @@ final class _CompactionThresholdDescriptor
     return CompactionThreshold.fromWire(raw, mode: mode);
   }
 
-  Field<CompactionThreshold, Object?>? fieldByPath(String jsonPointer) {
-    final name = jsonPointer.startsWith('/')
-        ? jsonPointer.substring(1)
-        : jsonPointer;
-    for (final field in fields) {
-      if (field.name == name) return field;
+  ZorphyDescriptorField<CompactionThreshold, Object?>? fieldByPath(
+    String jsonPointer,
+  ) {
+    return _descriptorByPointer(jsonPointer);
+  }
+
+  static ZorphyDescriptorField<CompactionThreshold, Object?>?
+  _descriptorByPointer(String pointer) {
+    final trimmed = pointer.startsWith('/') ? pointer.substring(1) : pointer;
+    final tokens = trimmed
+        .split('/')
+        .map((t) => t.replaceAll('~1', '/').replaceAll('~0', '~'))
+        .toList();
+    final canonical = '/${tokens.join('/')}';
+    for (var i = 0; i < _descriptorAllFields.length; i++) {
+      if (_descriptorPointers[i] == canonical ||
+          _descriptorWirePointers[i] == canonical) {
+        return _descriptorAllFields[i];
+      }
     }
     return null;
   }
@@ -978,13 +1115,30 @@ final class _CompactionSummarizeDescriptor
     implements ZorphyValueDescriptor<CompactionSummarize> {
   const _CompactionSummarizeDescriptor._();
 
+  static final List<ZorphyDescriptorField<CompactionSummarize, Object?>>
+  _descriptorAllFields = [
+    (ZorphyDescriptorField<CompactionSummarize, Object?>(
+      'targetTokens',
+      (entity) => entity.targetTokens,
+      (entity, value) => entity.copyWith(targetTokens: value as int),
+    )),
+  ];
+
+  static final List<String> _descriptorPointers = [
+    CompactionSummarize.targetTokensPointer,
+  ];
+
+  static final List<String> _descriptorWirePointers = [
+    CompactionSummarize.targetTokensPointer,
+  ];
+
   String get typeName {
     return 'CompactionSummarize';
   }
 
-  List<Field<CompactionSummarize, Object?>> get fields {
+  List<ZorphyDescriptorField<CompactionSummarize, Object?>> get fields {
     return [
-      Field<CompactionSummarize, Object?>(
+      ZorphyDescriptorField<CompactionSummarize, Object?>(
         'targetTokens',
         (entity) => entity.targetTokens,
         (entity, value) => entity.copyWith(targetTokens: value as int),
@@ -1003,12 +1157,81 @@ final class _CompactionSummarizeDescriptor
     return CompactionSummarize.fromWire(raw, mode: mode);
   }
 
-  Field<CompactionSummarize, Object?>? fieldByPath(String jsonPointer) {
-    final name = jsonPointer.startsWith('/')
-        ? jsonPointer.substring(1)
-        : jsonPointer;
-    for (final field in fields) {
-      if (field.name == name) return field;
+  ZorphyDescriptorField<CompactionSummarize, Object?>? fieldByPath(
+    String jsonPointer,
+  ) {
+    return _descriptorByPointer(jsonPointer);
+  }
+
+  static ZorphyDescriptorField<CompactionSummarize, Object?>?
+  _descriptorByPointer(String pointer) {
+    final trimmed = pointer.startsWith('/') ? pointer.substring(1) : pointer;
+    final tokens = trimmed
+        .split('/')
+        .map((t) => t.replaceAll('~1', '/').replaceAll('~0', '~'))
+        .toList();
+    final canonical = '/${tokens.join('/')}';
+    for (var i = 0; i < _descriptorAllFields.length; i++) {
+      if (_descriptorPointers[i] == canonical ||
+          _descriptorWirePointers[i] == canonical) {
+        return _descriptorAllFields[i];
+      }
+    }
+    return null;
+  }
+}
+
+/// The reflection-free value descriptor for [CompactionPolicy] (arrrrny/zorphy#1167).
+final class _CompactionPolicyDescriptor
+    implements ZorphyValueDescriptor<CompactionPolicy> {
+  const _CompactionPolicyDescriptor._();
+
+  static final List<ZorphyDescriptorField<CompactionPolicy, Object?>>
+  _descriptorAllFields = [];
+
+  static final List<String> _descriptorPointers = [];
+
+  static final List<String> _descriptorWirePointers = [];
+
+  String get typeName {
+    return 'CompactionPolicy';
+  }
+
+  List<ZorphyDescriptorField<CompactionPolicy, Object?>> get fields {
+    return [];
+  }
+
+  Map<String, Object?> toWire(CompactionPolicy entity) {
+    return entity.toWire();
+  }
+
+  ZorphyBoundaryResult<CompactionPolicy> fromWire(
+    Map<String, Object?> raw, {
+    ZorphyWireMode mode = ZorphyWireMode.tolerant,
+  }) {
+    return CompactionPolicy.fromWire(raw, mode: mode);
+  }
+
+  ZorphyDescriptorField<CompactionPolicy, Object?>? fieldByPath(
+    String jsonPointer,
+  ) {
+    return _descriptorByPointer(jsonPointer);
+  }
+
+  static ZorphyDescriptorField<CompactionPolicy, Object?>? _descriptorByPointer(
+    String pointer,
+  ) {
+    final trimmed = pointer.startsWith('/') ? pointer.substring(1) : pointer;
+    final tokens = trimmed
+        .split('/')
+        .map((t) => t.replaceAll('~1', '/').replaceAll('~0', '~'))
+        .toList();
+    final canonical = '/${tokens.join('/')}';
+    for (var i = 0; i < _descriptorAllFields.length; i++) {
+      if (_descriptorPointers[i] == canonical ||
+          _descriptorWirePointers[i] == canonical) {
+        return _descriptorAllFields[i];
+      }
     }
     return null;
   }
@@ -1104,6 +1327,16 @@ final class CompactionPolicyWireCodecs {
             encode: (CompactionPolicy value) => value.toWire(),
             decode: (Map<String, Object?> wire) =>
                 CompactionDisabled.fromWire(wire).valueOrNull,
+            decodeResult:
+                (
+                  Map<String, Object?> wire, {
+                  ZorphyWireMode? mode,
+                  int? maxDepth,
+                }) => CompactionDisabled.fromWire(
+                  wire,
+                  mode: mode ?? ZorphyWireMode.tolerant,
+                  maxDepth: maxDepth ?? 64,
+                ),
           ),
           ZorphyWireCodecEntry<CompactionPolicy>(
             typeName: 'compaction_threshold',
@@ -1111,6 +1344,16 @@ final class CompactionPolicyWireCodecs {
             encode: (CompactionPolicy value) => value.toWire(),
             decode: (Map<String, Object?> wire) =>
                 CompactionThreshold.fromWire(wire).valueOrNull,
+            decodeResult:
+                (
+                  Map<String, Object?> wire, {
+                  ZorphyWireMode? mode,
+                  int? maxDepth,
+                }) => CompactionThreshold.fromWire(
+                  wire,
+                  mode: mode ?? ZorphyWireMode.tolerant,
+                  maxDepth: maxDepth ?? 64,
+                ),
           ),
           ZorphyWireCodecEntry<CompactionPolicy>(
             typeName: 'compaction_summarize',
@@ -1118,6 +1361,16 @@ final class CompactionPolicyWireCodecs {
             encode: (CompactionPolicy value) => value.toWire(),
             decode: (Map<String, Object?> wire) =>
                 CompactionSummarize.fromWire(wire).valueOrNull,
+            decodeResult:
+                (
+                  Map<String, Object?> wire, {
+                  ZorphyWireMode? mode,
+                  int? maxDepth,
+                }) => CompactionSummarize.fromWire(
+                  wire,
+                  mode: mode ?? ZorphyWireMode.tolerant,
+                  maxDepth: maxDepth ?? 64,
+                ),
           ),
         ],
       );

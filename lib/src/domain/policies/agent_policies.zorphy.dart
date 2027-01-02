@@ -6,6 +6,9 @@ sealed class ToolApprovalPolicy
     implements ZorphyUnionBase, ZorphyBoundedWireEncodable {
   const ToolApprovalPolicy();
 
+  static const ZorphyValueDescriptor<ToolApprovalPolicy> descriptor =
+      _ToolApprovalPolicyDescriptor._();
+
   static const String toolNamesPointer = '/toolNames';
 
   static const String reasonPointer = '/reason';
@@ -625,6 +628,32 @@ class ToolApprovalPolicyMockData {
   }
 }
 
+class ToolApprovalPolicyWireFixtures {
+  ToolApprovalPolicyWireFixtures._();
+
+  static Map<String, Object?> validMap({int seed = 0}) {
+    return ToolApprovalPolicyMockData.single(seed: seed).toWire();
+  }
+
+  static List<Map<String, Object?>> corruptMaps() {
+    final base = validMap();
+    final maps = <Map<String, Object?>>[];
+    maps.add(
+      Map<String, Object?>.of(base)..remove('policy'),
+    ); // missing discriminator
+    maps.add(
+      Map<String, Object?>.of(base)..['policy'] = '__unknown_discriminator__',
+    ); // unknown discriminator
+    final base1 = validMap(seed: 1);
+    maps.add(Map<String, Object?>.of(base1)..remove('toolNames'));
+    maps.add(Map<String, Object?>.of(base1)..['toolNames'] = 'not-a-list');
+    final base2 = validMap(seed: 2);
+    maps.add(Map<String, Object?>.of(base2)..remove('reason'));
+    maps.add(Map<String, Object?>.of(base2)..['reason'] = 12345);
+    return maps;
+  }
+}
+
 class ToolApprovalAutoMockData {
   ToolApprovalAutoMockData._();
 
@@ -645,6 +674,19 @@ class ToolApprovalAutoMockData {
       count,
       (index) => single(seed: index),
     );
+  }
+}
+
+class ToolApprovalAutoWireFixtures {
+  ToolApprovalAutoWireFixtures._();
+
+  static Map<String, Object?> validMap({int seed = 0}) {
+    return ToolApprovalAutoMockData.single(seed: seed).toWire();
+  }
+
+  static List<Map<String, Object?>> corruptMaps() {
+    final maps = <Map<String, Object?>>[];
+    return maps;
   }
 }
 
@@ -671,6 +713,22 @@ class ToolApprovalAskMockData {
   }
 }
 
+class ToolApprovalAskWireFixtures {
+  ToolApprovalAskWireFixtures._();
+
+  static Map<String, Object?> validMap({int seed = 0}) {
+    return ToolApprovalAskMockData.single(seed: seed).toWire();
+  }
+
+  static List<Map<String, Object?>> corruptMaps() {
+    final base = validMap();
+    final maps = <Map<String, Object?>>[];
+    maps.add(Map<String, Object?>.of(base)..remove('toolNames'));
+    maps.add(Map<String, Object?>.of(base)..['toolNames'] = 'not-a-list');
+    return maps;
+  }
+}
+
 class ToolApprovalDenyMockData {
   ToolApprovalDenyMockData._();
 
@@ -691,6 +749,22 @@ class ToolApprovalDenyMockData {
       count,
       (index) => single(seed: index),
     );
+  }
+}
+
+class ToolApprovalDenyWireFixtures {
+  ToolApprovalDenyWireFixtures._();
+
+  static Map<String, Object?> validMap({int seed = 0}) {
+    return ToolApprovalDenyMockData.single(seed: seed).toWire();
+  }
+
+  static List<Map<String, Object?>> corruptMaps() {
+    final base = validMap();
+    final maps = <Map<String, Object?>>[];
+    maps.add(Map<String, Object?>.of(base)..remove('reason'));
+    maps.add(Map<String, Object?>.of(base)..['reason'] = 12345);
+    return maps;
   }
 }
 
@@ -839,11 +913,18 @@ final class _ToolApprovalAutoDescriptor
     implements ZorphyValueDescriptor<ToolApprovalAuto> {
   const _ToolApprovalAutoDescriptor._();
 
+  static final List<ZorphyDescriptorField<ToolApprovalAuto, Object?>>
+  _descriptorAllFields = [];
+
+  static final List<String> _descriptorPointers = [];
+
+  static final List<String> _descriptorWirePointers = [];
+
   String get typeName {
     return 'ToolApprovalAuto';
   }
 
-  List<Field<ToolApprovalAuto, Object?>> get fields {
+  List<ZorphyDescriptorField<ToolApprovalAuto, Object?>> get fields {
     return [];
   }
 
@@ -858,12 +939,26 @@ final class _ToolApprovalAutoDescriptor
     return ToolApprovalAuto.fromWire(raw, mode: mode);
   }
 
-  Field<ToolApprovalAuto, Object?>? fieldByPath(String jsonPointer) {
-    final name = jsonPointer.startsWith('/')
-        ? jsonPointer.substring(1)
-        : jsonPointer;
-    for (final field in fields) {
-      if (field.name == name) return field;
+  ZorphyDescriptorField<ToolApprovalAuto, Object?>? fieldByPath(
+    String jsonPointer,
+  ) {
+    return _descriptorByPointer(jsonPointer);
+  }
+
+  static ZorphyDescriptorField<ToolApprovalAuto, Object?>? _descriptorByPointer(
+    String pointer,
+  ) {
+    final trimmed = pointer.startsWith('/') ? pointer.substring(1) : pointer;
+    final tokens = trimmed
+        .split('/')
+        .map((t) => t.replaceAll('~1', '/').replaceAll('~0', '~'))
+        .toList();
+    final canonical = '/${tokens.join('/')}';
+    for (var i = 0; i < _descriptorAllFields.length; i++) {
+      if (_descriptorPointers[i] == canonical ||
+          _descriptorWirePointers[i] == canonical) {
+        return _descriptorAllFields[i];
+      }
     }
     return null;
   }
@@ -874,13 +969,30 @@ final class _ToolApprovalAskDescriptor
     implements ZorphyValueDescriptor<ToolApprovalAsk> {
   const _ToolApprovalAskDescriptor._();
 
+  static final List<ZorphyDescriptorField<ToolApprovalAsk, Object?>>
+  _descriptorAllFields = [
+    (ZorphyDescriptorField<ToolApprovalAsk, Object?>(
+      'toolNames',
+      (entity) => entity.toolNames,
+      (entity, value) => entity.copyWith(toolNames: value as List<String>),
+    )),
+  ];
+
+  static final List<String> _descriptorPointers = [
+    ToolApprovalAsk.toolNamesPointer,
+  ];
+
+  static final List<String> _descriptorWirePointers = [
+    ToolApprovalAsk.toolNamesPointer,
+  ];
+
   String get typeName {
     return 'ToolApprovalAsk';
   }
 
-  List<Field<ToolApprovalAsk, Object?>> get fields {
+  List<ZorphyDescriptorField<ToolApprovalAsk, Object?>> get fields {
     return [
-      Field<ToolApprovalAsk, Object?>(
+      ZorphyDescriptorField<ToolApprovalAsk, Object?>(
         'toolNames',
         (entity) => entity.toolNames,
         (entity, value) => entity.copyWith(toolNames: value as List<String>),
@@ -899,12 +1011,26 @@ final class _ToolApprovalAskDescriptor
     return ToolApprovalAsk.fromWire(raw, mode: mode);
   }
 
-  Field<ToolApprovalAsk, Object?>? fieldByPath(String jsonPointer) {
-    final name = jsonPointer.startsWith('/')
-        ? jsonPointer.substring(1)
-        : jsonPointer;
-    for (final field in fields) {
-      if (field.name == name) return field;
+  ZorphyDescriptorField<ToolApprovalAsk, Object?>? fieldByPath(
+    String jsonPointer,
+  ) {
+    return _descriptorByPointer(jsonPointer);
+  }
+
+  static ZorphyDescriptorField<ToolApprovalAsk, Object?>? _descriptorByPointer(
+    String pointer,
+  ) {
+    final trimmed = pointer.startsWith('/') ? pointer.substring(1) : pointer;
+    final tokens = trimmed
+        .split('/')
+        .map((t) => t.replaceAll('~1', '/').replaceAll('~0', '~'))
+        .toList();
+    final canonical = '/${tokens.join('/')}';
+    for (var i = 0; i < _descriptorAllFields.length; i++) {
+      if (_descriptorPointers[i] == canonical ||
+          _descriptorWirePointers[i] == canonical) {
+        return _descriptorAllFields[i];
+      }
     }
     return null;
   }
@@ -915,13 +1041,30 @@ final class _ToolApprovalDenyDescriptor
     implements ZorphyValueDescriptor<ToolApprovalDeny> {
   const _ToolApprovalDenyDescriptor._();
 
+  static final List<ZorphyDescriptorField<ToolApprovalDeny, Object?>>
+  _descriptorAllFields = [
+    (ZorphyDescriptorField<ToolApprovalDeny, Object?>(
+      'reason',
+      (entity) => entity.reason,
+      (entity, value) => entity.copyWith(reason: value as String),
+    )),
+  ];
+
+  static final List<String> _descriptorPointers = [
+    ToolApprovalDeny.reasonPointer,
+  ];
+
+  static final List<String> _descriptorWirePointers = [
+    ToolApprovalDeny.reasonPointer,
+  ];
+
   String get typeName {
     return 'ToolApprovalDeny';
   }
 
-  List<Field<ToolApprovalDeny, Object?>> get fields {
+  List<ZorphyDescriptorField<ToolApprovalDeny, Object?>> get fields {
     return [
-      Field<ToolApprovalDeny, Object?>(
+      ZorphyDescriptorField<ToolApprovalDeny, Object?>(
         'reason',
         (entity) => entity.reason,
         (entity, value) => entity.copyWith(reason: value as String),
@@ -940,12 +1083,81 @@ final class _ToolApprovalDenyDescriptor
     return ToolApprovalDeny.fromWire(raw, mode: mode);
   }
 
-  Field<ToolApprovalDeny, Object?>? fieldByPath(String jsonPointer) {
-    final name = jsonPointer.startsWith('/')
-        ? jsonPointer.substring(1)
-        : jsonPointer;
-    for (final field in fields) {
-      if (field.name == name) return field;
+  ZorphyDescriptorField<ToolApprovalDeny, Object?>? fieldByPath(
+    String jsonPointer,
+  ) {
+    return _descriptorByPointer(jsonPointer);
+  }
+
+  static ZorphyDescriptorField<ToolApprovalDeny, Object?>? _descriptorByPointer(
+    String pointer,
+  ) {
+    final trimmed = pointer.startsWith('/') ? pointer.substring(1) : pointer;
+    final tokens = trimmed
+        .split('/')
+        .map((t) => t.replaceAll('~1', '/').replaceAll('~0', '~'))
+        .toList();
+    final canonical = '/${tokens.join('/')}';
+    for (var i = 0; i < _descriptorAllFields.length; i++) {
+      if (_descriptorPointers[i] == canonical ||
+          _descriptorWirePointers[i] == canonical) {
+        return _descriptorAllFields[i];
+      }
+    }
+    return null;
+  }
+}
+
+/// The reflection-free value descriptor for [ToolApprovalPolicy] (arrrrny/zorphy#1167).
+final class _ToolApprovalPolicyDescriptor
+    implements ZorphyValueDescriptor<ToolApprovalPolicy> {
+  const _ToolApprovalPolicyDescriptor._();
+
+  static final List<ZorphyDescriptorField<ToolApprovalPolicy, Object?>>
+  _descriptorAllFields = [];
+
+  static final List<String> _descriptorPointers = [];
+
+  static final List<String> _descriptorWirePointers = [];
+
+  String get typeName {
+    return 'ToolApprovalPolicy';
+  }
+
+  List<ZorphyDescriptorField<ToolApprovalPolicy, Object?>> get fields {
+    return [];
+  }
+
+  Map<String, Object?> toWire(ToolApprovalPolicy entity) {
+    return entity.toWire();
+  }
+
+  ZorphyBoundaryResult<ToolApprovalPolicy> fromWire(
+    Map<String, Object?> raw, {
+    ZorphyWireMode mode = ZorphyWireMode.tolerant,
+  }) {
+    return ToolApprovalPolicy.fromWire(raw, mode: mode);
+  }
+
+  ZorphyDescriptorField<ToolApprovalPolicy, Object?>? fieldByPath(
+    String jsonPointer,
+  ) {
+    return _descriptorByPointer(jsonPointer);
+  }
+
+  static ZorphyDescriptorField<ToolApprovalPolicy, Object?>?
+  _descriptorByPointer(String pointer) {
+    final trimmed = pointer.startsWith('/') ? pointer.substring(1) : pointer;
+    final tokens = trimmed
+        .split('/')
+        .map((t) => t.replaceAll('~1', '/').replaceAll('~0', '~'))
+        .toList();
+    final canonical = '/${tokens.join('/')}';
+    for (var i = 0; i < _descriptorAllFields.length; i++) {
+      if (_descriptorPointers[i] == canonical ||
+          _descriptorWirePointers[i] == canonical) {
+        return _descriptorAllFields[i];
+      }
     }
     return null;
   }
@@ -1029,6 +1241,16 @@ final class ToolApprovalPolicyWireCodecs {
             encode: (ToolApprovalPolicy value) => value.toWire(),
             decode: (Map<String, Object?> wire) =>
                 ToolApprovalAuto.fromWire(wire).valueOrNull,
+            decodeResult:
+                (
+                  Map<String, Object?> wire, {
+                  ZorphyWireMode? mode,
+                  int? maxDepth,
+                }) => ToolApprovalAuto.fromWire(
+                  wire,
+                  mode: mode ?? ZorphyWireMode.tolerant,
+                  maxDepth: maxDepth ?? 64,
+                ),
           ),
           ZorphyWireCodecEntry<ToolApprovalPolicy>(
             typeName: 'tool_approval_ask',
@@ -1036,6 +1258,16 @@ final class ToolApprovalPolicyWireCodecs {
             encode: (ToolApprovalPolicy value) => value.toWire(),
             decode: (Map<String, Object?> wire) =>
                 ToolApprovalAsk.fromWire(wire).valueOrNull,
+            decodeResult:
+                (
+                  Map<String, Object?> wire, {
+                  ZorphyWireMode? mode,
+                  int? maxDepth,
+                }) => ToolApprovalAsk.fromWire(
+                  wire,
+                  mode: mode ?? ZorphyWireMode.tolerant,
+                  maxDepth: maxDepth ?? 64,
+                ),
           ),
           ZorphyWireCodecEntry<ToolApprovalPolicy>(
             typeName: 'tool_approval_deny',
@@ -1043,6 +1275,16 @@ final class ToolApprovalPolicyWireCodecs {
             encode: (ToolApprovalPolicy value) => value.toWire(),
             decode: (Map<String, Object?> wire) =>
                 ToolApprovalDeny.fromWire(wire).valueOrNull,
+            decodeResult:
+                (
+                  Map<String, Object?> wire, {
+                  ZorphyWireMode? mode,
+                  int? maxDepth,
+                }) => ToolApprovalDeny.fromWire(
+                  wire,
+                  mode: mode ?? ZorphyWireMode.tolerant,
+                  maxDepth: maxDepth ?? 64,
+                ),
           ),
         ],
       );

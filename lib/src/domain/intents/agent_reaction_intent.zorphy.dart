@@ -444,7 +444,7 @@ abstract interface class AgentContextThresholdCopyWith {
     String? sessionId,
     int? inputTokens,
     int? contextBudget,
-    int? targetTokens,
+    Object? targetTokens = _sentinel,
   });
 }
 
@@ -917,7 +917,7 @@ abstract interface class CaptureDomSnapshotIntentCopyWith {
   CaptureDomSnapshotIntent call({
     String? sessionId,
     List<String>? contractIds,
-    String? reason,
+    Object? reason = _sentinel,
   });
 }
 
@@ -1167,6 +1167,16 @@ final class AgentContextThresholdWireCodecs {
             encode: (AgentContextThreshold value) => value.toWire(),
             decode: (Map<String, Object?> wire) =>
                 AgentContextThreshold.fromWire(wire).valueOrNull,
+            decodeResult:
+                (
+                  Map<String, Object?> wire, {
+                  ZorphyWireMode? mode,
+                  int? maxDepth,
+                }) => AgentContextThreshold.fromWire(
+                  wire,
+                  mode: mode ?? ZorphyWireMode.tolerant,
+                  maxDepth: maxDepth ?? 64,
+                ),
           ),
         ],
       );
@@ -1183,6 +1193,16 @@ final class AgentUiPatchWireCodecs {
           encode: (AgentUiPatch value) => value.toWire(),
           decode: (Map<String, Object?> wire) =>
               AgentUiPatch.fromWire(wire).valueOrNull,
+          decodeResult:
+              (
+                Map<String, Object?> wire, {
+                ZorphyWireMode? mode,
+                int? maxDepth,
+              }) => AgentUiPatch.fromWire(
+                wire,
+                mode: mode ?? ZorphyWireMode.tolerant,
+                maxDepth: maxDepth ?? 64,
+              ),
         ),
       ]);
 }
@@ -1199,6 +1219,16 @@ final class CaptureDomSnapshotIntentWireCodecs {
             encode: (CaptureDomSnapshotIntent value) => value.toWire(),
             decode: (Map<String, Object?> wire) =>
                 CaptureDomSnapshotIntent.fromWire(wire).valueOrNull,
+            decodeResult:
+                (
+                  Map<String, Object?> wire, {
+                  ZorphyWireMode? mode,
+                  int? maxDepth,
+                }) => CaptureDomSnapshotIntent.fromWire(
+                  wire,
+                  mode: mode ?? ZorphyWireMode.tolerant,
+                  maxDepth: maxDepth ?? 64,
+                ),
           ),
         ],
       );

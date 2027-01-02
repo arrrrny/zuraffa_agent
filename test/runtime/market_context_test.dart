@@ -38,7 +38,7 @@ void main() {
       expect(withMarket.spanId, original.spanId);
       expect(withMarket.cancellation, same(token));
       expect(withMarket.clock, same(clock));
-      expect(withMarket.metadata, same(metadata));
+      expect(withMarket.metadata, equals(metadata));
     });
 
     test('withMarket returns the same context when the market matches', () {

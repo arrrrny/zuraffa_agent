@@ -374,8 +374,11 @@ final class AgentArtifactDescriptorPatch
   }
 
   static ZorphyBoundaryResult<AgentArtifactDescriptorPatch> fromWire(
-    Map<String, Object?> raw,
-  ) {
+    Map<String, Object?> raw, {
+    ZorphyWireMode mode = ZorphyWireMode.tolerant,
+    int depth = 0,
+    int maxDepth = 64,
+  }) {
     final violations = <FieldViolation>[];
     final ops = ZorphyPatchWire.opsOf(raw, '', violations);
     final prefix = ZorphyPatchWire.opsPathOf(raw);
@@ -642,6 +645,37 @@ final class _AgentArtifactDescriptorDescriptor
         ZorphySingleKeyDigestible<AgentArtifactDescriptor> {
   const _AgentArtifactDescriptorDescriptor._();
 
+  static final List<ZorphyDescriptorField<AgentArtifactDescriptor, Object?>>
+  _descriptorAllFields = [
+    (ZorphyDescriptorField<AgentArtifactDescriptor, Object?>(
+      'id',
+      (entity) => entity.id,
+      (entity, value) => entity.copyWith(id: value as String),
+    )),
+    (ZorphyDescriptorField<AgentArtifactDescriptor, Object?>(
+      'kind',
+      (entity) => entity.kind,
+      (entity, value) => entity.copyWith(kind: value as String),
+    )),
+    (ZorphyDescriptorField<AgentArtifactDescriptor, Object?>(
+      'byteCount',
+      (entity) => entity.byteCount,
+      (entity, value) => entity.copyWith(byteCount: value as int),
+    )),
+  ];
+
+  static final List<String> _descriptorPointers = [
+    AgentArtifactDescriptor.idPointer,
+    AgentArtifactDescriptor.kindPointer,
+    AgentArtifactDescriptor.byteCountPointer,
+  ];
+
+  static final List<String> _descriptorWirePointers = [
+    AgentArtifactDescriptor.idPointer,
+    AgentArtifactDescriptor.kindPointer,
+    AgentArtifactDescriptor.byteCountPointer,
+  ];
+
   String get typeName {
     return 'AgentArtifactDescriptor';
   }
@@ -655,9 +689,10 @@ final class _AgentArtifactDescriptorDescriptor
     return null;
   }
 
-  List<Field<AgentArtifactDescriptor, Object?>> get principalKeyFields {
+  List<ZorphyDescriptorField<AgentArtifactDescriptor, Object?>>
+  get principalKeyFields {
     return [
-      Field<AgentArtifactDescriptor, Object?>(
+      ZorphyDescriptorField<AgentArtifactDescriptor, Object?>(
         'id',
         (entity) => entity.id,
         (entity, value) => entity.copyWith(id: value as String),
@@ -665,7 +700,8 @@ final class _AgentArtifactDescriptorDescriptor
     ];
   }
 
-  Field<AgentArtifactDescriptor, Object?> get principalKeyField {
+  ZorphyDescriptorField<AgentArtifactDescriptor, Object?>
+  get principalKeyField {
     return principalKeyFields.single;
   }
 
@@ -729,19 +765,19 @@ final class _AgentArtifactDescriptorDescriptor
     return BoundaryOk(c0 as String);
   }
 
-  List<Field<AgentArtifactDescriptor, Object?>> get fields {
+  List<ZorphyDescriptorField<AgentArtifactDescriptor, Object?>> get fields {
     return [
-      Field<AgentArtifactDescriptor, Object?>(
+      ZorphyDescriptorField<AgentArtifactDescriptor, Object?>(
         'id',
         (entity) => entity.id,
         (entity, value) => entity.copyWith(id: value as String),
       ),
-      Field<AgentArtifactDescriptor, Object?>(
+      ZorphyDescriptorField<AgentArtifactDescriptor, Object?>(
         'kind',
         (entity) => entity.kind,
         (entity, value) => entity.copyWith(kind: value as String),
       ),
-      Field<AgentArtifactDescriptor, Object?>(
+      ZorphyDescriptorField<AgentArtifactDescriptor, Object?>(
         'byteCount',
         (entity) => entity.byteCount,
         (entity, value) => entity.copyWith(byteCount: value as int),
@@ -806,23 +842,17 @@ final class _AgentArtifactDescriptorDescriptor
     return entity.id;
   }
 
-  Field<AgentArtifactDescriptor, Object?>? fieldByPath(String jsonPointer) {
-    final name = jsonPointer.startsWith('/')
-        ? jsonPointer.substring(1)
-        : jsonPointer;
-    for (final field in fields) {
-      if (field.name == name) return field;
-    }
-    return null;
+  ZorphyDescriptorField<AgentArtifactDescriptor, Object?>? fieldByPath(
+    String jsonPointer,
+  ) {
+    return _descriptorByPointer(jsonPointer);
   }
 
   Set<String> conflictingPaths(
     ZorphyPatch<AgentArtifactDescriptor> a,
     ZorphyPatch<AgentArtifactDescriptor> b,
   ) {
-    final mine = a.toWire().keys.toSet();
-    final theirs = b.toWire().keys.toSet();
-    return <String>{for (final key in mine.intersection(theirs)) '/$key'};
+    return a.conflictingPaths(b);
   }
 
   ZorphyPatch<AgentArtifactDescriptor> composePatches(
@@ -830,5 +860,22 @@ final class _AgentArtifactDescriptorDescriptor
     ZorphyPatch<AgentArtifactDescriptor> next,
   ) {
     return base.compose(next);
+  }
+
+  static ZorphyDescriptorField<AgentArtifactDescriptor, Object?>?
+  _descriptorByPointer(String pointer) {
+    final trimmed = pointer.startsWith('/') ? pointer.substring(1) : pointer;
+    final tokens = trimmed
+        .split('/')
+        .map((t) => t.replaceAll('~1', '/').replaceAll('~0', '~'))
+        .toList();
+    final canonical = '/${tokens.join('/')}';
+    for (var i = 0; i < _descriptorAllFields.length; i++) {
+      if (_descriptorPointers[i] == canonical ||
+          _descriptorWirePointers[i] == canonical) {
+        return _descriptorAllFields[i];
+      }
+    }
+    return null;
   }
 }

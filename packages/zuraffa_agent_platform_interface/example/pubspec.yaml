@@ -16,7 +16,7 @@ dependencies:
   zuraffa_agent_platform_interface:
     path: ../
   # Declared because the example imports it directly; mirrors the package.
-  zuraffa_core: ^8.0.0-dev.72
+  zuraffa_core: ^8.0.0-dev.82
 
 dev_dependencies:
   lints: ^6.1.0

@@ -6,6 +6,9 @@ sealed class MockScenarioPolicy
     implements ZorphyUnionBase, ZorphyBoundedWireEncodable {
   const MockScenarioPolicy();
 
+  static const ZorphyValueDescriptor<MockScenarioPolicy> descriptor =
+      _MockScenarioPolicyDescriptor._();
+
   static const String messagePointer = '/message';
 
   static const String reasonPointer = '/reason';
@@ -835,6 +838,37 @@ class MockScenarioPolicyMockData {
   }
 }
 
+class MockScenarioPolicyWireFixtures {
+  MockScenarioPolicyWireFixtures._();
+
+  static Map<String, Object?> validMap({int seed = 0}) {
+    return MockScenarioPolicyMockData.single(seed: seed).toWire();
+  }
+
+  static List<Map<String, Object?>> corruptMaps() {
+    final base = validMap();
+    final maps = <Map<String, Object?>>[];
+    maps.add(
+      Map<String, Object?>.of(base)..remove('policy'),
+    ); // missing discriminator
+    maps.add(
+      Map<String, Object?>.of(base)..['policy'] = '__unknown_discriminator__',
+    ); // unknown discriminator
+    final base1 = validMap(seed: 1);
+    maps.add(Map<String, Object?>.of(base1)..remove('message'));
+    maps.add(Map<String, Object?>.of(base1)..['message'] = 12345);
+    final base2 = validMap(seed: 2);
+    maps.add(Map<String, Object?>.of(base2)..remove('reason'));
+    maps.add(Map<String, Object?>.of(base2)..['reason'] = 12345);
+    final base3 = validMap(seed: 3);
+    maps.add(Map<String, Object?>.of(base3)..remove('turns'));
+    maps.add(Map<String, Object?>.of(base3)..['turns'] = 'not-an-int');
+    maps.add(Map<String, Object?>.of(base3)..remove('afterCommit'));
+    maps.add(Map<String, Object?>.of(base3)..['afterCommit'] = 'not-a-bool');
+    return maps;
+  }
+}
+
 class NominalScenarioMockData {
   NominalScenarioMockData._();
 
@@ -855,6 +889,19 @@ class NominalScenarioMockData {
       count,
       (index) => single(seed: index),
     );
+  }
+}
+
+class NominalScenarioWireFixtures {
+  NominalScenarioWireFixtures._();
+
+  static Map<String, Object?> validMap({int seed = 0}) {
+    return NominalScenarioMockData.single(seed: seed).toWire();
+  }
+
+  static List<Map<String, Object?>> corruptMaps() {
+    final maps = <Map<String, Object?>>[];
+    return maps;
   }
 }
 
@@ -881,6 +928,22 @@ class FailingScenarioMockData {
   }
 }
 
+class FailingScenarioWireFixtures {
+  FailingScenarioWireFixtures._();
+
+  static Map<String, Object?> validMap({int seed = 0}) {
+    return FailingScenarioMockData.single(seed: seed).toWire();
+  }
+
+  static List<Map<String, Object?>> corruptMaps() {
+    final base = validMap();
+    final maps = <Map<String, Object?>>[];
+    maps.add(Map<String, Object?>.of(base)..remove('message'));
+    maps.add(Map<String, Object?>.of(base)..['message'] = 12345);
+    return maps;
+  }
+}
+
 class CorruptBoundaryScenarioMockData {
   CorruptBoundaryScenarioMockData._();
 
@@ -901,6 +964,22 @@ class CorruptBoundaryScenarioMockData {
       count,
       (index) => single(seed: index),
     );
+  }
+}
+
+class CorruptBoundaryScenarioWireFixtures {
+  CorruptBoundaryScenarioWireFixtures._();
+
+  static Map<String, Object?> validMap({int seed = 0}) {
+    return CorruptBoundaryScenarioMockData.single(seed: seed).toWire();
+  }
+
+  static List<Map<String, Object?>> corruptMaps() {
+    final base = validMap();
+    final maps = <Map<String, Object?>>[];
+    maps.add(Map<String, Object?>.of(base)..remove('reason'));
+    maps.add(Map<String, Object?>.of(base)..['reason'] = 12345);
+    return maps;
   }
 }
 
@@ -927,6 +1006,24 @@ class CrashAfterScenarioMockData {
       count,
       (index) => single(seed: index),
     );
+  }
+}
+
+class CrashAfterScenarioWireFixtures {
+  CrashAfterScenarioWireFixtures._();
+
+  static Map<String, Object?> validMap({int seed = 0}) {
+    return CrashAfterScenarioMockData.single(seed: seed).toWire();
+  }
+
+  static List<Map<String, Object?>> corruptMaps() {
+    final base = validMap();
+    final maps = <Map<String, Object?>>[];
+    maps.add(Map<String, Object?>.of(base)..remove('turns'));
+    maps.add(Map<String, Object?>.of(base)..['turns'] = 'not-an-int');
+    maps.add(Map<String, Object?>.of(base)..remove('afterCommit'));
+    maps.add(Map<String, Object?>.of(base)..['afterCommit'] = 'not-a-bool');
+    return maps;
   }
 }
 
@@ -1130,11 +1227,18 @@ final class _NominalScenarioDescriptor
     implements ZorphyValueDescriptor<NominalScenario> {
   const _NominalScenarioDescriptor._();
 
+  static final List<ZorphyDescriptorField<NominalScenario, Object?>>
+  _descriptorAllFields = [];
+
+  static final List<String> _descriptorPointers = [];
+
+  static final List<String> _descriptorWirePointers = [];
+
   String get typeName {
     return 'NominalScenario';
   }
 
-  List<Field<NominalScenario, Object?>> get fields {
+  List<ZorphyDescriptorField<NominalScenario, Object?>> get fields {
     return [];
   }
 
@@ -1149,12 +1253,26 @@ final class _NominalScenarioDescriptor
     return NominalScenario.fromWire(raw, mode: mode);
   }
 
-  Field<NominalScenario, Object?>? fieldByPath(String jsonPointer) {
-    final name = jsonPointer.startsWith('/')
-        ? jsonPointer.substring(1)
-        : jsonPointer;
-    for (final field in fields) {
-      if (field.name == name) return field;
+  ZorphyDescriptorField<NominalScenario, Object?>? fieldByPath(
+    String jsonPointer,
+  ) {
+    return _descriptorByPointer(jsonPointer);
+  }
+
+  static ZorphyDescriptorField<NominalScenario, Object?>? _descriptorByPointer(
+    String pointer,
+  ) {
+    final trimmed = pointer.startsWith('/') ? pointer.substring(1) : pointer;
+    final tokens = trimmed
+        .split('/')
+        .map((t) => t.replaceAll('~1', '/').replaceAll('~0', '~'))
+        .toList();
+    final canonical = '/${tokens.join('/')}';
+    for (var i = 0; i < _descriptorAllFields.length; i++) {
+      if (_descriptorPointers[i] == canonical ||
+          _descriptorWirePointers[i] == canonical) {
+        return _descriptorAllFields[i];
+      }
     }
     return null;
   }
@@ -1165,13 +1283,30 @@ final class _FailingScenarioDescriptor
     implements ZorphyValueDescriptor<FailingScenario> {
   const _FailingScenarioDescriptor._();
 
+  static final List<ZorphyDescriptorField<FailingScenario, Object?>>
+  _descriptorAllFields = [
+    (ZorphyDescriptorField<FailingScenario, Object?>(
+      'message',
+      (entity) => entity.message,
+      (entity, value) => entity.copyWith(message: value as String),
+    )),
+  ];
+
+  static final List<String> _descriptorPointers = [
+    FailingScenario.messagePointer,
+  ];
+
+  static final List<String> _descriptorWirePointers = [
+    FailingScenario.messagePointer,
+  ];
+
   String get typeName {
     return 'FailingScenario';
   }
 
-  List<Field<FailingScenario, Object?>> get fields {
+  List<ZorphyDescriptorField<FailingScenario, Object?>> get fields {
     return [
-      Field<FailingScenario, Object?>(
+      ZorphyDescriptorField<FailingScenario, Object?>(
         'message',
         (entity) => entity.message,
         (entity, value) => entity.copyWith(message: value as String),
@@ -1190,12 +1325,26 @@ final class _FailingScenarioDescriptor
     return FailingScenario.fromWire(raw, mode: mode);
   }
 
-  Field<FailingScenario, Object?>? fieldByPath(String jsonPointer) {
-    final name = jsonPointer.startsWith('/')
-        ? jsonPointer.substring(1)
-        : jsonPointer;
-    for (final field in fields) {
-      if (field.name == name) return field;
+  ZorphyDescriptorField<FailingScenario, Object?>? fieldByPath(
+    String jsonPointer,
+  ) {
+    return _descriptorByPointer(jsonPointer);
+  }
+
+  static ZorphyDescriptorField<FailingScenario, Object?>? _descriptorByPointer(
+    String pointer,
+  ) {
+    final trimmed = pointer.startsWith('/') ? pointer.substring(1) : pointer;
+    final tokens = trimmed
+        .split('/')
+        .map((t) => t.replaceAll('~1', '/').replaceAll('~0', '~'))
+        .toList();
+    final canonical = '/${tokens.join('/')}';
+    for (var i = 0; i < _descriptorAllFields.length; i++) {
+      if (_descriptorPointers[i] == canonical ||
+          _descriptorWirePointers[i] == canonical) {
+        return _descriptorAllFields[i];
+      }
     }
     return null;
   }
@@ -1206,13 +1355,30 @@ final class _CorruptBoundaryScenarioDescriptor
     implements ZorphyValueDescriptor<CorruptBoundaryScenario> {
   const _CorruptBoundaryScenarioDescriptor._();
 
+  static final List<ZorphyDescriptorField<CorruptBoundaryScenario, Object?>>
+  _descriptorAllFields = [
+    (ZorphyDescriptorField<CorruptBoundaryScenario, Object?>(
+      'reason',
+      (entity) => entity.reason,
+      (entity, value) => entity.copyWith(reason: value as String),
+    )),
+  ];
+
+  static final List<String> _descriptorPointers = [
+    CorruptBoundaryScenario.reasonPointer,
+  ];
+
+  static final List<String> _descriptorWirePointers = [
+    CorruptBoundaryScenario.reasonPointer,
+  ];
+
   String get typeName {
     return 'CorruptBoundaryScenario';
   }
 
-  List<Field<CorruptBoundaryScenario, Object?>> get fields {
+  List<ZorphyDescriptorField<CorruptBoundaryScenario, Object?>> get fields {
     return [
-      Field<CorruptBoundaryScenario, Object?>(
+      ZorphyDescriptorField<CorruptBoundaryScenario, Object?>(
         'reason',
         (entity) => entity.reason,
         (entity, value) => entity.copyWith(reason: value as String),
@@ -1231,12 +1397,25 @@ final class _CorruptBoundaryScenarioDescriptor
     return CorruptBoundaryScenario.fromWire(raw, mode: mode);
   }
 
-  Field<CorruptBoundaryScenario, Object?>? fieldByPath(String jsonPointer) {
-    final name = jsonPointer.startsWith('/')
-        ? jsonPointer.substring(1)
-        : jsonPointer;
-    for (final field in fields) {
-      if (field.name == name) return field;
+  ZorphyDescriptorField<CorruptBoundaryScenario, Object?>? fieldByPath(
+    String jsonPointer,
+  ) {
+    return _descriptorByPointer(jsonPointer);
+  }
+
+  static ZorphyDescriptorField<CorruptBoundaryScenario, Object?>?
+  _descriptorByPointer(String pointer) {
+    final trimmed = pointer.startsWith('/') ? pointer.substring(1) : pointer;
+    final tokens = trimmed
+        .split('/')
+        .map((t) => t.replaceAll('~1', '/').replaceAll('~0', '~'))
+        .toList();
+    final canonical = '/${tokens.join('/')}';
+    for (var i = 0; i < _descriptorAllFields.length; i++) {
+      if (_descriptorPointers[i] == canonical ||
+          _descriptorWirePointers[i] == canonical) {
+        return _descriptorAllFields[i];
+      }
     }
     return null;
   }
@@ -1247,18 +1426,42 @@ final class _CrashAfterScenarioDescriptor
     implements ZorphyValueDescriptor<CrashAfterScenario> {
   const _CrashAfterScenarioDescriptor._();
 
+  static final List<ZorphyDescriptorField<CrashAfterScenario, Object?>>
+  _descriptorAllFields = [
+    (ZorphyDescriptorField<CrashAfterScenario, Object?>(
+      'turns',
+      (entity) => entity.turns,
+      (entity, value) => entity.copyWith(turns: value as int),
+    )),
+    (ZorphyDescriptorField<CrashAfterScenario, Object?>(
+      'afterCommit',
+      (entity) => entity.afterCommit,
+      (entity, value) => entity.copyWith(afterCommit: value as bool),
+    )),
+  ];
+
+  static final List<String> _descriptorPointers = [
+    CrashAfterScenario.turnsPointer,
+    CrashAfterScenario.afterCommitPointer,
+  ];
+
+  static final List<String> _descriptorWirePointers = [
+    CrashAfterScenario.turnsPointer,
+    CrashAfterScenario.afterCommitPointer,
+  ];
+
   String get typeName {
     return 'CrashAfterScenario';
   }
 
-  List<Field<CrashAfterScenario, Object?>> get fields {
+  List<ZorphyDescriptorField<CrashAfterScenario, Object?>> get fields {
     return [
-      Field<CrashAfterScenario, Object?>(
+      ZorphyDescriptorField<CrashAfterScenario, Object?>(
         'turns',
         (entity) => entity.turns,
         (entity, value) => entity.copyWith(turns: value as int),
       ),
-      Field<CrashAfterScenario, Object?>(
+      ZorphyDescriptorField<CrashAfterScenario, Object?>(
         'afterCommit',
         (entity) => entity.afterCommit,
         (entity, value) => entity.copyWith(afterCommit: value as bool),
@@ -1277,12 +1480,80 @@ final class _CrashAfterScenarioDescriptor
     return CrashAfterScenario.fromWire(raw, mode: mode);
   }
 
-  Field<CrashAfterScenario, Object?>? fieldByPath(String jsonPointer) {
-    final name = jsonPointer.startsWith('/')
-        ? jsonPointer.substring(1)
-        : jsonPointer;
-    for (final field in fields) {
-      if (field.name == name) return field;
+  ZorphyDescriptorField<CrashAfterScenario, Object?>? fieldByPath(
+    String jsonPointer,
+  ) {
+    return _descriptorByPointer(jsonPointer);
+  }
+
+  static ZorphyDescriptorField<CrashAfterScenario, Object?>?
+  _descriptorByPointer(String pointer) {
+    final trimmed = pointer.startsWith('/') ? pointer.substring(1) : pointer;
+    final tokens = trimmed
+        .split('/')
+        .map((t) => t.replaceAll('~1', '/').replaceAll('~0', '~'))
+        .toList();
+    final canonical = '/${tokens.join('/')}';
+    for (var i = 0; i < _descriptorAllFields.length; i++) {
+      if (_descriptorPointers[i] == canonical ||
+          _descriptorWirePointers[i] == canonical) {
+        return _descriptorAllFields[i];
+      }
+    }
+    return null;
+  }
+}
+
+/// The reflection-free value descriptor for [MockScenarioPolicy] (arrrrny/zorphy#1167).
+final class _MockScenarioPolicyDescriptor
+    implements ZorphyValueDescriptor<MockScenarioPolicy> {
+  const _MockScenarioPolicyDescriptor._();
+
+  static final List<ZorphyDescriptorField<MockScenarioPolicy, Object?>>
+  _descriptorAllFields = [];
+
+  static final List<String> _descriptorPointers = [];
+
+  static final List<String> _descriptorWirePointers = [];
+
+  String get typeName {
+    return 'MockScenarioPolicy';
+  }
+
+  List<ZorphyDescriptorField<MockScenarioPolicy, Object?>> get fields {
+    return [];
+  }
+
+  Map<String, Object?> toWire(MockScenarioPolicy entity) {
+    return entity.toWire();
+  }
+
+  ZorphyBoundaryResult<MockScenarioPolicy> fromWire(
+    Map<String, Object?> raw, {
+    ZorphyWireMode mode = ZorphyWireMode.tolerant,
+  }) {
+    return MockScenarioPolicy.fromWire(raw, mode: mode);
+  }
+
+  ZorphyDescriptorField<MockScenarioPolicy, Object?>? fieldByPath(
+    String jsonPointer,
+  ) {
+    return _descriptorByPointer(jsonPointer);
+  }
+
+  static ZorphyDescriptorField<MockScenarioPolicy, Object?>?
+  _descriptorByPointer(String pointer) {
+    final trimmed = pointer.startsWith('/') ? pointer.substring(1) : pointer;
+    final tokens = trimmed
+        .split('/')
+        .map((t) => t.replaceAll('~1', '/').replaceAll('~0', '~'))
+        .toList();
+    final canonical = '/${tokens.join('/')}';
+    for (var i = 0; i < _descriptorAllFields.length; i++) {
+      if (_descriptorPointers[i] == canonical ||
+          _descriptorWirePointers[i] == canonical) {
+        return _descriptorAllFields[i];
+      }
     }
     return null;
   }
@@ -1414,37 +1685,65 @@ extension CrashAfterScenarioMorphing on CrashAfterScenario {
 final class MockScenarioPolicyWireCodecs {
   MockScenarioPolicyWireCodecs._();
 
-  static final ZorphyWireCodecTable<MockScenarioPolicy> table =
-      ZorphyWireCodecTable<MockScenarioPolicy>(
-        <ZorphyWireCodecEntry<MockScenarioPolicy>>[
-          ZorphyWireCodecEntry<MockScenarioPolicy>(
-            typeName: 'nominal_scenario',
-            matches: (Object? value) => value is NominalScenario,
-            encode: (MockScenarioPolicy value) => value.toWire(),
-            decode: (Map<String, Object?> wire) =>
-                NominalScenario.fromWire(wire).valueOrNull,
-          ),
-          ZorphyWireCodecEntry<MockScenarioPolicy>(
-            typeName: 'failing_scenario',
-            matches: (Object? value) => value is FailingScenario,
-            encode: (MockScenarioPolicy value) => value.toWire(),
-            decode: (Map<String, Object?> wire) =>
-                FailingScenario.fromWire(wire).valueOrNull,
-          ),
-          ZorphyWireCodecEntry<MockScenarioPolicy>(
-            typeName: 'corrupt_boundary_scenario',
-            matches: (Object? value) => value is CorruptBoundaryScenario,
-            encode: (MockScenarioPolicy value) => value.toWire(),
-            decode: (Map<String, Object?> wire) =>
-                CorruptBoundaryScenario.fromWire(wire).valueOrNull,
-          ),
-          ZorphyWireCodecEntry<MockScenarioPolicy>(
-            typeName: 'crash_after_scenario',
-            matches: (Object? value) => value is CrashAfterScenario,
-            encode: (MockScenarioPolicy value) => value.toWire(),
-            decode: (Map<String, Object?> wire) =>
-                CrashAfterScenario.fromWire(wire).valueOrNull,
-          ),
-        ],
-      );
+  static final ZorphyWireCodecTable<MockScenarioPolicy>
+  table = ZorphyWireCodecTable<MockScenarioPolicy>(<
+    ZorphyWireCodecEntry<MockScenarioPolicy>
+  >[
+    ZorphyWireCodecEntry<MockScenarioPolicy>(
+      typeName: 'nominal_scenario',
+      matches: (Object? value) => value is NominalScenario,
+      encode: (MockScenarioPolicy value) => value.toWire(),
+      decode: (Map<String, Object?> wire) =>
+          NominalScenario.fromWire(wire).valueOrNull,
+      decodeResult:
+          (Map<String, Object?> wire, {ZorphyWireMode? mode, int? maxDepth}) =>
+              NominalScenario.fromWire(
+                wire,
+                mode: mode ?? ZorphyWireMode.tolerant,
+                maxDepth: maxDepth ?? 64,
+              ),
+    ),
+    ZorphyWireCodecEntry<MockScenarioPolicy>(
+      typeName: 'failing_scenario',
+      matches: (Object? value) => value is FailingScenario,
+      encode: (MockScenarioPolicy value) => value.toWire(),
+      decode: (Map<String, Object?> wire) =>
+          FailingScenario.fromWire(wire).valueOrNull,
+      decodeResult:
+          (Map<String, Object?> wire, {ZorphyWireMode? mode, int? maxDepth}) =>
+              FailingScenario.fromWire(
+                wire,
+                mode: mode ?? ZorphyWireMode.tolerant,
+                maxDepth: maxDepth ?? 64,
+              ),
+    ),
+    ZorphyWireCodecEntry<MockScenarioPolicy>(
+      typeName: 'corrupt_boundary_scenario',
+      matches: (Object? value) => value is CorruptBoundaryScenario,
+      encode: (MockScenarioPolicy value) => value.toWire(),
+      decode: (Map<String, Object?> wire) =>
+          CorruptBoundaryScenario.fromWire(wire).valueOrNull,
+      decodeResult:
+          (Map<String, Object?> wire, {ZorphyWireMode? mode, int? maxDepth}) =>
+              CorruptBoundaryScenario.fromWire(
+                wire,
+                mode: mode ?? ZorphyWireMode.tolerant,
+                maxDepth: maxDepth ?? 64,
+              ),
+    ),
+    ZorphyWireCodecEntry<MockScenarioPolicy>(
+      typeName: 'crash_after_scenario',
+      matches: (Object? value) => value is CrashAfterScenario,
+      encode: (MockScenarioPolicy value) => value.toWire(),
+      decode: (Map<String, Object?> wire) =>
+          CrashAfterScenario.fromWire(wire).valueOrNull,
+      decodeResult:
+          (Map<String, Object?> wire, {ZorphyWireMode? mode, int? maxDepth}) =>
+              CrashAfterScenario.fromWire(
+                wire,
+                mode: mode ?? ZorphyWireMode.tolerant,
+                maxDepth: maxDepth ?? 64,
+              ),
+    ),
+  ]);
 }

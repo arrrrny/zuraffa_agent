@@ -94,8 +94,10 @@ final class ToolExecutionRecord
   String toString() =>
       'ToolExecutionRecord(sessionId: ${sessionId}, toolCallId: ${toolCallId}, toolName: ${toolName}, arguments: ${arguments}, output: ${output}, isError: ${isError}, turnIndex: ${turnIndex})';
 
-  ToolExecutionRecordKey get principalKey =>
-      (sessionId: sessionId, toolCallId: toolCallId);
+  Map<String, Object?> get principalKey => <String, Object?>{
+    'sessionId': sessionId,
+    'toolCallId': toolCallId,
+  };
 
   static ZorphyBoundaryResult<ToolExecutionRecord> fromWire(
     Map<String, Object?> raw, {
@@ -721,8 +723,11 @@ final class ToolExecutionRecordPatch
   }
 
   static ZorphyBoundaryResult<ToolExecutionRecordPatch> fromWire(
-    Map<String, Object?> raw,
-  ) {
+    Map<String, Object?> raw, {
+    ZorphyWireMode mode = ZorphyWireMode.tolerant,
+    int depth = 0,
+    int maxDepth = 64,
+  }) {
     final violations = <FieldViolation>[];
     final ops = ZorphyPatchWire.opsOf(raw, '', violations);
     final prefix = ZorphyPatchWire.opsPathOf(raw);
@@ -1323,6 +1328,66 @@ final class _ToolExecutionRecordDescriptor
         > {
   const _ToolExecutionRecordDescriptor._();
 
+  static final List<ZorphyDescriptorField<ToolExecutionRecord, Object?>>
+  _descriptorAllFields = [
+    (ZorphyDescriptorField<ToolExecutionRecord, Object?>(
+      'sessionId',
+      (entity) => entity.sessionId,
+      (entity, value) => entity.copyWith(sessionId: value as String),
+    )),
+    (ZorphyDescriptorField<ToolExecutionRecord, Object?>(
+      'toolCallId',
+      (entity) => entity.toolCallId,
+      (entity, value) => entity.copyWith(toolCallId: value as String),
+    )),
+    (ZorphyDescriptorField<ToolExecutionRecord, Object?>(
+      'toolName',
+      (entity) => entity.toolName,
+      (entity, value) => entity.copyWith(toolName: value as String),
+    )),
+    (ZorphyDescriptorField<ToolExecutionRecord, Object?>(
+      'arguments',
+      (entity) => entity.arguments,
+      (entity, value) =>
+          entity.copyWith(arguments: value as Map<String, Object?>),
+    )),
+    (ZorphyDescriptorField<ToolExecutionRecord, Object?>(
+      'output',
+      (entity) => entity.output,
+      (entity, value) => entity.copyWith(output: value as String?),
+    )),
+    (ZorphyDescriptorField<ToolExecutionRecord, Object?>(
+      'isError',
+      (entity) => entity.isError,
+      (entity, value) => entity.copyWith(isError: value as bool),
+    )),
+    (ZorphyDescriptorField<ToolExecutionRecord, Object?>(
+      'turnIndex',
+      (entity) => entity.turnIndex,
+      (entity, value) => entity.copyWith(turnIndex: value as int),
+    )),
+  ];
+
+  static final List<String> _descriptorPointers = [
+    ToolExecutionRecord.sessionIdPointer,
+    ToolExecutionRecord.toolCallIdPointer,
+    ToolExecutionRecord.toolNamePointer,
+    ToolExecutionRecord.argumentsPointer,
+    ToolExecutionRecord.outputPointer,
+    ToolExecutionRecord.isErrorPointer,
+    ToolExecutionRecord.turnIndexPointer,
+  ];
+
+  static final List<String> _descriptorWirePointers = [
+    ToolExecutionRecord.sessionIdPointer,
+    ToolExecutionRecord.toolCallIdPointer,
+    ToolExecutionRecord.toolNamePointer,
+    ToolExecutionRecord.argumentsPointer,
+    ToolExecutionRecord.outputPointer,
+    ToolExecutionRecord.isErrorPointer,
+    ToolExecutionRecord.turnIndexPointer,
+  ];
+
   String get typeName {
     return 'ToolExecutionRecord';
   }
@@ -1336,14 +1401,15 @@ final class _ToolExecutionRecordDescriptor
     return null;
   }
 
-  List<Field<ToolExecutionRecord, Object?>> get principalKeyFields {
+  List<ZorphyDescriptorField<ToolExecutionRecord, Object?>>
+  get principalKeyFields {
     return [
-      Field<ToolExecutionRecord, Object?>(
+      ZorphyDescriptorField<ToolExecutionRecord, Object?>(
         'sessionId',
         (entity) => entity.sessionId,
         (entity, value) => entity.copyWith(sessionId: value as String),
       ),
-      Field<ToolExecutionRecord, Object?>(
+      ZorphyDescriptorField<ToolExecutionRecord, Object?>(
         'toolCallId',
         (entity) => entity.toolCallId,
         (entity, value) => entity.copyWith(toolCallId: value as String),
@@ -1428,40 +1494,40 @@ final class _ToolExecutionRecordDescriptor
     return BoundaryOk((sessionId: c0 as String, toolCallId: c1 as String));
   }
 
-  List<Field<ToolExecutionRecord, Object?>> get fields {
+  List<ZorphyDescriptorField<ToolExecutionRecord, Object?>> get fields {
     return [
-      Field<ToolExecutionRecord, Object?>(
+      ZorphyDescriptorField<ToolExecutionRecord, Object?>(
         'sessionId',
         (entity) => entity.sessionId,
         (entity, value) => entity.copyWith(sessionId: value as String),
       ),
-      Field<ToolExecutionRecord, Object?>(
+      ZorphyDescriptorField<ToolExecutionRecord, Object?>(
         'toolCallId',
         (entity) => entity.toolCallId,
         (entity, value) => entity.copyWith(toolCallId: value as String),
       ),
-      Field<ToolExecutionRecord, Object?>(
+      ZorphyDescriptorField<ToolExecutionRecord, Object?>(
         'toolName',
         (entity) => entity.toolName,
         (entity, value) => entity.copyWith(toolName: value as String),
       ),
-      Field<ToolExecutionRecord, Object?>(
+      ZorphyDescriptorField<ToolExecutionRecord, Object?>(
         'arguments',
         (entity) => entity.arguments,
         (entity, value) =>
             entity.copyWith(arguments: value as Map<String, Object?>),
       ),
-      Field<ToolExecutionRecord, Object?>(
+      ZorphyDescriptorField<ToolExecutionRecord, Object?>(
         'output',
         (entity) => entity.output,
         (entity, value) => entity.copyWith(output: value as String?),
       ),
-      Field<ToolExecutionRecord, Object?>(
+      ZorphyDescriptorField<ToolExecutionRecord, Object?>(
         'isError',
         (entity) => entity.isError,
         (entity, value) => entity.copyWith(isError: value as bool),
       ),
-      Field<ToolExecutionRecord, Object?>(
+      ZorphyDescriptorField<ToolExecutionRecord, Object?>(
         'turnIndex',
         (entity) => entity.turnIndex,
         (entity, value) => entity.copyWith(turnIndex: value as int),
@@ -1525,23 +1591,17 @@ final class _ToolExecutionRecordDescriptor
     );
   }
 
-  Field<ToolExecutionRecord, Object?>? fieldByPath(String jsonPointer) {
-    final name = jsonPointer.startsWith('/')
-        ? jsonPointer.substring(1)
-        : jsonPointer;
-    for (final field in fields) {
-      if (field.name == name) return field;
-    }
-    return null;
+  ZorphyDescriptorField<ToolExecutionRecord, Object?>? fieldByPath(
+    String jsonPointer,
+  ) {
+    return _descriptorByPointer(jsonPointer);
   }
 
   Set<String> conflictingPaths(
     ZorphyPatch<ToolExecutionRecord> a,
     ZorphyPatch<ToolExecutionRecord> b,
   ) {
-    final mine = a.toWire().keys.toSet();
-    final theirs = b.toWire().keys.toSet();
-    return <String>{for (final key in mine.intersection(theirs)) '/$key'};
+    return a.conflictingPaths(b);
   }
 
   ZorphyPatch<ToolExecutionRecord> composePatches(
@@ -1549,5 +1609,22 @@ final class _ToolExecutionRecordDescriptor
     ZorphyPatch<ToolExecutionRecord> next,
   ) {
     return base.compose(next);
+  }
+
+  static ZorphyDescriptorField<ToolExecutionRecord, Object?>?
+  _descriptorByPointer(String pointer) {
+    final trimmed = pointer.startsWith('/') ? pointer.substring(1) : pointer;
+    final tokens = trimmed
+        .split('/')
+        .map((t) => t.replaceAll('~1', '/').replaceAll('~0', '~'))
+        .toList();
+    final canonical = '/${tokens.join('/')}';
+    for (var i = 0; i < _descriptorAllFields.length; i++) {
+      if (_descriptorPointers[i] == canonical ||
+          _descriptorWirePointers[i] == canonical) {
+        return _descriptorAllFields[i];
+      }
+    }
+    return null;
   }
 }

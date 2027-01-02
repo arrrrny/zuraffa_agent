@@ -228,6 +228,7 @@ final class GovernancePolicy
           map_riskTiers[entry.key],
           path_riskTiers,
           violations,
+          mode: mode,
         );
         if (element_riskTiers != null) {
           decoded_riskTiers[entry.key] = element_riskTiers;
@@ -286,6 +287,7 @@ final class GovernancePolicy
               list_requireApprovalForTiers[i],
               path_requireApprovalForTiers,
               violations,
+              mode: mode,
             );
         if (element_requireApprovalForTiers != null) {
           decoded_requireApprovalForTiers.add(element_requireApprovalForTiers);
@@ -332,12 +334,14 @@ final class GovernancePolicy
     map['id'] = this.id;
     map['toolAllowList'] = this.toolAllowList;
     map['toolDenyList'] = this.toolDenyList;
-    map['riskTiers'] = this.riskTiers.map((key, e) => MapEntry(key, e.name));
+    map['riskTiers'] = this.riskTiers.map(
+      (key, e) => MapEntry(key, EnumName(e).name),
+    );
     map['redactionRules'] = this.redactionRules
         .map((e) => e.toWire(depth: depth + 1, maxDepth: maxDepth))
         .toList();
     map['requireApprovalForTiers'] = this.requireApprovalForTiers
-        .map((e) => e.name)
+        .map((e) => EnumName(e).name)
         .toList();
     final _oversizedResultThreshold = this.oversizedResultThreshold;
     if (_oversizedResultThreshold != null) {
@@ -850,8 +854,11 @@ final class GovernancePolicyPatch implements ZorphyPatch<GovernancePolicy> {
   }
 
   static ZorphyBoundaryResult<GovernancePolicyPatch> fromWire(
-    Map<String, Object?> raw,
-  ) {
+    Map<String, Object?> raw, {
+    ZorphyWireMode mode = ZorphyWireMode.tolerant,
+    int depth = 0,
+    int maxDepth = 64,
+  }) {
     final violations = <FieldViolation>[];
     final ops = ZorphyPatchWire.opsOf(raw, '', violations);
     final prefix = ZorphyPatchWire.opsPathOf(raw);
@@ -932,6 +939,7 @@ final class GovernancePolicyPatch implements ZorphyPatch<GovernancePolicy> {
                   entry,
                   entryPath,
                   violations,
+                  mode: mode,
                 ),
           );
           return decoded == null
@@ -951,6 +959,7 @@ final class GovernancePolicyPatch implements ZorphyPatch<GovernancePolicy> {
                   entry,
                   entryPath,
                   violations,
+                  mode: mode,
                 ),
           );
           return decoded == null
@@ -987,13 +996,17 @@ final class GovernancePolicyPatch implements ZorphyPatch<GovernancePolicy> {
             );
             return map == null
                 ? null
-                : RedactionRule.fromWire(map)
-                      .fold<RedactionRule?>((decoded) => decoded, (error) {
-                        violations.addAll(
-                          ZorphyPatchWire.prefix(error.violations, elementPath),
-                        );
-                        return null;
-                      });
+                : RedactionRule.fromWire(
+                    map,
+                    mode: mode,
+                    maxDepth: maxDepth,
+                    depth: (depth) + 1,
+                  ).fold<RedactionRule?>((decoded) => decoded, (error) {
+                    violations.addAll(
+                      ZorphyPatchWire.prefix(error.violations, elementPath),
+                    );
+                    return null;
+                  });
           })(),
         );
         return redactionRulesDecoded == null
@@ -1020,6 +1033,7 @@ final class GovernancePolicyPatch implements ZorphyPatch<GovernancePolicy> {
                     element,
                     elementPath,
                     violations,
+                    mode: mode,
                   ),
             );
         return requireApprovalForTiersDecoded == null
@@ -1498,6 +1512,69 @@ final class _GovernancePolicyDescriptor
         ZorphySingleKeyDigestible<GovernancePolicy> {
   const _GovernancePolicyDescriptor._();
 
+  static final List<ZorphyDescriptorField<GovernancePolicy, Object?>>
+  _descriptorAllFields = [
+    (ZorphyDescriptorField<GovernancePolicy, Object?>(
+      'id',
+      (entity) => entity.id,
+      (entity, value) => entity.copyWith(id: value as String),
+    )),
+    (ZorphyDescriptorField<GovernancePolicy, Object?>(
+      'toolAllowList',
+      (entity) => entity.toolAllowList,
+      (entity, value) => entity.copyWith(toolAllowList: value as List<String>),
+    )),
+    (ZorphyDescriptorField<GovernancePolicy, Object?>(
+      'toolDenyList',
+      (entity) => entity.toolDenyList,
+      (entity, value) => entity.copyWith(toolDenyList: value as List<String>),
+    )),
+    (ZorphyDescriptorField<GovernancePolicy, Object?>(
+      'riskTiers',
+      (entity) => entity.riskTiers,
+      (entity, value) =>
+          entity.copyWith(riskTiers: value as Map<String, RiskTier>),
+    )),
+    (ZorphyDescriptorField<GovernancePolicy, Object?>(
+      'redactionRules',
+      (entity) => entity.redactionRules,
+      (entity, value) =>
+          entity.copyWith(redactionRules: value as List<RedactionRule>),
+    )),
+    (ZorphyDescriptorField<GovernancePolicy, Object?>(
+      'requireApprovalForTiers',
+      (entity) => entity.requireApprovalForTiers,
+      (entity, value) =>
+          entity.copyWith(requireApprovalForTiers: value as List<RiskTier>),
+    )),
+    (ZorphyDescriptorField<GovernancePolicy, Object?>(
+      'oversizedResultThreshold',
+      (entity) => entity.oversizedResultThreshold,
+      (entity, value) =>
+          entity.copyWith(oversizedResultThreshold: value as int?),
+    )),
+  ];
+
+  static final List<String> _descriptorPointers = [
+    GovernancePolicy.idPointer,
+    GovernancePolicy.toolAllowListPointer,
+    GovernancePolicy.toolDenyListPointer,
+    GovernancePolicy.riskTiersPointer,
+    GovernancePolicy.redactionRulesPointer,
+    GovernancePolicy.requireApprovalForTiersPointer,
+    GovernancePolicy.oversizedResultThresholdPointer,
+  ];
+
+  static final List<String> _descriptorWirePointers = [
+    GovernancePolicy.idPointer,
+    GovernancePolicy.toolAllowListPointer,
+    GovernancePolicy.toolDenyListPointer,
+    GovernancePolicy.riskTiersPointer,
+    GovernancePolicy.redactionRulesPointer,
+    GovernancePolicy.requireApprovalForTiersPointer,
+    GovernancePolicy.oversizedResultThresholdPointer,
+  ];
+
   String get typeName {
     return 'GovernancePolicy';
   }
@@ -1511,9 +1588,10 @@ final class _GovernancePolicyDescriptor
     return null;
   }
 
-  List<Field<GovernancePolicy, Object?>> get principalKeyFields {
+  List<ZorphyDescriptorField<GovernancePolicy, Object?>>
+  get principalKeyFields {
     return [
-      Field<GovernancePolicy, Object?>(
+      ZorphyDescriptorField<GovernancePolicy, Object?>(
         'id',
         (entity) => entity.id,
         (entity, value) => entity.copyWith(id: value as String),
@@ -1521,7 +1599,7 @@ final class _GovernancePolicyDescriptor
     ];
   }
 
-  Field<GovernancePolicy, Object?> get principalKeyField {
+  ZorphyDescriptorField<GovernancePolicy, Object?> get principalKeyField {
     return principalKeyFields.single;
   }
 
@@ -1585,43 +1663,43 @@ final class _GovernancePolicyDescriptor
     return BoundaryOk(c0 as String);
   }
 
-  List<Field<GovernancePolicy, Object?>> get fields {
+  List<ZorphyDescriptorField<GovernancePolicy, Object?>> get fields {
     return [
-      Field<GovernancePolicy, Object?>(
+      ZorphyDescriptorField<GovernancePolicy, Object?>(
         'id',
         (entity) => entity.id,
         (entity, value) => entity.copyWith(id: value as String),
       ),
-      Field<GovernancePolicy, Object?>(
+      ZorphyDescriptorField<GovernancePolicy, Object?>(
         'toolAllowList',
         (entity) => entity.toolAllowList,
         (entity, value) =>
             entity.copyWith(toolAllowList: value as List<String>),
       ),
-      Field<GovernancePolicy, Object?>(
+      ZorphyDescriptorField<GovernancePolicy, Object?>(
         'toolDenyList',
         (entity) => entity.toolDenyList,
         (entity, value) => entity.copyWith(toolDenyList: value as List<String>),
       ),
-      Field<GovernancePolicy, Object?>(
+      ZorphyDescriptorField<GovernancePolicy, Object?>(
         'riskTiers',
         (entity) => entity.riskTiers,
         (entity, value) =>
             entity.copyWith(riskTiers: value as Map<String, RiskTier>),
       ),
-      Field<GovernancePolicy, Object?>(
+      ZorphyDescriptorField<GovernancePolicy, Object?>(
         'redactionRules',
         (entity) => entity.redactionRules,
         (entity, value) =>
             entity.copyWith(redactionRules: value as List<RedactionRule>),
       ),
-      Field<GovernancePolicy, Object?>(
+      ZorphyDescriptorField<GovernancePolicy, Object?>(
         'requireApprovalForTiers',
         (entity) => entity.requireApprovalForTiers,
         (entity, value) =>
             entity.copyWith(requireApprovalForTiers: value as List<RiskTier>),
       ),
-      Field<GovernancePolicy, Object?>(
+      ZorphyDescriptorField<GovernancePolicy, Object?>(
         'oversizedResultThreshold',
         (entity) => entity.oversizedResultThreshold,
         (entity, value) =>
@@ -1687,23 +1765,17 @@ final class _GovernancePolicyDescriptor
     return entity.id;
   }
 
-  Field<GovernancePolicy, Object?>? fieldByPath(String jsonPointer) {
-    final name = jsonPointer.startsWith('/')
-        ? jsonPointer.substring(1)
-        : jsonPointer;
-    for (final field in fields) {
-      if (field.name == name) return field;
-    }
-    return null;
+  ZorphyDescriptorField<GovernancePolicy, Object?>? fieldByPath(
+    String jsonPointer,
+  ) {
+    return _descriptorByPointer(jsonPointer);
   }
 
   Set<String> conflictingPaths(
     ZorphyPatch<GovernancePolicy> a,
     ZorphyPatch<GovernancePolicy> b,
   ) {
-    final mine = a.toWire().keys.toSet();
-    final theirs = b.toWire().keys.toSet();
-    return <String>{for (final key in mine.intersection(theirs)) '/$key'};
+    return a.conflictingPaths(b);
   }
 
   ZorphyPatch<GovernancePolicy> composePatches(
@@ -1711,5 +1783,23 @@ final class _GovernancePolicyDescriptor
     ZorphyPatch<GovernancePolicy> next,
   ) {
     return base.compose(next);
+  }
+
+  static ZorphyDescriptorField<GovernancePolicy, Object?>? _descriptorByPointer(
+    String pointer,
+  ) {
+    final trimmed = pointer.startsWith('/') ? pointer.substring(1) : pointer;
+    final tokens = trimmed
+        .split('/')
+        .map((t) => t.replaceAll('~1', '/').replaceAll('~0', '~'))
+        .toList();
+    final canonical = '/${tokens.join('/')}';
+    for (var i = 0; i < _descriptorAllFields.length; i++) {
+      if (_descriptorPointers[i] == canonical ||
+          _descriptorWirePointers[i] == canonical) {
+        return _descriptorAllFields[i];
+      }
+    }
+    return null;
   }
 }

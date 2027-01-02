@@ -544,7 +544,7 @@ final class CompactSessionIntent
 abstract interface class CompactSessionIntentCopyWith {
   CompactSessionIntent call({
     String? strategy,
-    int? targetTokens,
+    Object? targetTokens = _sentinel,
     String? sessionId,
   });
 }
@@ -1079,6 +1079,16 @@ final class ContextMaintenanceIntentWireCodecs {
             encode: (ContextMaintenanceIntent value) => value.toWire(),
             decode: (Map<String, Object?> wire) =>
                 CompactSessionIntent.fromWire(wire).valueOrNull,
+            decodeResult:
+                (
+                  Map<String, Object?> wire, {
+                  ZorphyWireMode? mode,
+                  int? maxDepth,
+                }) => CompactSessionIntent.fromWire(
+                  wire,
+                  mode: mode ?? ZorphyWireMode.tolerant,
+                  maxDepth: maxDepth ?? 64,
+                ),
           ),
           ZorphyWireCodecEntry<ContextMaintenanceIntent>(
             typeName: 'load_agent_skills_intent',
@@ -1086,6 +1096,16 @@ final class ContextMaintenanceIntentWireCodecs {
             encode: (ContextMaintenanceIntent value) => value.toWire(),
             decode: (Map<String, Object?> wire) =>
                 LoadAgentSkillsIntent.fromWire(wire).valueOrNull,
+            decodeResult:
+                (
+                  Map<String, Object?> wire, {
+                  ZorphyWireMode? mode,
+                  int? maxDepth,
+                }) => LoadAgentSkillsIntent.fromWire(
+                  wire,
+                  mode: mode ?? ZorphyWireMode.tolerant,
+                  maxDepth: maxDepth ?? 64,
+                ),
           ),
         ],
       );

@@ -549,6 +549,35 @@ class AgentRuntimeConfigMockData {
   }
 }
 
+class AgentRuntimeConfigWireFixtures {
+  AgentRuntimeConfigWireFixtures._();
+
+  static Map<String, Object?> validMap({int seed = 0}) {
+    return AgentRuntimeConfigMockData.single(seed: seed).toWire();
+  }
+
+  static List<Map<String, Object?>> corruptMaps() {
+    final base = validMap();
+    final maps = <Map<String, Object?>>[];
+    maps.add(Map<String, Object?>.of(base)..remove('modelProvider'));
+    maps.add(Map<String, Object?>.of(base)..['modelProvider'] = 12345);
+    maps.add(Map<String, Object?>.of(base)..remove('modelId'));
+    maps.add(Map<String, Object?>.of(base)..['modelId'] = 12345);
+    maps.add(Map<String, Object?>.of(base)..['systemPrompt'] = 12345);
+    maps.add(Map<String, Object?>.of(base)..['thinkingLevel'] = 12345);
+    maps.add(Map<String, Object?>.of(base)..remove('toolNames'));
+    maps.add(Map<String, Object?>.of(base)..['toolNames'] = 'not-a-list');
+    maps.add(Map<String, Object?>.of(base)..['baseUrl'] = 12345);
+    maps.add(Map<String, Object?>.of(base)..['contextWindow'] = 'not-an-int');
+    maps.add(Map<String, Object?>.of(base)..['supportsVision'] = 'not-a-bool');
+    maps.add(
+      Map<String, Object?>.of(base)..['supportsThinking'] = 'not-a-bool',
+    );
+    maps.add(Map<String, Object?>.of(base)..['supportsTools'] = 'not-a-bool');
+    return maps;
+  }
+}
+
 String _boundaryDescribe(Object? value) {
   if (value == null) {
     return 'null';
@@ -1002,63 +1031,150 @@ final class _AgentRuntimeConfigDescriptor
     implements ZorphyValueDescriptor<AgentRuntimeConfig> {
   const _AgentRuntimeConfigDescriptor._();
 
+  static final List<ZorphyDescriptorField<AgentRuntimeConfig, Object?>>
+  _descriptorAllFields = [
+    (ZorphyDescriptorField<AgentRuntimeConfig, Object?>(
+      'modelProvider',
+      (entity) => entity.modelProvider,
+      (entity, value) => entity.copyWith(modelProvider: value as String),
+    )),
+    (ZorphyDescriptorField<AgentRuntimeConfig, Object?>(
+      'modelId',
+      (entity) => entity.modelId,
+      (entity, value) => entity.copyWith(modelId: value as String),
+    )),
+    (ZorphyDescriptorField<AgentRuntimeConfig, Object?>(
+      'systemPrompt',
+      (entity) => entity.systemPrompt,
+      (entity, value) => entity.copyWith(systemPrompt: value as String?),
+    )),
+    (ZorphyDescriptorField<AgentRuntimeConfig, Object?>(
+      'thinkingLevel',
+      (entity) => entity.thinkingLevel,
+      (entity, value) => entity.copyWith(thinkingLevel: value as String?),
+    )),
+    (ZorphyDescriptorField<AgentRuntimeConfig, Object?>(
+      'toolNames',
+      (entity) => entity.toolNames,
+      (entity, value) => entity.copyWith(toolNames: value as List<String>),
+    )),
+    (ZorphyDescriptorField<AgentRuntimeConfig, Object?>(
+      'market',
+      (entity) => entity.market,
+      (entity, value) => entity.copyWith(market: value as ZfaMarketContext?),
+    )),
+    (ZorphyDescriptorField<AgentRuntimeConfig, Object?>(
+      'baseUrl',
+      (entity) => entity.baseUrl,
+      (entity, value) => entity.copyWith(baseUrl: value as String?),
+    )),
+    (ZorphyDescriptorField<AgentRuntimeConfig, Object?>(
+      'contextWindow',
+      (entity) => entity.contextWindow,
+      (entity, value) => entity.copyWith(contextWindow: value as int?),
+    )),
+    (ZorphyDescriptorField<AgentRuntimeConfig, Object?>(
+      'supportsVision',
+      (entity) => entity.supportsVision,
+      (entity, value) => entity.copyWith(supportsVision: value as bool?),
+    )),
+    (ZorphyDescriptorField<AgentRuntimeConfig, Object?>(
+      'supportsThinking',
+      (entity) => entity.supportsThinking,
+      (entity, value) => entity.copyWith(supportsThinking: value as bool?),
+    )),
+    (ZorphyDescriptorField<AgentRuntimeConfig, Object?>(
+      'supportsTools',
+      (entity) => entity.supportsTools,
+      (entity, value) => entity.copyWith(supportsTools: value as bool?),
+    )),
+  ];
+
+  static final List<String> _descriptorPointers = [
+    AgentRuntimeConfig.modelProviderPointer,
+    AgentRuntimeConfig.modelIdPointer,
+    AgentRuntimeConfig.systemPromptPointer,
+    AgentRuntimeConfig.thinkingLevelPointer,
+    AgentRuntimeConfig.toolNamesPointer,
+    AgentRuntimeConfig.marketPointer,
+    AgentRuntimeConfig.baseUrlPointer,
+    AgentRuntimeConfig.contextWindowPointer,
+    AgentRuntimeConfig.supportsVisionPointer,
+    AgentRuntimeConfig.supportsThinkingPointer,
+    AgentRuntimeConfig.supportsToolsPointer,
+  ];
+
+  static final List<String> _descriptorWirePointers = [
+    AgentRuntimeConfig.modelProviderPointer,
+    AgentRuntimeConfig.modelIdPointer,
+    AgentRuntimeConfig.systemPromptPointer,
+    AgentRuntimeConfig.thinkingLevelPointer,
+    AgentRuntimeConfig.toolNamesPointer,
+    AgentRuntimeConfig.marketPointer,
+    AgentRuntimeConfig.baseUrlPointer,
+    AgentRuntimeConfig.contextWindowPointer,
+    AgentRuntimeConfig.supportsVisionPointer,
+    AgentRuntimeConfig.supportsThinkingPointer,
+    AgentRuntimeConfig.supportsToolsPointer,
+  ];
+
   String get typeName {
     return 'AgentRuntimeConfig';
   }
 
-  List<Field<AgentRuntimeConfig, Object?>> get fields {
+  List<ZorphyDescriptorField<AgentRuntimeConfig, Object?>> get fields {
     return [
-      Field<AgentRuntimeConfig, Object?>(
+      ZorphyDescriptorField<AgentRuntimeConfig, Object?>(
         'modelProvider',
         (entity) => entity.modelProvider,
         (entity, value) => entity.copyWith(modelProvider: value as String),
       ),
-      Field<AgentRuntimeConfig, Object?>(
+      ZorphyDescriptorField<AgentRuntimeConfig, Object?>(
         'modelId',
         (entity) => entity.modelId,
         (entity, value) => entity.copyWith(modelId: value as String),
       ),
-      Field<AgentRuntimeConfig, Object?>(
+      ZorphyDescriptorField<AgentRuntimeConfig, Object?>(
         'systemPrompt',
         (entity) => entity.systemPrompt,
         (entity, value) => entity.copyWith(systemPrompt: value as String?),
       ),
-      Field<AgentRuntimeConfig, Object?>(
+      ZorphyDescriptorField<AgentRuntimeConfig, Object?>(
         'thinkingLevel',
         (entity) => entity.thinkingLevel,
         (entity, value) => entity.copyWith(thinkingLevel: value as String?),
       ),
-      Field<AgentRuntimeConfig, Object?>(
+      ZorphyDescriptorField<AgentRuntimeConfig, Object?>(
         'toolNames',
         (entity) => entity.toolNames,
         (entity, value) => entity.copyWith(toolNames: value as List<String>),
       ),
-      Field<AgentRuntimeConfig, Object?>(
+      ZorphyDescriptorField<AgentRuntimeConfig, Object?>(
         'market',
         (entity) => entity.market,
         (entity, value) => entity.copyWith(market: value as ZfaMarketContext?),
       ),
-      Field<AgentRuntimeConfig, Object?>(
+      ZorphyDescriptorField<AgentRuntimeConfig, Object?>(
         'baseUrl',
         (entity) => entity.baseUrl,
         (entity, value) => entity.copyWith(baseUrl: value as String?),
       ),
-      Field<AgentRuntimeConfig, Object?>(
+      ZorphyDescriptorField<AgentRuntimeConfig, Object?>(
         'contextWindow',
         (entity) => entity.contextWindow,
         (entity, value) => entity.copyWith(contextWindow: value as int?),
       ),
-      Field<AgentRuntimeConfig, Object?>(
+      ZorphyDescriptorField<AgentRuntimeConfig, Object?>(
         'supportsVision',
         (entity) => entity.supportsVision,
         (entity, value) => entity.copyWith(supportsVision: value as bool?),
       ),
-      Field<AgentRuntimeConfig, Object?>(
+      ZorphyDescriptorField<AgentRuntimeConfig, Object?>(
         'supportsThinking',
         (entity) => entity.supportsThinking,
         (entity, value) => entity.copyWith(supportsThinking: value as bool?),
       ),
-      Field<AgentRuntimeConfig, Object?>(
+      ZorphyDescriptorField<AgentRuntimeConfig, Object?>(
         'supportsTools',
         (entity) => entity.supportsTools,
         (entity, value) => entity.copyWith(supportsTools: value as bool?),
@@ -1077,12 +1193,25 @@ final class _AgentRuntimeConfigDescriptor
     return AgentRuntimeConfig.fromWire(raw, mode: mode);
   }
 
-  Field<AgentRuntimeConfig, Object?>? fieldByPath(String jsonPointer) {
-    final name = jsonPointer.startsWith('/')
-        ? jsonPointer.substring(1)
-        : jsonPointer;
-    for (final field in fields) {
-      if (field.name == name) return field;
+  ZorphyDescriptorField<AgentRuntimeConfig, Object?>? fieldByPath(
+    String jsonPointer,
+  ) {
+    return _descriptorByPointer(jsonPointer);
+  }
+
+  static ZorphyDescriptorField<AgentRuntimeConfig, Object?>?
+  _descriptorByPointer(String pointer) {
+    final trimmed = pointer.startsWith('/') ? pointer.substring(1) : pointer;
+    final tokens = trimmed
+        .split('/')
+        .map((t) => t.replaceAll('~1', '/').replaceAll('~0', '~'))
+        .toList();
+    final canonical = '/${tokens.join('/')}';
+    for (var i = 0; i < _descriptorAllFields.length; i++) {
+      if (_descriptorPointers[i] == canonical ||
+          _descriptorWirePointers[i] == canonical) {
+        return _descriptorAllFields[i];
+      }
     }
     return null;
   }
